@@ -121,7 +121,7 @@ SENDER = {"id": 456, "is_bot": False, "first_name": "Fixture sender"}
 DIRECT = {"id": SENDER["id"], "type": "private"}
 GROUP = {"id": -602, "type": "group", "title": "Fixture group"}
 FILE = {"file_id": "fixture-media", "file_unique_id": "fixture-id", "file_size": 13}
-SETTINGS = BotSettings(token="123:fixture-token")
+SETTINGS = BotSettings(token="123:fixture-token", model_mode="backend")
 
 
 def test_report_button_is_bound_to_sender_chat_result_and_token():
@@ -218,7 +218,7 @@ def telegram_transport(monkeypatch):
             result = BOT
         elif operation == "getFile":
             result = {**FILE, "file_path": "fixture.upload"}
-        elif operation in {"sendChatAction", "answerCallbackQuery"}:
+        elif operation in {"sendChatAction", "answerCallbackQuery", "setMyCommands"}:
             result = True
         elif operation in {"sendMessage", "editMessageText", "sendDocument"}:
             if operation == "sendDocument" and state.fail_delivery:
@@ -392,3 +392,185 @@ def test_failed_or_expired_report_keeps_the_scan_and_explains_recovery(status, l
                 assert telegram_transport.calls[-1][0] == "sendDocument"
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["real", "stub", "backend"])
+@pytest.mark.parametrize("kind", ["image", "audio", "video"])
+def test_initialized_execution_modes_offer_reports_only_for_backend_results(mode, kind, telegram_transport, monkeypatch):
+    from mml_bot import bot
+
+    result = {**RESULT, "analysis_id": ANALYSIS_ID, "media_type": kind}
+    scorer_calls = []
+    host_calls = []
+
+    class Scorer:
+        def score(self, data):
+            assert data == b"fixture bytes"
+            scorer_calls.append(kind)
+            return result
+
+        analyze_image_sync = score
+        analyze_audio_sync = score
+        analyze_video_sync = score
+
+        async def aclose(self):
+            scorer_calls.append("closed")
+
+    def host(request):
+        host_calls.append(request.url.path)
+        if request.url.path.endswith("/analyze/video"):
+            return httpx.Response(202, json={"job_id": "job"})
+        if request.url.path.endswith("/jobs/job"):
+            return httpx.Response(200, json={"status": "done", "result": result})
+        return httpx.Response(200, json=result)
+
+    monkeypatch.setattr(bot, "LightweightForensicScorer", Scorer)
+    monkeypatch.setattr(bot, "StubScorer", Scorer)
+    monkeypatch.setattr(bot, "MoodyLensClient", lambda *_args: _client(host))
+    settings = BotSettings(token=SETTINGS.token, model_mode=mode)
+
+    async def run():
+        app = build_application(settings)
+        async with app:
+            await bot._post_init(app)
+            try:
+                assert (app.bot_data["client"] is not None) == (mode == "backend")
+                assert (app.bot_data["scorer"] is not None) == (mode != "backend")
+                await _send_media(app, kind)
+                method, params, _ = telegram_transport.calls[-1]
+                assert method == ("editMessageText" if kind == "video" else "sendMessage")
+                assert "Likely AI-generated" in params["text"]
+                if mode == "backend":
+                    button = params["reply_markup"]["inline_keyboard"][0][0]
+                    await _press_report(app, button["callback_data"], telegram_transport.last_message)
+                    assert telegram_transport.calls[-1][0] == "sendDocument"
+                else:
+                    assert "reply_markup" not in params
+                    assert scorer_calls == [kind]
+                    assert not host_calls
+            finally:
+                await bot._post_shutdown(app)
+
+    asyncio.run(run())
+    if mode != "backend":
+        assert scorer_calls == [kind, "closed"]
+    else:
+        assert host_calls[-1] == f"/api/v1/analyses/{ANALYSIS_ID}"
+
+
+@pytest.mark.parametrize("mode", ["real", "stub", "backend"])
+def test_old_report_button_is_refused_when_backend_client_is_unavailable(mode, telegram_transport):
+    def host(_request):
+        pytest.fail("An unavailable report source reached the API")
+
+    async def run():
+        settings = BotSettings(token=SETTINGS.token, model_mode=mode)
+        async with _bot_application(host, settings) as app:
+            app.bot_data["client"] = None
+            data = report_button_data(ANALYSIS_ID, token=settings.token, chat_id=DIRECT["id"], user_id=SENDER["id"])
+            message = {"message_id": 22, "date": 1, "chat": DIRECT, "from": BOT, "text": "Scan summary"}
+            await _press_report(app, data, message)
+            method, params, _ = telegram_transport.calls[-1]
+            assert method == "answerCallbackQuery" and params["show_alert"] is True
+            assert "shared-backend mode" in params["text"]
+            assert not any(call[0] in {"sendDocument", "editMessageText"} for call in telegram_transport.calls)
+
+    asyncio.run(run())
+
+
+def test_load_settings_supports_env_aliases_and_port(monkeypatch):
+    from mml_bot.config import load_settings
+
+    for k in ("TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "MML_API_BASE_URL", "BACKEND_URL", "MODEL_MODE", "PORT"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("BACKEND_URL", "https://example.onrender.com/")
+    monkeypatch.setenv("PORT", "10000")
+
+    s = load_settings()
+    assert s.token == "123:abc"
+    assert s.api_base_url == "https://example.onrender.com/api/v1"
+    assert s.model_mode == "real"
+    assert s.port == 10000
+
+    monkeypatch.setenv("MODEL_MODE", "stub")
+    assert load_settings().model_mode == "stub"
+
+    monkeypatch.setenv("MODEL_MODE", "invalid_mode")
+    with pytest.raises(SystemExit):
+        load_settings()
+
+
+def test_lightweight_scorer_produces_input_dependent_image_and_audio_scores():
+    import io
+    import wave
+
+    import numpy as np
+    from PIL import Image, PngImagePlugin
+
+    from mml_bot.scorer import LightweightForensicScorer
+
+    scorer = LightweightForensicScorer()
+    rng = np.random.default_rng(42)
+
+    # 1. Natural camera-like photo: broadband texture + sensor noise + camera EXIF tags.
+    yy, xx = np.mgrid[0:128, 0:128]
+    base = 120.0 + 40.0 * np.sin(xx / 11.0) * np.cos(yy / 13.0)
+    natural_rgb = np.clip(
+        np.stack([base, base * 0.95, base * 0.9], axis=-1) + rng.normal(0.0, 9.0, (128, 128, 3)),
+        0,
+        255,
+    ).astype(np.uint8)
+    nat_buf = io.BytesIO()
+    exif = Image.Exif()
+    exif[271] = "Canon"
+    exif[272] = "EOS R6"
+    exif[33434] = (1, 125)
+    Image.fromarray(natural_rgb).save(nat_buf, format="JPEG", quality=92, exif=exif)
+
+    # 2. Synthetic AI-marked smooth image with periodic grid artifact.
+    grid = 128.0 + 30.0 * ((xx % 4 == 0) & (yy % 4 == 0)).astype(np.float32)
+    synth_rgb = np.clip(np.stack([grid, grid, grid], axis=-1), 0, 255).astype(np.uint8)
+    syn_buf = io.BytesIO()
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("Software", "Stable Diffusion Automatic1111")
+    Image.fromarray(synth_rgb).save(syn_buf, format="PNG", pnginfo=meta)
+
+    res_real = scorer.analyze_image_sync(nat_buf.getvalue())
+    res_synth = scorer.analyze_image_sync(syn_buf.getvalue())
+
+    assert res_real["fake_probability"] != res_synth["fake_probability"]
+    assert res_real["fake_probability"] < res_synth["fake_probability"]
+    assert res_synth["verdict"] == "likely_fake"
+    assert res_real["verdict"] in {"likely_real", "uncertain"}
+    assert "Likely" in format_result(res_real) or "Uncertain" in format_result(res_real)
+    assert "Likely AI-generated" in format_result(res_synth)
+
+    # Invalid bytes must raise ApiError, never silently fall back to stub.
+    with pytest.raises(ApiError):
+        scorer.analyze_image_sync(b"not an image")
+
+    # 3. Audio: natural noisy waveform vs pure synthetic digital-silence tone.
+    sr = 16000
+    t = np.linspace(0, 2.0, sr * 2, endpoint=False)
+    natural_wav = np.clip(
+        0.15 * np.sin(2 * np.pi * 240 * t) + 0.06 * np.sin(2 * np.pi * 1700 * t) + rng.normal(0.0, 0.025, t.size),
+        -1.0,
+        1.0,
+    )
+    synth_wav = np.zeros_like(t)
+    synth_wav[sr // 2 : sr] = 0.25 * np.sin(2 * np.pi * 220 * t[sr // 2 : sr])
+
+    def to_wav(samples: np.ndarray) -> bytes:
+        out = io.BytesIO()
+        with wave.open(out, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes((samples * 32767.0).astype(np.int16).tobytes())
+        return out.getvalue()
+
+    a_real = scorer.analyze_audio_sync(to_wav(natural_wav))
+    a_synth = scorer.analyze_audio_sync(to_wav(synth_wav))
+    assert a_real["fake_probability"] != a_synth["fake_probability"]
+    assert a_real["segments"] and a_synth["segments"]

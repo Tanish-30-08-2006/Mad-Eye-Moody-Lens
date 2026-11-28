@@ -929,7 +929,7 @@ async function processSharedAudioFile(file) {
     const durSec = Number((pcm.length / 16000).toFixed(2));
     const rep = await send({
       type: "AUDIO_TRIGGER_DEEP_ANALYSIS",
-      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec }
+      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec, fileName: file.name }
     });
 
     if (rep?.ok && rep.report) renderCompleteAudioReport(rep.report);
@@ -1057,35 +1057,63 @@ chrome.runtime.onMessage.addListener(msg => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HISTORY (Image & Video Detection History)
+// HISTORY (Image, audio and video detection history)
 // ─────────────────────────────────────────────────────────────────────────────
+
+const RECENT_HISTORY_LIMIT = 15;
+let showAllHistory = false;
+let historyLoadId = 0;
 
 async function loadHistory() {
   const el = $("history");
   if (!el) return;
+  const loadId = ++historyLoadId;
   el.textContent = "Loading detection history…";
 
   try {
-    const [imgRes, vidRes] = await Promise.all([
-      send({ type: "GET_HISTORY" }).catch(() => ({ items: [] })),
-      send({ type: "VIDEO_GET_HISTORY" }).catch(() => ({ data: [] }))
+    const [imgRes, vidRes, audioRes] = await Promise.all([
+      send({ type: "GET_HISTORY" }).catch(() => null),
+      send({ type: "VIDEO_GET_HISTORY" }).catch(() => null),
+      send({ type: "AUDIO_GET_HISTORY" }).catch(() => null)
     ]);
+    if (loadId !== historyLoadId) return;
 
-    const imgItems = (imgRes?.items || []).map(i => ({ ...i, mediaType: "Image", timestamp: i.time }));
-    const vidItems = (Array.isArray(vidRes?.data) ? vidRes.data : []).map(v => ({ ...v, mediaType: "Video", timestamp: v.timestamp }));
+    const imageHistory = !imgRes?.error && Array.isArray(imgRes?.items) ? imgRes.items : null;
+    const videoHistory = vidRes?.ok === true && Array.isArray(vidRes.data) ? vidRes.data : null;
+    const audioHistory = audioRes?.ok === true && Array.isArray(audioRes.items) ? audioRes.items : null;
+    const unavailable = [imageHistory === null && "image", videoHistory === null && "video", audioHistory === null && "audio"].filter(Boolean).join(", ");
+    const imgItems = (imageHistory ?? []).map(i => ({ ...i, mediaType: "Image", timestamp: i?.time }));
+    const vidItems = (videoHistory ?? []).map(v => ({ ...v, mediaType: "Video", timestamp: v?.timestamp }));
+    const audioItems = (audioHistory ?? []).map(a => ({ ...a, mediaType: "Audio" }));
 
-    const combined = [...imgItems, ...vidItems]
+    const combined = [...imgItems, ...vidItems, ...audioItems]
       .filter(x => x && (x.timestamp || x.time))
-      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0))
-      .slice(0, 15);
+      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0));
 
-    if (!combined.length) {
+    const toggle = $("spToggleHistory");
+    const hasOlderScans = combined.length > RECENT_HISTORY_LIMIT;
+    showAllHistory = hasOlderScans && showAllHistory;
+    if (toggle) {
+      toggle.style.display = hasOlderScans ? "" : "none";
+      toggle.setAttribute("aria-expanded", String(showAllHistory));
+      const scanLabel = unavailable ? " available scans" : " saved scans";
+      toggle.textContent = showAllHistory ? "Show recent scans" : "Show all " + combined.length + scanLabel;
+    }
+
+    if (!combined.length && !unavailable) {
       el.textContent = "No detections recorded yet.";
       return;
     }
 
     el.replaceChildren();
-    for (const item of combined) {
+    if (unavailable) {
+      const notice = document.createElement("p");
+      notice.className = "message error";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Could not load " + unavailable + " detection history. Select Refresh to try again.";
+      el.appendChild(notice);
+    }
+    for (const item of showAllHistory ? combined : combined.slice(0, RECENT_HISTORY_LIMIT)) {
       const row = document.createElement("div");
       row.className = "history-item";
 
@@ -1099,27 +1127,55 @@ async function loadHistory() {
       sub.style.color = "var(--text-subtle)";
       const dateStr = item.dateFormatted || new Date(item.timestamp || item.time).toLocaleString();
       const modelStr = item.model || item.provider || "";
-      sub.textContent = `${dateStr}${modelStr ? " · " + modelStr : ""}`;
+      const audioSource = item.mediaType === "Audio" ? (item.fileName || item.audioSource || "") : "";
+      sub.textContent = [audioSource, dateStr, modelStr].filter(Boolean).join(" · ");
 
       left.append(label, sub);
+      if (item.mediaType === "Audio" && item.sourceUrl) {
+        try {
+          const url = new URL(item.sourceUrl);
+          if (url.protocol === "http:" || url.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open captured page";
+            left.appendChild(link);
+          }
+        } catch {}
+      }
 
       const pill = document.createElement("span");
       pill.className = `pill ${item.isAI ? "bad" : item.isAI === false ? "good" : "muted"}`;
-      pill.textContent = item.confidence ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
+      pill.textContent = item.confidence != null ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
 
       row.append(left, pill);
       el.appendChild(row);
     }
   } catch (err) {
-    el.textContent = "Could not load history: " + err.message;
+    if (loadId === historyLoadId) el.textContent = "Could not load history: " + err.message;
   }
 }
 $("refreshHistory")?.addEventListener("click", loadHistory);
+$("spToggleHistory")?.addEventListener("click", () => {
+  showAllHistory = !showAllHistory;
+  return loadHistory();
+});
 
-$("spClearHistory")?.addEventListener("click", async () => {
-  if (confirm("Clear local detection history?")) {
-    await chrome.storage.local.set({ detectionHistory: [], videoDetectionHistory: [] });
+$("spClearHistory")?.addEventListener("click", async event => {
+  if (!confirm("Clear saved image, audio and video detection history?")) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  ++historyLoadId;
+  try {
+    const response = await send({ type: "CLEAR_DETECTION_HISTORY" });
+    if (!response?.ok) throw new Error(response?.error || "The extension did not confirm the clear.");
     await loadHistory();
+  } catch (error) {
+    const el = $("history");
+    if (el) el.textContent = "Could not clear detection history. " + (error?.message || String(error));
+  } finally {
+    button.disabled = false;
   }
 });
 
