@@ -197,7 +197,7 @@ export function toImageResponse(result) {
 /** AnalysisResult (video) -> video engine response (VideoProviderEngine shape, with frameBreakdown). */
 export function toVideoResponse(result) {
   const frameBreakdown = (result.segments || []).map((s, index) => ({
-    index, timestamp: s.start, isAI: s.fake_probability >= 0.5, confidence: Number(s.fake_probability.toFixed(4)),
+    index, timestamp: s.start, endTimestamp: s.end, isAI: s.fake_probability >= 0.5, confidence: Number(s.fake_probability.toFixed(4)),
   }));
   const d = result.details || {};
   let explanation = explanationFor(result);
@@ -213,6 +213,7 @@ export function toVideoResponse(result) {
     similarity: null,
     verdict: engineVerdict(result.verdict),
     frameBreakdown,
+    evidenceSource: "whole_video", evidenceTimeUnit: "seconds", evidenceScoreType: "ai_probability",
     explanation,
     analysisId: result.analysis_id,
     rawResponse: result,
@@ -231,8 +232,9 @@ export function framesToVideoResponse(frames) {
     ...decision(p),
     similarity: null,
     verdict,
+    evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "ai_probability",
     frameBreakdown: frames.map((f, index) => ({
-      index, timestamp: f.timestamp ?? index, isAI: f.result.fake_probability >= 0.5,
+      index, timestamp: f.timestamp ?? null, isAI: f.result.fake_probability >= 0.5,
       confidence: Number(f.result.fake_probability.toFixed(4)),
     })),
     explanation: `Mean fake probability ${(p * 100).toFixed(1)}% over ${frames.length} captured frame(s); ${flagged} flagged.`,

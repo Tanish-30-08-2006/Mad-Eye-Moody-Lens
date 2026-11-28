@@ -103,6 +103,14 @@ The video adapter uses BitMind's documented `POST /oracle/v1/34/detect-video` en
 
 Official API reference: https://docs.bitmind.ai/api-reference
 
+### Video evidence reports
+
+The Video tab shows the evidence scope returned by the selected adapter: a whole-video summary, timestamped backend segments, captured-frame results, a submitted still image, or an unverified provider breakdown. Missing frame results remain **No result**. An unknown scope or provider row index is never treated as a video timestamp.
+
+Uploaded browser-supported videos retain a local preview. Matching captured-frame positions can seek that preview; cached results and evidence from another input cannot. Backend segments retain both start and end positions. Up to 500 evidence rows are displayed and exported, with an explicit truncation notice for larger responses.
+
+**Download report (JSON)** exports validated result fields and evidence only. It excludes the input URL, filename, media bytes, analysis identifiers, credentials and arbitrary provider text. Changing input/provider or clearing a pending scan invalidates its report; replacing or closing the preview releases its object URL.
+
 ## Configuring a Custom REST API
 
 1. Open the extension popup and select **Manage provider settings**.
@@ -229,6 +237,16 @@ node --test tests/provider-engine.test.cjs
 ```
 
 The tests cover response mapping, confidence normalization, inconclusive results, endpoint validation, authentication requirements and request configuration validation. They do not replace live integration tests against a real provider account.
+
+Run the service-worker, video report, DOM interaction and video-pane state regression suites from this directory:
+
+```bash
+npm --prefix backend test
+```
+
+These offline tests include single-frame fallback and whole-video adapter scope, malformed positions, segment boundaries, redacted export, seek controls, interrupted preparation, late responses, download failures and object URL cleanup. On Node 20.17, the separate CommonJS provider-engine command above needs `--experimental-require-module`.
+
+For browser verification, reload the unpacked extension, open **Video**, and check a short MP4/WebM upload, a still image and a public media URL. Confirm a matching frame seeks the local preview, a cached scan has no seek buttons, missing frames are labelled **No result**, and downloaded JSON contains no source URL or filename. Change input/provider and clear while a scan is pending; the old response must not replace the current view. Check keyboard focus and the evidence table at a 320px panel width. Live detector checks require a configured provider account.
 
 No npm install or build process is required. Reload the unpacked extension in Chrome after source changes.
 

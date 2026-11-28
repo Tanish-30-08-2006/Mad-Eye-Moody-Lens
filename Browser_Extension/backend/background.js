@@ -1027,7 +1027,7 @@ async function callBitMindVideoUrl(videoUrl, apiKey) {
     signal: AbortSignal.timeout(180000)
   });
   const data = await readJsonResponse(response, "BitMind Video URL");
-  return requireBitMindVideoVerdict(data, "BitMind Video URL analysis");
+  return { ...requireBitMindVideoVerdict(data, "BitMind Video URL analysis"), evidenceSource: "whole_video" };
 }
 
 async function callBitMindVideoBlob(blob, filename, apiKey) {
@@ -1047,7 +1047,7 @@ async function callBitMindVideoBlob(blob, filename, apiKey) {
       signal: AbortSignal.timeout(180000)
     });
     const data = await readJsonResponse(response, "BitMind Video Upload");
-    return requireBitMindVideoVerdict(data, "BitMind video upload");
+    return { ...requireBitMindVideoVerdict(data, "BitMind video upload"), evidenceSource: "whole_video" };
   }
 
   // Larger videos use BitMind's documented three-stage S3 flow:
@@ -1081,7 +1081,7 @@ async function callBitMindVideoBlob(blob, filename, apiKey) {
     signal: AbortSignal.timeout(180000)
   });
   const data = await readJsonResponse(detectResponse, "BitMind Video Detection");
-  return requireBitMindVideoVerdict(data, "BitMind video detection");
+  return { ...requireBitMindVideoVerdict(data, "BitMind video detection"), evidenceSource: "whole_video" };
 }
 
 async function callBitMindVideo(payload, apiKey) {
@@ -1169,11 +1169,12 @@ async function callBitMindVideo(payload, apiKey) {
     }
     if (frameResults.length > 0) {
       const aiCount = frameResults.filter(f => f.isAI).length;
-      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence || 0.5), 0) / frameResults.length;
+      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence ?? 0.5), 0) / frameResults.length;
       const isAI = aiCount >= (frameResults.length / 2);
       return {
         provider: "bitmind", providerName: "BitMind Video Oracle", model: "BitMind Video Multi-Frame Analysis",
         isAI, confidence: Number(avgConfidence.toFixed(4)), similarity: null,
+        evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
         verdict: VideoProviderEngine.verdictFor(isAI, avgConfidence), frameBreakdown: frameResults,
         explanation: isAI
           ? `Deepfake artifacts detected across ${aiCount}/${frameResults.length} analyzed video frames.`
@@ -1183,7 +1184,10 @@ async function callBitMindVideo(payload, apiKey) {
     }
   }
 
-  if (frames.length === 1) return postFrame(frames[0].dataUri);
+  if (frames.length === 1) {
+    const response = await postFrame(frames[0].dataUri);
+    return capturedFrameResponse(response, frames[0].timestamp);
+  }
   throw new Error(lastWholeVideoError?.message || "BitMind could not analyse the video. No video file or usable frame was available.");
 }
 
@@ -1211,6 +1215,14 @@ async function callMoodyLensVideo(payload, settings) {
   return MoodyLens.framesToVideoResponse(results);
 }
 
+function capturedFrameResponse(response, timestamp) {
+  return {
+    ...response,
+    evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
+    frameBreakdown: [{ timestamp, isAI: response.isAI, confidence: response.confidence }],
+  };
+}
+
 async function callZeroTrueVideo(payload, apiKey) {
   if (!apiKey || !String(apiKey).trim()) {
     throw new Error("Add your ZeroTrue API key in settings first.");
@@ -1224,7 +1236,7 @@ async function callZeroTrueVideo(payload, apiKey) {
     const filename = String(payload.videoFileName || "video.mp4").replace(/[^a-z0-9._-]/gi, "_");
     const ext = (filename.split(".").pop() || "mp4").toLowerCase();
     const { data, latencyMs } = await callZeroTrueFileApi(fileBlob, cleanKey, `video.${ext}`, 300000);
-    return normalizeZeroTrueVideoResponse(data, latencyMs);
+    return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
   }
 
   let urlAnalysisError = null;
@@ -1234,7 +1246,7 @@ async function callZeroTrueVideo(payload, apiKey) {
   if (payload.videoUrl && isPublicHttpUrl(payload.videoUrl)) {
     try {
       const { data, latencyMs } = await callZeroTrueUrlApi(payload.videoUrl, cleanKey, 300000);
-      return normalizeZeroTrueVideoResponse(data, latencyMs);
+      return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
     } catch (error) {
       urlAnalysisError = error;
       console.warn("ZeroTrue URL analysis failed; trying browser download + file upload:", error.message);
@@ -1250,7 +1262,7 @@ async function callZeroTrueVideo(payload, apiKey) {
       const ext = (/^(mp4|mov|avi|mkv|webm)$/.test(pathExt) ? pathExt : mimeExt)
         .replace(/[^a-z0-9.+-]/gi, "") || "mp4";
       const { data, latencyMs } = await callZeroTrueFileApi(blob, cleanKey, `video.${ext}`, 300000);
-      return normalizeZeroTrueVideoResponse(data, latencyMs);
+      return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
     } catch (error) {
       urlAnalysisError = new Error(`URL analysis failed (${urlAnalysisError.message}); browser download/upload fallback failed (${error.message}).`);
       console.warn("ZeroTrue video URL fallback failed:", error.message);
@@ -1281,7 +1293,7 @@ async function callZeroTrueVideo(payload, apiKey) {
     }
     if (frameResults.length > 0) {
       const aiCount = frameResults.filter(f => f.isAI).length;
-      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence || 0.5), 0) / frameResults.length;
+      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence ?? 0.5), 0) / frameResults.length;
       const isAI = aiCount >= (frameResults.length / 2);
       const confidence = Number(avgConfidence.toFixed(4));
       return {
@@ -1293,6 +1305,7 @@ async function callZeroTrueVideo(payload, apiKey) {
         similarity: null,
         verdict: confidence < 0.58 ? "uncertain" : (isAI ? "likely_ai" : "likely_not_ai"),
         frameBreakdown: frameResults,
+        evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
         explanation: isAI
           ? `Deepfake artifacts detected across ${aiCount}/${frameResults.length} analyzed video frames.`
           : `Video evaluated as authentic across ${frameResults.length} sampled frames.`,
@@ -1305,7 +1318,7 @@ async function callZeroTrueVideo(payload, apiKey) {
 
   const singleBlob = dataUriToBlob(frames[0].dataUri, MAX_UPLOAD_BYTES);
   const { data, latencyMs } = await callZeroTrueFileApi(singleBlob, cleanKey, "frame.jpg");
-  return normalizeZeroTrueVideoResponse(data, latencyMs);
+  return capturedFrameResponse(normalizeZeroTrueVideoResponse(data, latencyMs), frames[0].timestamp);
 }
 
 function safeSourceUrl(value) {
@@ -1402,6 +1415,9 @@ async function scanVideo(payload, sender) {
     else if (provider === MoodyLens.PROVIDER_ID) result = await callMoodyLensVideo(payload, settings);
     else result = await callBitMindVideo(payload, settings.apiKey);
 
+    // Provider indexes and arbitrary model names never establish media positions.
+    result.evidenceSource ||= "provider_breakdown";
+    if (payload.scanType === "drag_drop" && !payload.videoFileIsVideo) result.evidenceSource = "still_image";
     result.durationMs = Date.now() - startTime;
     result.title = String(payload.title || sender?.tab?.title || "Web Video").slice(0, 300);
     // blob:/data: player URLs are meaningless later; record the page instead.
