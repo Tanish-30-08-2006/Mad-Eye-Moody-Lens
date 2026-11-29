@@ -71,10 +71,9 @@ The same API, models and limits serve every client. Nothing else in the reposito
 | --- | --- | --- |
 | Web app | `frontend/` | Same origin through nginx on `127.0.0.1:8080` |
 | Chrome extension (image + audio + video) | `../Browser_Extension/backend` | Provider "Mad-Eye Moody Lens server", `http://127.0.0.1:8080/api/v1/analyze/*` |
-| Reddit extension | `../reddit_extension/backend` | Its router (`/detect`, `/detect/batch`, `/brain/status`, `/verdicts/lookup`, `/feedback`, …) is mounted into this API and runs scans on the same workers (`MML_BRAIN=host`) |
 | Telegram bot | `../telegram-bot` | Optional compose service: `docker compose -f docker-compose.prod.yml --profile telegram up -d` |
 
-Extensions are a different origin, so CORS allows `chrome-extension://` origins (`MML_CORS_ORIGIN_REGEX`; pin it to your extension id). The Reddit router keeps its job map in process memory, so the API runs one Gunicorn worker. `./dev.sh api` mounts the Reddit router automatically, and `./dev.sh bot` starts the Telegram bot.
+Extensions are a different origin, so CORS allows `chrome-extension://` origins (`MML_CORS_ORIGIN_REGEX`; pin it to your extension id). The API runs with Gunicorn on Uvicorn workers. `./dev.sh api` starts the backend API, and `./dev.sh bot` starts the Telegram bot.
 
 ## Develop
 
@@ -90,6 +89,10 @@ Frontend:
 ```bash
 cd frontend && npm ci && npm run dev
 ```
+
+## Reference Models
+
+The repository root includes a `reference-models/` directory containing experimental and exploratory model weights (`best_vit_model.pth`, `final_model6.h5`, `resnet18 binary model.pth`) preserved from prior research iterations. These assets are reference weights only and are not loaded at runtime by the production inference pipeline (which pulls pinned HuggingFace and PyTorch weights on demand).
 
 ## Licences
 
