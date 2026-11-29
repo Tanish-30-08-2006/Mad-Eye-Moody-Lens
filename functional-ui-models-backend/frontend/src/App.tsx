@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
-import { Footer, GridBackground, Nav } from "./components/Chrome";
+import { Footer, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
 import { Sha256Page } from "./features/forensic-utilities/sha256/components/Sha256Page";
 import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/components/ExifViewerPage";
@@ -9,10 +9,11 @@ import { ExternalProviderModal } from "./components/ExternalProviderModal";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
 import { History } from "./components/History";
+import { Checks, Closing, Faq, Principles, Tools } from "./components/Landing";
 import { Limitations } from "./components/Limitations";
 import { ModelStats } from "./components/ModelStats";
 import { ResultCard } from "./components/ResultCard";
-import { TextReveal } from "./components/TextReveal";
+import { ToolNav } from "./components/ToolNav";
 import { Workflow } from "./components/Workflow";
 import { useExternalProviderConfig } from "./hooks/useExternalProviderConfig";
 import { useHistory } from "./hooks/useHistory";
@@ -193,229 +194,31 @@ export default function App() {
 
   return (
     <>
-      <GridBackground />
       <div className="app">
         <Nav state={state} />
         <main>
-          {view === "exif" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={() => setView("main")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#duplicate-detection"
-                  onClick={() => setView("duplicate")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Duplicate Image Detector
-                </a>
-                <a
-                  href="#sha256-generator"
-                  onClick={() => setView("sha256")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  SHA-256 Generator
-                </a>
-              </div>
-              <ExifViewerPage
-                onNavigateHome={() => setView("main")}
-                onNavigateDuplicate={() => setView("duplicate")}
-                onNavigateSha256={() => setView("sha256")}
-              />
-            </div>
-          ) : view === "sha256" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={() => setView("main")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#duplicate-detection"
-                  onClick={() => setView("duplicate")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Duplicate Image Detector →
-                </a>
-                <a
-                  href="#exif-viewer"
-                  onClick={() => setView("exif")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Image Metadata &amp; EXIF Viewer →
-                </a>
-              </div>
-              <Sha256Page
-                onNavigateHome={() => setView("main")}
-                onNavigateDuplicate={() => setView("duplicate")}
-                onNavigateExif={() => setView("exif")}
-              />
-            </div>
-          ) : view === "duplicate" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={() => setView("main")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#sha256-generator"
-                  onClick={() => setView("sha256")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  SHA-256 Generator &amp; Comparator →
-                </a>
-                <a
-                  href="#exif-viewer"
-                  onClick={() => setView("exif")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Image Metadata &amp; EXIF Viewer →
-                </a>
-              </div>
-              <DuplicateDetector />
+          {view !== "main" ? (
+            <div className="toolpage">
+              <ToolNav current={view} onView={setView} />
+              {view === "exif" ? (
+                <ExifViewerPage
+                  onNavigateHome={() => setView("main")}
+                  onNavigateDuplicate={() => setView("duplicate")}
+                  onNavigateSha256={() => setView("sha256")}
+                />
+              ) : view === "sha256" ? (
+                <Sha256Page
+                  onNavigateHome={() => setView("main")}
+                  onNavigateDuplicate={() => setView("duplicate")}
+                  onNavigateExif={() => setView("exif")}
+                />
+              ) : (
+                <DuplicateDetector />
+              )}
             </div>
           ) : (
             <>
               <Hero state={state} models={models} />
-              <ModelStats byKey={byKey} />
               <Analyser
                 phase={phase}
                 error={error}
@@ -439,7 +242,10 @@ export default function App() {
                   )}
                 </div>
               </Analyser>
-              <TextReveal />
+              <Checks />
+              <ModelStats byKey={byKey} />
+              <Tools />
+              <Principles />
               <Workflow />
               <History
                 entries={history.entries}
@@ -454,6 +260,8 @@ export default function App() {
                 }}
               />
               <Limitations byKey={byKey} />
+              <Faq />
+              <Closing />
             </>
           )}
         </main>

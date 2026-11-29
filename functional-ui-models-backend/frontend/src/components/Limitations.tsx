@@ -16,6 +16,7 @@ export function Limitations({ byKey }: { byKey: (key: string) => ModelInfo | und
     <section className="section" id="limitations" aria-labelledby="limits-h">
       <div className="container limits">
         <div className="limits__head">
+          <p className="eyebrow">Limitations</p>
           <h2 id="limits-h">Read before you trust</h2>
           <p>
             Which models run, what their licences allow and where they fail. This is a coursework system built on

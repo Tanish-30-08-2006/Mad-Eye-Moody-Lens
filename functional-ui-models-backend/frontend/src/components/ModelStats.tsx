@@ -1,63 +1,42 @@
 import type { ModelInfo } from "../api/client";
-import { MEDIA, MODELS } from "../config/models";
-import { useReveal } from "../hooks/useReveal";
-import { MEDIA_ICON } from "./Icons";
+import { MODELS } from "../config/models";
+import { SectionHead } from "./Landing";
 
 interface Props {
   byKey: (key: string) => ModelInfo | undefined;
 }
 
-/** One cell per media type: upload limit + the detectors that actually run on it. */
+/** One card per pretrained detector: what it looks for, where it fails, and whether it is loaded. */
 export function ModelStats({ byKey }: Props) {
-  const { ref, shown } = useReveal<HTMLDivElement>();
-
   return (
     <section className="section" id="models" aria-labelledby="models-h">
       <div className="container">
-        <div className="section-head">
-          <h2 id="models-h">Three detectors, one per problem</h2>
-          <p>
-            AI-generated images, swapped faces and cloned voices leave different traces, so each is checked by a model
-            trained for that problem. Video reuses the face and speech models.
-          </p>
-        </div>
-
-        <div ref={ref} className={`stats reveal ${shown ? "is-in" : ""}`}>
-          {(Object.values(MEDIA)).map((m) => {
-            const Icon = MEDIA_ICON[m.type];
+        <SectionHead id="models-h" label="Models" title="One detector per problem.">
+          Generated images, swapped faces and cloned voices leave different traces, so each has its own model. Video
+          reuses the face and voice models.
+        </SectionHead>
+        <ul className="cards">
+          {Object.values(MODELS).map((spec) => {
+            const live = byKey(spec.key);
+            const status = live?.loaded ? "Ready" : live ? "Loading" : "Status unknown";
             return (
-              <article className="stat" key={m.type}>
-                <div className="icon-box">
-                  <Icon />
-                </div>
-                <div className="stat__num">
-                  {m.maxMb}
-                  <small>MB MAX</small>
-                </div>
-                <span className="label">
-                  {m.label} · {m.mode === "job" ? "background job" : "instant"}
-                </span>
-                <ul className="stat__models">
-                  {m.pipeline.map((k) => {
-                    const live = byKey(k);
-                    const spec = MODELS[k];
-                    return (
-                      <li key={k}>
-                        <span
-                          className={`dot ${live?.loaded ? "dot--online" : live ? "dot--warming" : ""}`}
-                          title={live?.loaded ? "Loaded" : live ? "Loading" : "Status unknown"}
-                          aria-hidden="true"
-                        />
-                        <span>{live?.name ?? spec.id}</span>
-                        <span className={`tag ${spec.family === "CNN" ? "tag--cnn" : ""}`}>{spec.family}</span>
-                      </li>
-                    );
-                  })}
+              <li className="card" key={spec.key}>
+                <h3>{spec.checkName}</h3>
+                <p>
+                  <span className="card__limits">Known limits:</span> {spec.weakness}
+                </p>
+                <p className="card__id">{live?.name ?? spec.id}</p>
+                <ul className="pills" aria-label="Details">
+                  <li>{spec.architecture}</li>
+                  <li>
+                    <span className={`dot ${live?.loaded ? "dot--online" : live ? "dot--warming" : ""}`} aria-hidden="true" />
+                    {status}
+                  </li>
                 </ul>
-              </article>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

@@ -25,7 +25,7 @@ export function GpsMapLink({ gps }: GpsMapLinkProps) {
     <div className="exif-map-card">
       <div className="exif-map-header">
         <div className="exif-map-pin-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
           </svg>

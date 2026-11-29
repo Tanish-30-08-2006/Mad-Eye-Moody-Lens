@@ -4,7 +4,7 @@
    ========================================================================== */
 
 .exif-page {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
   background-color: #ffffff;
   color: #111827;
   min-height: 100vh;
@@ -93,7 +93,7 @@
   align-items: flex-start;
   gap: 12px;
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 20px;
   font-size: 0.875rem;
@@ -251,7 +251,7 @@
   font-weight: 600;
   color: #4b5563;
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   padding: 2px 8px;
   border-radius: 4px;
 }
@@ -531,7 +531,7 @@
   align-items: flex-start;
   gap: 10px;
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px 16px;
   font-size: 0.8125rem;
@@ -558,7 +558,7 @@
 /* Map Card */
 .exif-map-card {
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 20px;
@@ -589,7 +589,7 @@
   align-items: center;
   justify-content: space-between;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -719,7 +719,7 @@
   border-radius: 12px;
   padding: 20px;
   overflow-x: auto;
-  color: #e2e8f0;
+  color: var(--border);
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
   font-size: 0.8125rem;
   line-height: 1.6;

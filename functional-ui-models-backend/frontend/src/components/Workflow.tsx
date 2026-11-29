@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SectionHead } from "./Landing";
 import { AUDIO_WINDOW_S, BANDS, MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
 import { ScanLine } from "./ScanLine";
 
@@ -87,10 +88,9 @@ export function Workflow() {
   return (
     <section className="section" id="how" aria-labelledby="how-h">
       <div className="container">
-        <div className="section-head">
-          <h2 id="how-h">From upload to verdict</h2>
-          <p>Select a step to see exactly what the backend does with your file.</p>
-        </div>
+        <SectionHead id="how-h" label="How it works" title="From upload to verdict.">
+          Select a step to see exactly what the backend does with your file.
+        </SectionHead>
 
         <div className="workflow">
           <ol className="steps has-active">

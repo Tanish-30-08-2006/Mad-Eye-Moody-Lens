@@ -1,4 +1,5 @@
 import { DragEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { SectionHead } from "./Landing";
 import type { JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
 import type { ExternalProviderConfig } from "../services/externalProvider";
@@ -144,10 +145,9 @@ export function Analyser({
   return (
     <section className="section" id="analyse" aria-labelledby="analyse-h">
       <div className="container">
-        <div className="section-head">
-          <h2 id="analyse-h">Analyse a file</h2>
-          <p>Files are deleted from this server as soon as analysis finishes. Cloud providers receive files for processing; results are kept in this browser.</p>
-        </div>
+        <SectionHead id="analyse-h" label="Analyse" title="Analyse a file">
+          Files are deleted from this server as soon as analysis finishes. Cloud providers receive files for processing; results are kept in this browser.
+        </SectionHead>
 
         <div className="tabs" role="tablist" aria-label="Media type">
           {TYPES.map((t, i) => (

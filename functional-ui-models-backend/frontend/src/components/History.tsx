@@ -1,4 +1,5 @@
 import type { HistoryEntry } from "../hooks/useHistory";
+import { SectionHead } from "./Landing";
 import { MEDIA, VERDICT_TEXT } from "../config/models";
 
 interface Props {
@@ -14,17 +15,16 @@ export function History({ entries, onOpen, onClear }: Props) {
   return (
     <section className="section" id="history" aria-labelledby="history-h">
       <div className="container">
-        <div className="section-head">
-          <h2 id="history-h">Previous results</h2>
-          <div style={{ display: "grid", gap: 12, justifyItems: "end" }}>
-            <p>The last 20 results are stored in this browser. Cloud providers may have their own media retention policies.</p>
-            {entries.length > 0 && (
-              <button className="link-btn" onClick={onClear}>
-                Clear history
-              </button>
-            )}
+        <SectionHead id="history-h" label="History" title="Previous results">
+          The last 20 results are stored in this browser. Cloud providers may have their own media retention policies.
+        </SectionHead>
+        {entries.length > 0 && (
+          <div className="history__intro">
+            <button className="link-btn" onClick={onClear}>
+              Clear history
+            </button>
           </div>
-        </div>
+        )}
 
         {entries.length === 0 ? (
           <p className="empty label">No analyses yet</p>

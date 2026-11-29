@@ -1,11 +1,14 @@
 import type { BackendState } from "../hooks/useModels";
 import type { ModelInfo } from "../api/client";
 import { StatusDot } from "./Chrome";
+import { RotatingWord } from "./Landing";
 
 interface Props {
   state: BackendState;
   models: ModelInfo[];
 }
+
+const WORDS = ["share it.", "believe it.", "report it."] as const;
 
 export function Hero({ state, models }: Props) {
   // Registry has image, face, audio + a composite "video" detector built on face.
@@ -13,34 +16,39 @@ export function Hero({ state, models }: Props) {
   const loaded = core.filter((m) => m.loaded).length;
   const badge =
     state === "offline"
-      ? "Backend offline — start the API on :8000"
+      ? "Detection service offline"
       : state === "connecting"
-        ? "Connecting to detectors"
-        : `${loaded}/${core.length || 3} pretrained detectors loaded`;
+        ? "Connecting to the detectors"
+        : `${loaded} of ${core.length || 3} detectors ready`;
 
   return (
     <section className="hero" id="top">
-      <div className="container hero__inner">
-        <div className="badge" role="status">
-          <StatusDot state={state} />
-          <span className="label">{badge}</span>
-        </div>
+      <div className="container">
+        <p className="eyebrow">Deepfake detection</p>
         <h1>
-          Constant <em>vigilance</em>
+          Check it before
           <br />
-          for <em>synthetic</em> media
+          you <RotatingWord words={WORDS} />
         </h1>
-        <p className="hero__lede">
-          Upload an image, a voice clip or a video. Three pretrained detectors estimate whether it was generated or
-          manipulated — and say <em>uncertain</em> when they cannot tell.
-        </p>
-        <div className="hero__actions">
-          <a className="btn" href="#analyse">
-            <span>Analyse media</span>
-          </a>
-          <a className="btn btn--ghost" href="#models">
-            <span>See the models</span>
-          </a>
+        <div className="hero__foot">
+          <div>
+            <p className="hero__lede">
+              Upload an image, a voice clip or a video. Pretrained detectors estimate whether it was generated or
+              manipulated. <strong>When they can&rsquo;t tell, they say so.</strong>
+            </p>
+            <p className="hero__status" role="status">
+              <StatusDot state={state} />
+              <span>{badge}</span>
+            </p>
+          </div>
+          <div className="hero__actions">
+            <a className="btn" href="#analyse">
+              <span>Analyse a file</span>
+            </a>
+            <a className="btn btn--ghost" href="#checks">
+              <span>See what it checks</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
