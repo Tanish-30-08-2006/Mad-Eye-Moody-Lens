@@ -790,7 +790,10 @@ function showPlaybackCaptureError(msg) {
     banner.style.display = "block";
     banner.style.background = "#3b1219";
     banner.style.color = "#ffabb9";
-    banner.innerHTML = `<strong>⚠️ Playback Error:</strong> ${msg}`;
+    banner.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = "⚠️ Playback Error: ";
+    banner.append(strong, document.createTextNode(String(msg || "")));
   }
 }
 
@@ -805,26 +808,36 @@ function renderCompleteAudioReport(rep) {
   const reportCard = $("audioReportCard");
   if (!reportCard) return;
 
-  const isFake = rep.incidents_count > 0 || rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED";
-  const isNoSpeech = rep.analyzed_windows === 0;
+  const isFake = rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
+    || rep.verdict === "likely_ai"
+    || (rep.incidents_count > 0 && rep.overall_verdict !== "CLEAN_SPEECH" && rep.overall_verdict !== "NO_SPEECH");
+  const isNoSpeech = rep.overall_verdict === "NO_SPEECH"
+    || rep.verdict === "no_speech"
+    || rep.analyzed_windows === 0;
+  const isGenuine = !isFake && !isNoSpeech && (rep.overall_verdict === "CLEAN_SPEECH" || rep.verdict === "likely_human");
+  const isInconclusive = !isFake && !isNoSpeech && !isGenuine;
 
-  let maxSpoof = 0;
-  let minCm = 999;
-  let avgCm = 0;
+  let maxSpoof = null;
+  let minCm = null;
+  let sumCm = 0;
+  let activeCmCount = 0;
   let activeCount = 0;
   if (Array.isArray(rep.timeline)) {
     for (const w of rep.timeline) {
-      if (w.is_speech && w.p_spoof != null) {
+      if (w.is_speech) {
         activeCount++;
-        if (w.p_spoof > maxSpoof) maxSpoof = w.p_spoof;
-        if (w.cm_score < minCm) minCm = w.cm_score;
-        avgCm += w.cm_score;
+        if (typeof w.p_spoof === "number" && Number.isFinite(w.p_spoof)) {
+          if (maxSpoof === null || w.p_spoof > maxSpoof) maxSpoof = w.p_spoof;
+        }
+        if (typeof w.cm_score === "number" && Number.isFinite(w.cm_score)) {
+          if (minCm === null || w.cm_score < minCm) minCm = w.cm_score;
+          sumCm += w.cm_score;
+          activeCmCount++;
+        }
       }
     }
   }
-  if (activeCount > 0) avgCm = avgCm / activeCount;
-  else avgCm = 0;
-  if (minCm === 999) minCm = 0;
+  const avgCm = activeCmCount > 0 ? sumCm / activeCmCount : null;
 
   const verdictBanner = $("reportVerdictBanner");
   const verdictIcon   = $("reportVerdictIcon");
@@ -838,6 +851,8 @@ function renderCompleteAudioReport(rep) {
   const incListEl     = $("reportIncidentsList");
   const modelInfoEl   = $("reportModelInfo");
 
+  const isZeroTrue = rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue");
+
   if (isFake) {
     pill.textContent = "⚠️ SYNTHETIC VOICE";
     pill.className = "pill bad";
@@ -846,29 +861,59 @@ function renderCompleteAudioReport(rep) {
     verdictIcon.textContent = "⚠️";
     verdictTitle.textContent = "SYNTHETIC / AI-GENERATED AUDIO";
     verdictTitle.style.color = "#ff4d6d";
-    verdictSub.textContent = `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`;
+    verdictSub.textContent = rep.incidents_count > 0
+      ? `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`
+      : "Provider detected synthetic speech patterns";
 
-    confEl.textContent = `${(maxSpoof * 100).toFixed(1)}% Synthetic`;
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : (maxSpoof !== null ? maxSpoof : null);
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Synthetic` : "Unavailable";
     confEl.style.color = "#ff6b81";
-    cmEl.textContent = minCm.toFixed(2);
-    cmEl.style.color = "#ff4d6d";
 
-    if (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue")) {
-      expEl.innerHTML = `ZeroTrue Online API detected <strong>AI-generated voice patterns</strong>. Acoustic phase continuity and spectral signatures indicate synthetic speech generation.`;
+    if (isZeroTrue) {
+      cmEl.textContent = "N/A";
+      cmEl.style.color = "#94a3b8";
     } else {
-      expEl.innerHTML = `Local wav2vec 2.0 XLSR-300M + AASIST neural model detected <strong>synthetic speech markers</strong>. Anomalous spectral phase signatures drove the countermeasure (CM) score negative.`;
+      cmEl.textContent = minCm !== null ? minCm.toFixed(2) : "N/A";
+      cmEl.style.color = minCm !== null ? "#ff4d6d" : "#94a3b8";
+    }
+
+    expEl.replaceChildren();
+    if (isZeroTrue) {
+      const pfx = document.createTextNode("ZeroTrue Online API detected ");
+      const st = document.createElement("strong");
+      st.textContent = "AI-generated voice patterns";
+      const sfx = document.createTextNode(". Acoustic phase continuity and spectral signatures indicate synthetic speech generation.");
+      expEl.append(pfx, st, sfx);
+    } else {
+      const pfx = document.createTextNode("Local wav2vec 2.0 XLSR-300M + AASIST neural model detected ");
+      const st = document.createElement("strong");
+      st.textContent = "synthetic speech markers";
+      const sfx = document.createTextNode(". Anomalous spectral phase signatures drove the countermeasure (CM) score negative.");
+      expEl.append(pfx, st, sfx);
     }
 
     if (Array.isArray(rep.flagged_incidents) && rep.flagged_incidents.length > 0) {
       incListEl.style.display = "block";
-      let incHtml = `<div style="font-weight:600; color:#ff9090; margin-bottom:4px;">Flagged Suspicious Passages:</div><ul style="padding-left:16px; margin:0;">`;
+      incListEl.replaceChildren();
+      const header = document.createElement("div");
+      header.style.cssText = "font-weight:600; color:#ff9090; margin-bottom:4px;";
+      header.textContent = "Flagged Suspicious Passages:";
+      const ul = document.createElement("ul");
+      ul.style.cssText = "padding-left:16px; margin:0;";
       for (const inc of rep.flagged_incidents) {
-        incHtml += `<li style="margin:2px 0;"><strong>[${inc.timestamp_range}]</strong> ${inc.description}</li>`;
+        const li = document.createElement("li");
+        li.style.cssText = "margin:2px 0;";
+        const strong = document.createElement("strong");
+        strong.textContent = `[${inc.timestamp_range || "00:00"}] `;
+        li.append(strong, document.createTextNode(String(inc.description || "")));
+        ul.append(li);
       }
-      incHtml += `</ul>`;
-      incListEl.innerHTML = incHtml;
+      incListEl.append(header, ul);
     } else {
       incListEl.style.display = "none";
+      incListEl.replaceChildren();
     }
   } else if (isNoSpeech) {
     pill.textContent = "Low Audio";
@@ -882,11 +927,33 @@ function renderCompleteAudioReport(rep) {
 
     confEl.textContent = "Inconclusive";
     confEl.style.color = "#94a3b8";
-    cmEl.textContent = "0.00";
+    cmEl.textContent = "N/A";
     cmEl.style.color = "#94a3b8";
-    expEl.textContent = "Audio did not contain sufficient voice energy for anti-spoofing feature extraction.";
+    expEl.replaceChildren(document.createTextNode("Audio did not contain sufficient voice energy for anti-spoofing feature extraction."));
     incListEl.style.display = "none";
+    incListEl.replaceChildren();
+  } else if (isInconclusive) {
+    pill.textContent = "Inconclusive";
+    pill.className = "pill warn";
+    verdictBanner.style.background = "linear-gradient(180deg, #2a2012, #181308)";
+    verdictBanner.style.color = "#fbbf24";
+    verdictIcon.textContent = "❓";
+    verdictTitle.textContent = "INCONCLUSIVE AUDIO VERDICT";
+    verdictTitle.style.color = "#f59e0b";
+    verdictSub.textContent = "Audio signals were ambiguous or confidence was insufficient for classification";
+
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : null;
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% (Uncertain)` : "Unavailable";
+    confEl.style.color = "#f59e0b";
+    cmEl.textContent = (minCm !== null && !isZeroTrue) ? minCm.toFixed(2) : "N/A";
+    cmEl.style.color = "#94a3b8";
+    expEl.replaceChildren(document.createTextNode("The detection engine could not reach a high-confidence determination. Recommend manual inspection or gathering additional audio."));
+    incListEl.style.display = "none";
+    incListEl.replaceChildren();
   } else {
+    // Verified Genuine
     pill.textContent = "Verified Genuine";
     pill.className = "pill good";
     verdictBanner.style.background = "linear-gradient(180deg, #0e291e, #071711)";
@@ -894,31 +961,46 @@ function renderCompleteAudioReport(rep) {
     verdictIcon.textContent = "✅";
     verdictTitle.textContent = "VERIFIED GENUINE AUDIO";
     verdictTitle.style.color = "#4ade80";
-    verdictSub.textContent = `All ${rep.analyzed_windows} speech segments verified as authentic human voice`;
+    verdictSub.textContent = rep.analyzed_windows > 1
+      ? `All ${rep.analyzed_windows} speech segments verified as authentic human voice`
+      : "Speech evaluated as authentic human voice";
 
-    const authenticPct = Math.min(99.9, Math.max(90.0, 100 - (maxSpoof * 100)));
-    confEl.textContent = `${authenticPct.toFixed(1)}% Authentic`;
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null);
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Authentic` : "Unavailable";
     confEl.style.color = "#4ade80";
-    cmEl.textContent = avgCm >= 0 ? `+${avgCm.toFixed(2)}` : avgCm.toFixed(2);
-    cmEl.style.color = "#4ade80";
 
-    if (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue")) {
-      expEl.innerHTML = `ZeroTrue Online API verified this audio as <strong>authentic human speech</strong>. Organic acoustic distribution confirmed.`;
+    if (isZeroTrue) {
+      cmEl.textContent = "N/A";
+      cmEl.style.color = "#94a3b8";
     } else {
-      expEl.innerHTML = `Acoustic feature analysis passed verification criteria. Vocal tract resonance and spectro-temporal phase graphs show organic human speech patterns.`;
+      cmEl.textContent = avgCm !== null ? (avgCm >= 0 ? `+${avgCm.toFixed(2)}` : avgCm.toFixed(2)) : "N/A";
+      cmEl.style.color = avgCm !== null ? "#4ade80" : "#94a3b8";
+    }
+
+    expEl.replaceChildren();
+    if (isZeroTrue) {
+      const pfx = document.createTextNode("ZeroTrue Online API verified this audio as ");
+      const st = document.createElement("strong");
+      st.textContent = "authentic human speech";
+      const sfx = document.createTextNode(". Organic acoustic distribution confirmed.");
+      expEl.append(pfx, st, sfx);
+    } else {
+      const pfx = document.createTextNode("Acoustic feature analysis passed verification criteria. Vocal tract resonance and spectro-temporal phase graphs show organic human speech patterns.");
+      expEl.append(pfx);
     }
     incListEl.style.display = "none";
+    incListEl.replaceChildren();
   }
 
-  durEl.textContent = `${rep.duration_sec}s`;
+  durEl.textContent = `${rep.duration_sec ?? 0}s`;
   latEl.textContent = `${rep.processing_time_ms || 0} ms`;
   if (modelInfoEl && rep.model_name) modelInfoEl.textContent = rep.model_name;
 
   const engineBadge = $("reportEngineBadge");
   if (engineBadge) {
-    engineBadge.textContent = (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue"))
-      ? "ZeroTrue Cloud API"
-      : "Local Engine (CUDA)";
+    engineBadge.textContent = isZeroTrue ? "ZeroTrue Cloud API" : "Local Engine (CUDA)";
   }
 
   reportCard.style.display = "block";
@@ -944,7 +1026,13 @@ async function processSharedAudioFile(file) {
     banner.style.display = "block";
     banner.style.background = "#141e30";
     banner.style.color = "#bdc8da";
-    banner.innerHTML = `<strong>📁 Analyzing "${file.name}"...</strong><br><span>Decoding stream and extracting acoustic embeddings...</span>`;
+    banner.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = `📁 Analyzing "${file.name}"...`;
+    const br = document.createElement("br");
+    const span = document.createElement("span");
+    span.textContent = "Decoding stream and extracting acoustic embeddings...";
+    banner.append(strong, br, span);
   }
 
   try {
@@ -1063,7 +1151,10 @@ chrome.runtime.onMessage.addListener(msg => {
       banner.style.display = "block";
       banner.style.background = "#141e30";
       banner.style.color = "#bdc8da";
-      banner.innerHTML = `<strong>Executing GPU neural analysis (wav2vec 2.0 + AASIST)...</strong>`;
+      banner.replaceChildren();
+      const strong = document.createElement("strong");
+      strong.textContent = "Executing GPU neural analysis (wav2vec 2.0 + AASIST)...";
+      banner.append(strong);
     }
   }
 
@@ -1081,7 +1172,10 @@ chrome.runtime.onMessage.addListener(msg => {
       banner.style.display = "block";
       banner.style.background = "#2a151b";
       banner.style.color = "#ffabb9";
-      banner.innerHTML = `<strong>⚠️ Capture Cancelled:</strong> Ensure audio is actively playing in the tab.`;
+      banner.replaceChildren();
+      const strong = document.createElement("strong");
+      strong.textContent = "⚠️ Capture Cancelled: ";
+      banner.append(strong, document.createTextNode("Ensure audio is actively playing in the tab."));
     }
   }
 
@@ -1340,7 +1434,7 @@ async function initSettingsPane() {
         $("spToggleImageScan").className = pubStatus.scanEnabled ? "secondary full" : "primary full";
       }
 
-      const vidScanActive = pubStatus.videoScanEnabled !== false;
+      const vidScanActive = Boolean(pubStatus.videoScanEnabled);
       if ($("spVideoScanState")) {
         $("spVideoScanState").textContent = vidScanActive ? "On" : "Off";
         $("spVideoScanState").className = `pill ${vidScanActive ? "good" : "muted"}`;
@@ -1540,7 +1634,7 @@ $("spToggleVideoScan")?.addEventListener("click", async () => {
   setInlineStatusMessage("spVideoScanMsg", "");
   try {
     const status = await send({ type: "GET_PUBLIC_STATUS" });
-    const isCurrentlyOn = status.videoScanEnabled !== false;
+    const isCurrentlyOn = Boolean(status.videoScanEnabled);
     if (isCurrentlyOn) {
       const res = await send({ type: "DISABLE_VIDEO_SCANNING" });
       if (!res?.ok) throw new Error(res?.error || "Could not disable video auto-scanning.");
