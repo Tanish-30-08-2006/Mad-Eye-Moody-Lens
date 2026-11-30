@@ -317,7 +317,7 @@
                 <strong id="videoConfidence">&mdash;</strong>
               </div>
               <div>
-                <span>Duration</span>
+                <span>Scan time</span>
                 <strong id="videoDuration">&mdash;</strong>
               </div>
               <div>
@@ -328,6 +328,28 @@
 
             <h3>Assessment</h3>
             <p id="videoExplanation" class="explanation">Detector assessment will appear here.</p>
+            <section id="videoEvidence" class="video-evidence" aria-labelledby="videoEvidenceTitle" hidden>
+              <h3 id="videoEvidenceTitle">Scan evidence</h3>
+              <dl class="video-evidence-meta">
+                <div><dt>Input</dt><dd id="videoEvidenceInput"></dd></div>
+                <div><dt>Model</dt><dd id="videoEvidenceModel"></dd></div>
+              </dl>
+              <p id="videoEvidenceCoverage" class="hint"></p>
+              <details id="videoEvidenceDetails" hidden>
+                <summary>Evidence breakdown</summary>
+                <div class="video-evidence-scroll" tabindex="0" role="region" aria-label="Evidence breakdown">
+                  <table class="video-evidence-table">
+                    <thead>
+                      <tr><th scope="col">Position</th><th scope="col">Outcome</th><th id="videoEvidenceScore" scope="col">Detector score</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </details>
+              <button id="downloadVideoReport" type="button" class="secondary">Download report (JSON)</button>
+              <p class="hint">The JSON contains only structured scan results.</p>
+              <p id="videoEvidenceStatus" class="hint" role="status"></p>
+            </section>
           </div>
         </div>
       </section>
