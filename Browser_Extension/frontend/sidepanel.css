@@ -477,6 +477,55 @@ select:focus { border-color: var(--border-focus); }
   margin-bottom: 8px;
 }
 
+.video-evidence {
+  border-top: 1px solid var(--border-color);
+  margin-top: 12px;
+  padding-top: 4px;
+}
+
+.video-evidence-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.video-evidence-meta dt {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.video-evidence-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.video-evidence-scroll {
+  max-height: 220px;
+  overflow: auto;
+}
+
+.video-evidence-scroll:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.video-evidence-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.video-evidence-table :is(th, td) {
+  padding: 5px 7px;
+  border-top: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.video-evidence-table th { color: var(--text-muted); }
+
+#videoEvidenceStatus:empty { margin: 0; }
+
 /* ── Actions & Buttons ── */
 .actions {
   display: flex;
@@ -522,6 +571,67 @@ button:focus-visible {
   cursor: pointer;
 }
 .text-button:hover { text-decoration: underline; }
+
+/* ── Batch image analysis ── */
+.image-batch [hidden] { display: none; }
+
+.image-batch > summary {
+  padding: 2px 0;
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.batch-intro, .batch-status {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.batch-status { color: var(--text-main); }
+.image-batch progress { width: 100%; accent-color: var(--primary); }
+.batch-dropzone { min-height: 0; padding: 12px; gap: 8px; }
+
+.batch-files {
+  list-style: none;
+  margin: 10px 0 0;
+  max-height: 252px;
+  overflow: auto;
+  padding: 0 4px 0 0;
+}
+
+.batch-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.batch-file-name {
+  flex: 1 1 96px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.batch-file .pill { white-space: normal; }
+.batch-file-meta, .batch-file-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.batch-file-error { color: #fca5a5; }
+.batch-remove { margin-left: auto; }
+
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
 
 /* ── Verdict ── */
 .verdict {

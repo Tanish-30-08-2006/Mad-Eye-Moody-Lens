@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { analyzeAudio, analyzeImage, AnalysisResult, MediaType, startVideoJob } from "./api/client";
+import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
 import { Footer, GridBackground, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
+import { Sha256Page } from "./features/forensic-utilities/sha256/components/Sha256Page";
+import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/components/ExifViewerPage";
 import { ExternalProviderModal } from "./components/ExternalProviderModal";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
@@ -10,19 +12,27 @@ import { History } from "./components/History";
 import { Limitations } from "./components/Limitations";
 import { ModelStats } from "./components/ModelStats";
 import { ResultCard } from "./components/ResultCard";
+import { StakeholderModal } from "./components/StakeholderModal";
+import { StakeholderWorkspace } from "./components/StakeholderWorkspace";
 import { TextReveal } from "./components/TextReveal";
 import { Workflow } from "./components/Workflow";
+import { useAuth } from "./hooks/useAuth";
 import { useExternalProviderConfig } from "./hooks/useExternalProviderConfig";
 import { useHistory } from "./hooks/useHistory";
 import { useJobPolling } from "./hooks/useJobPolling";
 import { useModels } from "./hooks/useModels";
 import { callExternalProvider, ExternalAnalysisResult } from "./services/externalProvider";
+import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
 
 export default function App() {
   const { models, state, byKey } = useModels();
   const history = useHistory();
   const externalProvider = useExternalProviderConfig();
+  const auth = useAuth();
 
+  const [stakeholderModalOpen, setStakeholderModalOpen] = useState(() => {
+    return typeof window !== "undefined" && window.location.hash === "#stakeholder-modal";
+  });
   const [phase, setPhase] = useState<Phase>({ stage: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -37,13 +47,25 @@ export default function App() {
   const [jobId, setJobId] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
-  const [view, setView] = useState<"main" | "duplicate">(() => {
+  const [view, setView] = useState<"main" | "duplicate" | "sha256" | "exif">(() => {
     if (typeof window !== "undefined") {
       if (
         window.location.pathname === "/duplicate-detection" ||
         window.location.hash === "#duplicate-detection"
       ) {
         return "duplicate";
+      }
+      if (
+        window.location.pathname === "/sha256-generator" ||
+        window.location.hash === "#sha256-generator"
+      ) {
+        return "sha256";
+      }
+      if (
+        window.location.pathname === "/exif-viewer" ||
+        window.location.hash === "#exif-viewer"
+      ) {
+        return "exif";
       }
     }
     return "main";
@@ -56,6 +78,16 @@ export default function App() {
         window.location.hash === "#duplicate-detection"
       ) {
         setView("duplicate");
+      } else if (
+        window.location.pathname === "/sha256-generator" ||
+        window.location.hash === "#sha256-generator"
+      ) {
+        setView("sha256");
+      } else if (
+        window.location.pathname === "/exif-viewer" ||
+        window.location.hash === "#exif-viewer"
+      ) {
+        setView("exif");
       } else {
         setView("main");
       }
@@ -66,6 +98,61 @@ export default function App() {
       window.removeEventListener("hashchange", checkHash);
       window.removeEventListener("popstate", checkHash);
     };
+  }, []);
+
+  // Google OAuth callback listener: handles code returned from Google Account chooser
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const state = params.get("state");
+    const isGoogleCallback =
+      window.location.pathname.includes("/oauth/callback") ||
+      window.location.pathname.includes("/auth/google/callback") ||
+      (code !== null && code.length > 0);
+
+    if (code && isGoogleCallback) {
+      const redirectUri = `${window.location.origin}/oauth/callback`;
+      const cleanPath = window.location.pathname
+        .replace(/\/oauth\/callback/, "")
+        .replace(/\/auth\/google\/callback/, "") || "/";
+      window.history.replaceState({}, document.title, cleanPath);
+
+      // Retrieve authority chosen before Google redirection
+      let targetRole: "public" | "journalist" | "enterprise_admin" | "govt_officer" = "public";
+      const sessionRole = sessionStorage.getItem("mml_selected_authority");
+      if (
+        sessionRole === "govt_officer" ||
+        sessionRole === "enterprise_admin" ||
+        sessionRole === "journalist"
+      ) {
+        targetRole = sessionRole;
+      } else if (state && state.includes(":::")) {
+        const stateRole = state.split(":::")[1];
+        if (
+          stateRole === "govt_officer" ||
+          stateRole === "enterprise_admin" ||
+          stateRole === "journalist"
+        ) {
+          targetRole = stateRole;
+        }
+      }
+      sessionStorage.removeItem("mml_selected_authority");
+
+      auth
+        .loginWithGoogle(code, redirectUri, targetRole)
+        .then((userProfile) => {
+          console.info("Google OAuth login successful:", userProfile.email, "as", userProfile.role);
+          setStakeholderModalOpen(false);
+        })
+        .catch((err: unknown) => {
+          console.error("Google OAuth error:", err);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Google OAuth authentication failed. Please retry."
+          );
+        });
+    }
   }, []);
 
   const job = useJobPolling(jobId);
@@ -142,6 +229,25 @@ export default function App() {
     }
   };
 
+  const submitZeroTrueAudio = async (file: File, key: string) => {
+    setError(null);
+    setResult(null);
+    setExternalResult(null);
+    setFileName(file.name);
+    setResultFile(file);
+    setPhase({ stage: "uploading", fraction: 0 });
+    const started = performance.now();
+    try {
+      const raw = await analyzeZeroTrueAudio(file, key, (fraction) => {
+        setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
+      });
+      finish(normalizeZeroTrueAudio(raw, Math.round(performance.now() - started)), file.name);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase({ stage: "idle" });
+    }
+  };
+
   const openSettings = (invitation?: string) => {
     setInvitationMessage(invitation || null);
     setModalOpen(true);
@@ -151,11 +257,20 @@ export default function App() {
     <>
       <GridBackground />
       <div className="app">
-        <Nav state={state} />
+        <Nav
+          state={state}
+          user={auth.user}
+          onOpenStakeholderModal={() => setStakeholderModalOpen(true)}
+        />
+        <StakeholderWorkspace
+          user={auth.user}
+          onOpenModal={() => setStakeholderModalOpen(true)}
+          onLogout={auth.logout}
+        />
         <main>
-          {view === "duplicate" ? (
+          {view === "exif" ? (
             <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem" }}>
+              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <a
                   href="#analyse"
                   onClick={() => setView("main")}
@@ -177,6 +292,194 @@ export default function App() {
                 >
                   ← Back to Deepfake Analyser
                 </a>
+                <a
+                  href="#duplicate-detection"
+                  onClick={() => setView("duplicate")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  Duplicate Image Detector
+                </a>
+                <a
+                  href="#sha256-generator"
+                  onClick={() => setView("sha256")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  SHA-256 Generator
+                </a>
+              </div>
+              <ExifViewerPage
+                onNavigateHome={() => setView("main")}
+                onNavigateDuplicate={() => setView("duplicate")}
+                onNavigateSha256={() => setView("sha256")}
+              />
+            </div>
+          ) : view === "sha256" ? (
+            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
+              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                <a
+                  href="#analyse"
+                  onClick={() => setView("main")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "#111827",
+                    textDecoration: "none",
+                    background: "#f3f4f6",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  ← Back to Deepfake Analyser
+                </a>
+                <a
+                  href="#duplicate-detection"
+                  onClick={() => setView("duplicate")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  Duplicate Image Detector →
+                </a>
+                <a
+                  href="#exif-viewer"
+                  onClick={() => setView("exif")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  Image Metadata &amp; EXIF Viewer →
+                </a>
+              </div>
+              <Sha256Page
+                onNavigateHome={() => setView("main")}
+                onNavigateDuplicate={() => setView("duplicate")}
+                onNavigateExif={() => setView("exif")}
+              />
+            </div>
+          ) : view === "duplicate" ? (
+            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
+              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                <a
+                  href="#analyse"
+                  onClick={() => setView("main")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "#111827",
+                    textDecoration: "none",
+                    background: "#f3f4f6",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  ← Back to Deepfake Analyser
+                </a>
+                <a
+                  href="#sha256-generator"
+                  onClick={() => setView("sha256")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  SHA-256 Generator &amp; Comparator →
+                </a>
+                <a
+                  href="#exif-viewer"
+                  onClick={() => setView("exif")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    color: "#4b5563",
+                    textDecoration: "none",
+                    background: "#ffffff",
+                    padding: "6px 16px",
+                    borderRadius: "9999px",
+                    border: "1px solid #e5e7eb",
+                    cursor: "pointer",
+                  }}
+                >
+                  Image Metadata &amp; EXIF Viewer →
+                </a>
               </div>
               <DuplicateDetector />
             </div>
@@ -189,6 +492,7 @@ export default function App() {
                 error={error}
                 byKey={byKey}
                 onSubmit={submit}
+                onZeroTrueSubmit={submitZeroTrueAudio}
                 externalConfig={externalProvider.config}
                 isExternalConfigured={externalProvider.isConfigured}
                 onExternalSubmit={submitExternal}
@@ -234,6 +538,16 @@ export default function App() {
         onSave={externalProvider.save}
         onClear={externalProvider.clear}
         invitationMessage={invitationMessage}
+      />
+
+      <StakeholderModal
+        isOpen={stakeholderModalOpen}
+        onClose={() => setStakeholderModalOpen(false)}
+        currentUser={auth.user}
+        demoAccounts={auth.demoAccounts}
+        onSwitchDemoRole={auth.switchDemoRole}
+        onLogin={auth.login}
+        onLogout={auth.logout}
       />
     </>
   );

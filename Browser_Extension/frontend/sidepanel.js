@@ -396,12 +396,58 @@ $("copy").addEventListener("click", async () => {
 // VIDEO FORENSICS (Inspection & SCAN_VIDEO integration with Drag & Drop)
 // ─────────────────────────────────────────────────────────────────────────────
 
-let selectedVideoFile = null;
-let selectedVideoFrames = [];
-let selectedVideoDuration = 0;
-let selectedVideoReady = Promise.resolve();
-let selectedVideoObjectUrl = "";
+let selectedVideo = null;
+let videoInputRevision = 0;
+let videoReportPanel;
 const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+const videoReportReady = import("./video-report-panel.mjs")
+  .then(({ mountVideoReport }) => {
+    videoReportPanel = mountVideoReport($("videoEvidence"), $("videoPreviewPlayer"));
+  })
+  .catch(error => console.warn("Could not load the video report panel:", error));
+
+function resetVideoResult() {
+  videoInputRevision++;
+  $("btnAnalyzeVideo").disabled = false;
+  $("btnAnalyzeVideo").textContent = "Analyze Video";
+  $("videoResultCard").style.display = "none";
+  videoReportPanel?.clear();
+}
+
+function showVideoStatus(status, verdict, explanation, tone = "") {
+  $("videoResultCard").style.display = "block";
+  $("videoStatusPill").textContent = status;
+  $("videoStatusPill").className = tone ? `pill ${tone}` : "pill";
+  $("videoVerdict").textContent = verdict;
+  $("videoVerdict").className = "verdict empty";
+  $("videoConfidence").textContent = "—";
+  $("videoDuration").textContent = "—";
+  $("videoProviderName").textContent = "—";
+  $("videoExplanation").textContent = explanation;
+}
+
+function clearSelectedVideo() {
+  const previous = selectedVideo;
+  selectedVideo = null;
+  previous?.controller.abort();
+  if (previous?.objectUrl) {
+    const player = $("videoPreviewPlayer");
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    player.style.display = "none";
+    URL.revokeObjectURL(previous.objectUrl);
+    previous.objectUrl = "";
+  }
+  $("videoFileInput").value = "";
+  $("videoFileInfo").style.display = "none";
+}
+
+function selectVideoUrl(url) {
+  clearSelectedVideo();
+  $("spVideoUrlInput").value = url;
+  resetVideoResult();
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes <= 0) return "0 B";
@@ -410,7 +456,29 @@ function formatBytes(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-async function extractVideoFrames(videoEl, duration) {
+function waitForVideoEvent(video, event, signal, timeoutMs, start = () => {}) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      listeners.abort();
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer = setTimeout(() => finish(new Error("Timed out reading the video.")), timeoutMs);
+    video.addEventListener(event, () => finish(), options);
+    video.addEventListener("error", () => finish(new Error("Could not decode the video.")), options);
+    signal.addEventListener("abort", () => finish(signal.reason), options);
+    try { start(); } catch (error) { finish(error); }
+  });
+}
+
+async function extractVideoFrames(videoEl, duration, signal) {
   const frames = [];
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -421,104 +489,94 @@ async function extractVideoFrames(videoEl, duration) {
     : [dur * 0.5];
 
   for (const time of targetTimes) {
+    signal.throwIfAborted();
     try {
       if (Math.abs(videoEl.currentTime - time) > 0.08) {
-        await new Promise((resolve, reject) => {
-          let settled = false;
-          let timer;
-          const finish = (fn) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            videoEl.removeEventListener("seeked", onSeeked);
-            videoEl.removeEventListener("error", onError);
-            fn();
-          };
-          const onSeeked = () => finish(resolve);
-          const onError = () => finish(() => reject(new Error("Video seek failed.")));
-          timer = setTimeout(() => finish(() => reject(new Error("Timed out seeking video frame."))), 5000);
-          videoEl.addEventListener("seeked", onSeeked, { once: true });
-          videoEl.addEventListener("error", onError, { once: true });
-          try { videoEl.currentTime = Math.max(0, Math.min(time, dur)); }
-          catch (e) { finish(() => reject(e)); }
+        await waitForVideoEvent(videoEl, "seeked", signal, 5000, () => {
+          videoEl.currentTime = Math.max(0, Math.min(time, dur));
         });
+      } else if (videoEl.readyState < 2) {
+        await waitForVideoEvent(videoEl, "loadeddata", signal, 5000);
       }
-      if (!videoEl.videoWidth || !videoEl.videoHeight) throw new Error("Video metadata is unavailable.");
-      canvas.width = Math.min(videoEl.videoWidth, 1280);
-      canvas.height = Math.round((videoEl.videoHeight / videoEl.videoWidth) * canvas.width);
+      signal.throwIfAborted();
+      if (![videoEl.videoWidth, videoEl.videoHeight].every(value => Number.isFinite(value) && value > 0)) {
+        throw new Error("Video metadata is unavailable.");
+      }
+      const scale = Math.min(1, 1280 / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+      canvas.width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(videoEl.videoHeight * scale));
       ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-      frames.push({ dataUri: canvas.toDataURL("image/jpeg", 0.88), timestamp: Math.round(time * 10) / 10 });
-    } catch (e) { console.warn("Could not extract frame at " + time, e); }
+      frames.push({ dataUri: canvas.toDataURL("image/jpeg", 0.88), timestamp: Math.round(videoEl.currentTime * 10) / 10 });
+    } catch (error) {
+      signal.throwIfAborted();
+      console.warn("Could not extract frame at " + time, error);
+    }
   }
   return frames;
 }
 
+function readVideoStill(file, signal) {
+  const mime = getImageMimeType(file);
+  const image = mime && file.type !== mime ? file.slice(0, file.size, mime) : file;
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    const abort = () => reader.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    reader.onloadend = () => {
+      signal.removeEventListener("abort", abort);
+      resolve(reader.result);
+    };
+    reader.readAsDataURL(image);
+  });
+}
+
+async function prepareVideoFile(selection) {
+  const { file, isVideo, controller: { signal } } = selection;
+  const fileMeta = $("videoFileMeta");
+  const size = formatBytes(file.size);
+  if (!isVideo) {
+    const dataUri = await readVideoStill(file, signal);
+    signal.throwIfAborted();
+    if (typeof dataUri !== "string" || !dataUri.startsWith("data:image/")) throw new Error("Could not read the selected image.");
+    selection.frames = [{ dataUri, timestamp: 0 }];
+    fileMeta.textContent = `Frame Image • ${size}`;
+    return;
+  }
+
+  const player = $("videoPreviewPlayer");
+  selection.objectUrl = URL.createObjectURL(file);
+  player.style.display = "block";
+  await waitForVideoEvent(player, "loadedmetadata", signal, 15000, () => { player.src = selection.objectUrl; });
+  signal.throwIfAborted();
+  selection.duration = player.duration || 0;
+  const durationLabel = Number.isFinite(player.duration) ? `${player.duration.toFixed(1)}s` : "stream";
+  fileMeta.textContent = `${durationLabel} • ${size} • Extracting frames…`;
+  selection.frames = await extractVideoFrames(player, selection.duration, signal);
+  signal.throwIfAborted();
+  fileMeta.textContent = `${durationLabel} • ${size} • ${selection.frames.length} frame(s) ready`;
+}
 
 function handleVideoFile(file) {
   if (!file) return;
-  const name = String(file.name || "");
-  const ext = name.split(".").pop().toLowerCase();
+  selectVideoUrl("");
+  const ext = file.name.split(".").pop().toLowerCase();
   const isVideo = String(file.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(ext);
   const isImage = String(file.type || "").startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(ext);
   if (!isVideo && !isImage) {
-    const message = $("videoVerdict"); if (message) message.textContent = "Unsupported file. Drop a video or image.";
+    showVideoStatus("Unsupported file", "Choose a video or still image", "Use a video file such as MP4 or WebM, or a still image.", "warn");
     return;
   }
   if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
-    const message = $("videoVerdict"); if (message) message.textContent = "Video exceeds 100 MB. Choose a smaller file.";
+    showVideoStatus("File too large", "Choose a smaller file", "Video uploads are limited to 100 MB.", "warn");
     return;
   }
-  selectedVideoFile = file;
-  selectedVideoFrames = [];
-  selectedVideoDuration = 0;
-  selectedVideoReady = Promise.resolve();
-  if (selectedVideoObjectUrl) URL.revokeObjectURL(selectedVideoObjectUrl);
-  selectedVideoObjectUrl = "";
-
-  const videoPlayer = $("videoPreviewPlayer");
-  const fileInfo = $("videoFileInfo");
-  const fileName = $("videoFileName");
-  const fileMeta = $("videoFileMeta");
-
-  if (isImage) {
-    selectedVideoReady = new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        selectedVideoFrames = [{ dataUri: reader.result, timestamp: 0 }];
-        selectedVideoDuration = 0;
-        if (videoPlayer) { videoPlayer.pause?.(); videoPlayer.removeAttribute("src"); videoPlayer.load?.(); videoPlayer.style.display = "none"; }
-        if (fileInfo) fileInfo.style.display = "block";
-        if (fileName) fileName.textContent = file.name;
-        if (fileMeta) fileMeta.textContent = `Frame Image • ${formatBytes(file.size)}`;
-        if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-        resolve();
-      };
-      reader.onerror = () => resolve();
-      reader.readAsDataURL(file);
-    });
-    return;
-  }
-
-  if (!videoPlayer) return;
-  selectedVideoObjectUrl = URL.createObjectURL(file);
-  videoPlayer.src = selectedVideoObjectUrl;
-  videoPlayer.style.display = "block";
-  selectedVideoReady = new Promise(resolve => {
-    videoPlayer.onloadedmetadata = async () => {
-      selectedVideoDuration = videoPlayer.duration || 0;
-      if (fileInfo) fileInfo.style.display = "block";
-      if (fileName) fileName.textContent = file.name;
-      if (fileMeta) {
-        const durStr = Number.isFinite(videoPlayer.duration) ? `${videoPlayer.duration.toFixed(1)}s` : "stream";
-        fileMeta.textContent = `${durStr} • ${formatBytes(file.size)} • Extracting frames…`;
-      }
-      try { selectedVideoFrames = await extractVideoFrames(videoPlayer, selectedVideoDuration); }
-      catch (err) { console.warn("Frame extraction failed:", err); }
-      if (fileMeta) fileMeta.textContent = `${Number.isFinite(videoPlayer.duration) ? `${videoPlayer.duration.toFixed(1)}s` : "stream"} • ${formatBytes(file.size)} • ${selectedVideoFrames.length} frame(s) ready`;
-      if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-      resolve();
-    };
-    videoPlayer.onerror = () => resolve();
+  const selection = { file, isVideo, controller: new AbortController(), objectUrl: "", duration: 0, frames: [] };
+  selectedVideo = selection;
+  $("videoFileInfo").style.display = "block";
+  $("videoFileName").textContent = file.name;
+  $("videoFileMeta").textContent = "Reading file…";
+  selection.ready = prepareVideoFile(selection).catch(error => {
+    if (!selection.controller.signal.aborted) $("videoFileMeta").textContent = error.message;
   });
 }
 function setupVideoDropzone() {
@@ -546,7 +604,10 @@ function setupVideoDropzone() {
 }
 setupVideoDropzone();
 
+$("spVideoUrlInput")?.addEventListener("input", event => selectVideoUrl(event.target.value));
+
 $("spVideoProviderSelect")?.addEventListener("change", async () => {
+  resetVideoResult();
   const provider = $("spVideoProviderSelect").value;
   try {
     await send({ type: "VIDEO_SET_ACTIVE_PROVIDER", provider });
@@ -572,38 +633,20 @@ function isBitMindSupportedVideoUrl(urlStr) {
 }
 
 $("btnAnalyzeVideo")?.addEventListener("click", async () => {
-  const url = $("spVideoUrlInput")?.value?.trim();
+  resetVideoResult();
+  const revision = videoInputRevision;
+  const selection = selectedVideo;
+  const url = selection ? "" : $("spVideoUrlInput").value.trim();
   const provider = $("spVideoProviderSelect")?.value || "bitmind";
 
-  if (!url && (!selectedVideoFrames.length && !selectedVideoFile)) {
-    const card = $("videoResultCard");
-    if (card) card.style.display = "block";
-    $("videoStatusPill").textContent = "Input required";
-    $("videoStatusPill").className = "pill warn";
-    $("videoVerdict").textContent = "No video selected";
-    $("videoVerdict").className = "verdict empty";
-    $("videoConfidence").textContent = "—";
-    $("videoDuration").textContent = "—";
-    $("videoProviderName").textContent = providerNames[provider] || provider;
-    $("videoExplanation").textContent = "Please drop a video file (.mp4, .webm, .mov) or enter a public video URL to analyze.";
+  if (!url && !selection) {
+    showVideoStatus("Input required", "No video selected", "Choose a video file, a still image, or enter a public video URL.", "warn");
     return;
   }
 
-  // Pre-validate BitMind video URL limitations
-  if (provider === "bitmind" && url && !selectedVideoFile && !selectedVideoFrames.length) {
-    if (!isBitMindSupportedVideoUrl(url)) {
-      const card = $("videoResultCard");
-      if (card) card.style.display = "block";
-      $("videoStatusPill").textContent = "Unsupported URL";
-      $("videoStatusPill").className = "pill warn";
-      $("videoVerdict").textContent = "BitMind video detection requires supported platform or video file";
-      $("videoVerdict").className = "verdict empty";
-      $("videoConfidence").textContent = "N/A";
-      $("videoDuration").textContent = "—";
-      $("videoProviderName").textContent = "BitMind Video";
-      $("videoExplanation").textContent = "BitMind video detection currently only supports X/Twitter, TikTok, Facebook URLs, or uploaded video files. For other websites, switch provider to ZeroTrue or download the video and drag & drop it here.";
-      return;
-    }
+  if (provider === "bitmind" && url && !isBitMindSupportedVideoUrl(url)) {
+    showVideoStatus("Unsupported URL", "BitMind video source unsupported", "Use a direct video file URL, an X/Twitter, TikTok or Facebook link, or upload a video file.", "warn");
+    return;
   }
 
   // The service worker downloads direct public video URLs before uploading them to
@@ -625,33 +668,31 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Analyzing Video…";
 
-  const card = $("videoResultCard");
-  if (card) card.style.display = "block";
-  $("videoStatusPill").textContent = "Processing…";
-  $("videoStatusPill").className = "pill";
-  $("videoVerdict").textContent = "Analyzing video frames…";
-  $("videoVerdict").className = "verdict empty";
+  showVideoStatus("Processing…", "Analyzing video input…", "");
 
   try {
     if (!(await videoHostPermission)) {
       throw new Error("Chrome site access was not granted. Allow access to the video host and click Analyze Video again.");
     }
+    if (revision !== videoInputRevision) return;
     let payload;
-    if (selectedVideoFrames.length > 0 || selectedVideoFile) {
-      await selectedVideoReady;
-      const isUploadedVideo = Boolean(selectedVideoFile && (String(selectedVideoFile.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(String(selectedVideoFile.name || "").split(".").pop().toLowerCase())));
-      if (isUploadedVideo && provider !== "zerotrue" && selectedVideoFrames.length === 0) {
+    if (selection) {
+      await selection.ready;
+      if (revision !== videoInputRevision) return;
+      const { file, frames, duration, isVideo } = selection;
+      if (isVideo && provider !== "zerotrue" && frames.length === 0) {
         throw new Error("Video frames could not be extracted. Try a browser-supported MP4 or WebM file, or choose ZeroTrue for whole-video analysis.");
       }
+      if (!isVideo && frames.length === 0) throw new Error("Could not read the selected image.");
       payload = {
-        title: selectedVideoFile?.name || "Uploaded Video",
-        videoFile: selectedVideoFile && (String(selectedVideoFile.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(String(selectedVideoFile.name || "").split(".").pop().toLowerCase())) ? selectedVideoFile : null,
-        videoFileName: selectedVideoFile?.name || "uploaded-video",
-        videoFileType: selectedVideoFile?.type || "",
-        videoFileIsVideo: isUploadedVideo,
-        frames: selectedVideoFrames,
-        frameDataUri: selectedVideoFrames[0]?.dataUri || "",
-        videoDuration: selectedVideoDuration,
+        title: file.name || "Uploaded Video",
+        videoFile: isVideo ? file : null,
+        videoFileName: file.name || "uploaded-video",
+        videoFileType: file.type,
+        videoFileIsVideo: isVideo,
+        frames,
+        frameDataUri: frames[0]?.dataUri || "",
+        videoDuration: duration,
         scanType: "drag_drop",
         provider,
       };
@@ -664,54 +705,47 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
       };
     }
 
+    if (revision !== videoInputRevision) return;
     const res = await send({ type: "SCAN_VIDEO", payload });
+    await videoReportReady;
+    if (revision !== videoInputRevision) return;
     if (!res || !res.ok) throw new Error(res?.error || "Video analysis failed.");
     const data = res.data;
 
-    const isFake = data.isAI === true;
-    const isUncertain = data.verdict === "uncertain";
-    $("videoVerdict").textContent = isFake ? "LIKELY AI-GENERATED VIDEO" : (isUncertain ? "UNCERTAIN / INCONCLUSIVE" : "LIKELY AUTHENTIC VIDEO");
+    const report = videoReportPanel?.show(data, payload);
+    const verdict = report?.verdict || data.verdict || (data.isAI === true ? "likely_ai" : data.isAI === false ? "likely_not_ai" : "unknown");
+    const isFake = verdict === "likely_ai";
+    const isUncertain = !isFake && verdict !== "likely_not_ai";
+    const media = selection && !selection.isVideo ? "IMAGE" : "VIDEO";
+    $("videoVerdict").textContent = isFake ? `LIKELY AI-GENERATED ${media}` : (isUncertain ? "UNCERTAIN / INCONCLUSIVE" : `LIKELY AUTHENTIC ${media}`);
     $("videoVerdict").className = `verdict ${isFake ? "ai" : (isUncertain ? "uncertain" : "real")}`;
     $("videoStatusPill").textContent = data.fromCache ? "Cached" : "Complete";
     $("videoStatusPill").className = `pill ${isFake ? "bad" : (isUncertain ? "warn" : "good")}`;
 
-    const confPct = data.confidence != null ? `${Math.round(data.confidence * 100)}%` : "N/A";
-    $("videoConfidence").textContent = confPct;
-    $("videoDuration").textContent = data.durationMs ? `${data.durationMs} ms` : "—";
-    $("videoProviderName").textContent = data.providerName || data.provider || "BitMind";
-    $("videoExplanation").textContent = data.explanation || `Video analysis completed by ${data.providerName || "video engine"}.`;
+    const confidence = report ? report.confidence : data.confidence;
+    const duration = report ? report.processingMs : data.durationMs;
+    $("videoConfidence").textContent = Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "N/A";
+    $("videoDuration").textContent = Number.isFinite(duration) ? `${duration} ms` : "—";
+    $("videoProviderName").textContent = data.providerName || data.provider || "—";
+    $("videoExplanation").textContent = (data.explanation || `Video analysis completed by ${data.providerName || "video engine"}.`)
+      + (videoReportPanel ? "" : " Evidence reports could not load. Reopen the side panel to retry.");
 
     await loadHistory();
   } catch (err) {
-    $("videoVerdict").textContent = "Analysis failed: " + err.message;
-    $("videoVerdict").className = "verdict empty";
-    $("videoStatusPill").textContent = "Error";
-    $("videoStatusPill").className = "pill bad";
+    if (revision === videoInputRevision) {
+      videoReportPanel?.clear();
+      showVideoStatus("Error", "Analysis failed", err.message, "bad");
+    }
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Analyze Video";
+    if (revision === videoInputRevision) {
+      btn.disabled = false;
+      btn.textContent = "Analyze Video";
+    }
   }
 });
 
-$("btnClearVideo")?.addEventListener("click", () => {
-  selectedVideoFile = null;
-  selectedVideoFrames = [];
-  selectedVideoDuration = 0;
-  selectedVideoReady = Promise.resolve();
-  if (selectedVideoObjectUrl) URL.revokeObjectURL(selectedVideoObjectUrl);
-  selectedVideoObjectUrl = "";
-  const player = $("videoPreviewPlayer");
-  if (player) {
-    player.pause();
-    player.removeAttribute("src");
-    player.load();
-    player.style.display = "none";
-  }
-  if ($("videoFileInput")) $("videoFileInput").value = "";
-  if ($("videoFileInfo")) $("videoFileInfo").style.display = "none";
-  if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-  if ($("videoResultCard")) $("videoResultCard").style.display = "none";
-});
+$("btnClearVideo")?.addEventListener("click", () => selectVideoUrl(""));
+window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResult(); });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AUDIO FORENSICS (Deep Analysis & Tab Playback Capture)
@@ -929,7 +963,7 @@ async function processSharedAudioFile(file) {
     const durSec = Number((pcm.length / 16000).toFixed(2));
     const rep = await send({
       type: "AUDIO_TRIGGER_DEEP_ANALYSIS",
-      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec }
+      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec, fileName: file.name }
     });
 
     if (rep?.ok && rep.report) renderCompleteAudioReport(rep.report);
@@ -1057,35 +1091,63 @@ chrome.runtime.onMessage.addListener(msg => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HISTORY (Image & Video Detection History)
+// HISTORY (Image, audio and video detection history)
 // ─────────────────────────────────────────────────────────────────────────────
+
+const RECENT_HISTORY_LIMIT = 15;
+let showAllHistory = false;
+let historyLoadId = 0;
 
 async function loadHistory() {
   const el = $("history");
   if (!el) return;
+  const loadId = ++historyLoadId;
   el.textContent = "Loading detection history…";
 
   try {
-    const [imgRes, vidRes] = await Promise.all([
-      send({ type: "GET_HISTORY" }).catch(() => ({ items: [] })),
-      send({ type: "VIDEO_GET_HISTORY" }).catch(() => ({ data: [] }))
+    const [imgRes, vidRes, audioRes] = await Promise.all([
+      send({ type: "GET_HISTORY" }).catch(() => null),
+      send({ type: "VIDEO_GET_HISTORY" }).catch(() => null),
+      send({ type: "AUDIO_GET_HISTORY" }).catch(() => null)
     ]);
+    if (loadId !== historyLoadId) return;
 
-    const imgItems = (imgRes?.items || []).map(i => ({ ...i, mediaType: "Image", timestamp: i.time }));
-    const vidItems = (Array.isArray(vidRes?.data) ? vidRes.data : []).map(v => ({ ...v, mediaType: "Video", timestamp: v.timestamp }));
+    const imageHistory = !imgRes?.error && Array.isArray(imgRes?.items) ? imgRes.items : null;
+    const videoHistory = vidRes?.ok === true && Array.isArray(vidRes.data) ? vidRes.data : null;
+    const audioHistory = audioRes?.ok === true && Array.isArray(audioRes.items) ? audioRes.items : null;
+    const unavailable = [imageHistory === null && "image", videoHistory === null && "video", audioHistory === null && "audio"].filter(Boolean).join(", ");
+    const imgItems = (imageHistory ?? []).map(i => ({ ...i, mediaType: "Image", timestamp: i?.time }));
+    const vidItems = (videoHistory ?? []).map(v => ({ ...v, mediaType: "Video", timestamp: v?.timestamp }));
+    const audioItems = (audioHistory ?? []).map(a => ({ ...a, mediaType: "Audio" }));
 
-    const combined = [...imgItems, ...vidItems]
+    const combined = [...imgItems, ...vidItems, ...audioItems]
       .filter(x => x && (x.timestamp || x.time))
-      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0))
-      .slice(0, 15);
+      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0));
 
-    if (!combined.length) {
+    const toggle = $("spToggleHistory");
+    const hasOlderScans = combined.length > RECENT_HISTORY_LIMIT;
+    showAllHistory = hasOlderScans && showAllHistory;
+    if (toggle) {
+      toggle.style.display = hasOlderScans ? "" : "none";
+      toggle.setAttribute("aria-expanded", String(showAllHistory));
+      const scanLabel = unavailable ? " available scans" : " saved scans";
+      toggle.textContent = showAllHistory ? "Show recent scans" : "Show all " + combined.length + scanLabel;
+    }
+
+    if (!combined.length && !unavailable) {
       el.textContent = "No detections recorded yet.";
       return;
     }
 
     el.replaceChildren();
-    for (const item of combined) {
+    if (unavailable) {
+      const notice = document.createElement("p");
+      notice.className = "message error";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Could not load " + unavailable + " detection history. Select Refresh to try again.";
+      el.appendChild(notice);
+    }
+    for (const item of showAllHistory ? combined : combined.slice(0, RECENT_HISTORY_LIMIT)) {
       const row = document.createElement("div");
       row.className = "history-item";
 
@@ -1099,27 +1161,55 @@ async function loadHistory() {
       sub.style.color = "var(--text-subtle)";
       const dateStr = item.dateFormatted || new Date(item.timestamp || item.time).toLocaleString();
       const modelStr = item.model || item.provider || "";
-      sub.textContent = `${dateStr}${modelStr ? " · " + modelStr : ""}`;
+      const audioSource = item.mediaType === "Audio" ? (item.fileName || item.audioSource || "") : "";
+      sub.textContent = [audioSource, dateStr, modelStr].filter(Boolean).join(" · ");
 
       left.append(label, sub);
+      if (item.mediaType === "Audio" && item.sourceUrl) {
+        try {
+          const url = new URL(item.sourceUrl);
+          if (url.protocol === "http:" || url.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open captured page";
+            left.appendChild(link);
+          }
+        } catch {}
+      }
 
       const pill = document.createElement("span");
       pill.className = `pill ${item.isAI ? "bad" : item.isAI === false ? "good" : "muted"}`;
-      pill.textContent = item.confidence ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
+      pill.textContent = item.confidence != null ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
 
       row.append(left, pill);
       el.appendChild(row);
     }
   } catch (err) {
-    el.textContent = "Could not load history: " + err.message;
+    if (loadId === historyLoadId) el.textContent = "Could not load history: " + err.message;
   }
 }
 $("refreshHistory")?.addEventListener("click", loadHistory);
+$("spToggleHistory")?.addEventListener("click", () => {
+  showAllHistory = !showAllHistory;
+  return loadHistory();
+});
 
-$("spClearHistory")?.addEventListener("click", async () => {
-  if (confirm("Clear local detection history?")) {
-    await chrome.storage.local.set({ detectionHistory: [], videoDetectionHistory: [] });
+$("spClearHistory")?.addEventListener("click", async event => {
+  if (!confirm("Clear saved image, audio and video detection history?")) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  ++historyLoadId;
+  try {
+    const response = await send({ type: "CLEAR_DETECTION_HISTORY" });
+    if (!response?.ok) throw new Error(response?.error || "The extension did not confirm the clear.");
     await loadHistory();
+  } catch (error) {
+    const el = $("history");
+    if (el) el.textContent = "Could not clear detection history. " + (error?.message || String(error));
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -1233,8 +1323,10 @@ async function initSettingsPane() {
         $("spImageProviderSelect").value = pubStatus.activeProvider;
         updateSpImageModelBadge(pubStatus.activeProvider);
       }
-      if ($("spVideoProviderSelect") && pubStatus.videoActiveProvider) {
-        $("spVideoProviderSelect").value = pubStatus.videoActiveProvider;
+      const videoProvider = $("spVideoProviderSelect");
+      if (videoProvider && pubStatus.videoActiveProvider && videoProvider.value !== pubStatus.videoActiveProvider) {
+        videoProvider.value = pubStatus.videoActiveProvider;
+        resetVideoResult();
       }
       updateProviderWarningBanners(pubStatus);
 
@@ -1484,7 +1576,7 @@ async function checkPendingReviews() {
   }
   if (data.pendingReviewVideo) {
     switchTab("subPaneVideo");
-    if ($("spVideoUrlInput")) $("spVideoUrlInput").value = data.pendingReviewVideo;
+    selectVideoUrl(data.pendingReviewVideo);
     await chrome.storage.local.remove("pendingReviewVideo");
   }
 }
@@ -1497,7 +1589,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
     if (changes.pendingReviewVideo?.newValue) {
       switchTab("subPaneVideo");
-      if ($("spVideoUrlInput")) $("spVideoUrlInput").value = changes.pendingReviewVideo.newValue;
+      selectVideoUrl(changes.pendingReviewVideo.newValue);
       chrome.storage.local.remove("pendingReviewVideo");
     }
   }

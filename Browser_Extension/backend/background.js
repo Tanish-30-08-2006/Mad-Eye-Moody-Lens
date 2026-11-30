@@ -26,6 +26,8 @@ import {
   startTabPlaybackCapture,
   stopTabPlaybackCapture,
   handlePlaybackCaptureFinished,
+  handlePlaybackCaptureCancelled,
+  isMonitoringTab,
   AUDIO_ENGINE_MODES,
 } from "./audio/audio-manager.js";
 import { AudioStorage } from "./audio/audio-storage.js";
@@ -72,6 +74,12 @@ function isExtensionPage(sender) {
 }
 
 const IMAGE_PROVIDERS = ["bitmind", "zerotrue", "custom", MoodyLens.PROVIDER_ID];
+// Image and video share the BitMind and ZeroTrue credential validation state.
+const VIDEO_PROVIDER_DEFAULTS = {
+  videoActiveProvider: "bitmind", videoCustomProviderConfig: null,
+  bitmindVerificationState: "unverified", bitmindVerificationError: null,
+  zeroTrueVerificationState: "unverified", zeroTrueVerificationError: null,
+};
 const MOODYLENS_DEFAULTS = {
   moodyLensServerUrl: MoodyLens.DEFAULT_SERVER_URL, moodyLensApiKey: "", moodyLensUpdatedAt: 0,
 };
@@ -292,7 +300,7 @@ async function restoreScanner() {
   if (!settings.scanEnabled && !settings.videoScanEnabled) return;
   const imageUsable = await providerIsUsable(settings);
   const videoProvider = settings.videoActiveProvider || "bitmind";
-  const videoReadiness = getProviderVerificationState(settings, videoProvider);
+  const videoReadiness = getVideoProviderVerificationState(settings, videoProvider);
   const videoUsable = videoReadiness.state !== "not_configured" && videoReadiness.state !== "invalid";
   if (!imageUsable && !videoUsable) {
     await chrome.storage.local.set({ scanEnabled: false, videoScanEnabled: false });
@@ -332,10 +340,9 @@ async function getStored() {
     apiKey: "", apiKeyUpdatedAt: 0, activeProvider: "bitmind", customProviderConfig: null,
     scanEnabled: false, recentDetections: [], scanThreshold: "standard",
     zeroTrueApiKey: "", zeroTrueUpdatedAt: 0,
-    bitmindVerificationState: "unverified", bitmindVerificationError: null,
-    zeroTrueVerificationState: "unverified", zeroTrueVerificationError: null,
     customVerificationState: "unverified", customVerificationError: null,
-    videoActiveProvider: "bitmind", videoScanEnabled: true,
+    videoScanEnabled: true,
+    ...VIDEO_PROVIDER_DEFAULTS,
     ...MOODYLENS_DEFAULTS,
   });
 }
@@ -662,14 +669,16 @@ async function analyzeImage(image, source, requestedProvider) {
       await writePersistentCache(image, cacheKey, result);
     }
 
-    const latest = await getStored();
-    const history = Array.isArray(latest.recentDetections) ? latest.recentDetections : [];
     const item = {
       time: Date.now(), provider: response.provider, providerName: response.providerName,
       model: response.model, isAI: response.isAI, verdict: response.verdict,
       confidence: response.confidence, similarity: response.similarity, source
     };
-    await chrome.storage.local.set({ recentDetections: [item, ...history].slice(0, 30) });
+    await serializedStorageUpdate(async () => {
+      const { recentDetections } = await getStored();
+      const history = Array.isArray(recentDetections) ? recentDetections : [];
+      await chrome.storage.local.set({ recentDetections: [item, ...history].slice(0, 30) });
+    });
     return result;
   })();
   inFlight.set(cacheKey, task);
@@ -681,7 +690,7 @@ async function getProviderPublicStatus(settings) {
   const activeProvider = settings.activeProvider || "bitmind";
   const videoActiveProvider = settings.videoActiveProvider || "bitmind";
   const imageReadiness = getProviderVerificationState(settings, activeProvider);
-  const videoReadiness = getProviderVerificationState(settings, videoActiveProvider);
+  const videoReadiness = getVideoProviderVerificationState(settings, videoActiveProvider);
   const bitmindReadiness = getProviderVerificationState(settings, "bitmind");
   const zeroTrueReadiness = getProviderVerificationState(settings, "zerotrue");
   const customReadiness = getProviderVerificationState(settings, "custom");
@@ -716,7 +725,7 @@ async function getScannerSettings() {
   const activeProvider = settings.activeProvider || "bitmind";
   const videoActiveProvider = settings.videoActiveProvider || "bitmind";
   const imageReadiness = getProviderVerificationState(settings, activeProvider);
-  const videoReadiness = getProviderVerificationState(settings, videoActiveProvider);
+  const videoReadiness = getVideoProviderVerificationState(settings, videoActiveProvider);
   return {
     scanEnabled: Boolean(settings.scanEnabled),
     videoScanEnabled: settings.videoScanEnabled !== false,
@@ -739,6 +748,17 @@ async function broadcastScannerSettings() {
   await Promise.all(tabs.filter(tab => tab.id && /^https?:/.test(tab.url || "")).map(tab =>
     chrome.tabs.sendMessage(tab.id, { type: "DS_SETTINGS_CHANGED", settings: scannerSettings }).catch(() => null)
   ));
+}
+
+// A key test can finish after the user saves a different key.
+async function recordSavedKeyVerification(keyField, testedKey, verification) {
+  const applied = await serializedStorageUpdate(async () => {
+    const saved = await chrome.storage.local.get(keyField);
+    if (String(saved[keyField] || "").trim() !== testedKey) return false;
+    await chrome.storage.local.set(verification);
+    return true;
+  });
+  if (applied) await broadcastScannerSettings();
 }
 
 // ==================================================================
@@ -769,7 +789,7 @@ async function getVideoSettings() {
   return chrome.storage.local.get({
     apiKey: "", apiKeyUpdatedAt: 0,
     zeroTrueApiKey: "", zeroTrueUpdatedAt: 0,
-    videoActiveProvider: "bitmind", videoCustomProviderConfig: null,
+    ...VIDEO_PROVIDER_DEFAULTS,
     hoverScanEnabled: true, autoScanOnHover: true, hoverDelayMs: 400,
     ...MOODYLENS_DEFAULTS,
   });
@@ -782,16 +802,26 @@ function videoProviderVersion(settings, provider) {
   return settings.apiKeyUpdatedAt || 0;
 }
 
+function getVideoProviderVerificationState(settings, provider) {
+  if (provider !== "custom") return getProviderVerificationState(settings, provider);
+  try {
+    VideoProviderEngine.validateCustomConfig(settings.videoCustomProviderConfig);
+    return { state: "unverified", label: "Configured, not verified", error: null };
+  } catch {
+    return { state: "not_configured", label: "Not configured", error: null };
+  }
+}
+
 async function videoProviderIsUsable(settings, provider = settings.videoActiveProvider) {
-  const readiness = getProviderVerificationState(settings, provider);
+  const readiness = getVideoProviderVerificationState(settings, provider);
   if (readiness.state === "not_configured" || readiness.state === "invalid") return false;
   if (provider === "zerotrue") return true;
   if (provider === "bitmind") return true;
   if (provider === MoodyLens.PROVIDER_ID) return MoodyLens.serverIsUsable(moodyLensConfig(settings));
   if (provider === "custom") {
     try {
-      const config = VideoProviderEngine.validateCustomConfig(settings.videoCustomProviderConfig);
-      return await chrome.permissions.contains({ origins: [`${new URL(config.endpoint).origin}/*`] });
+      const endpoint = new URL(settings.videoCustomProviderConfig.endpoint);
+      return await chrome.permissions.contains({ origins: [`${endpoint.origin}/*`] });
     } catch (_) {
       return false;
     }
@@ -800,8 +830,8 @@ async function videoProviderIsUsable(settings, provider = settings.videoActivePr
 }
 
 function videoSetupMessage(provider, settings) {
-  const readiness = settings ? getProviderVerificationState(settings, provider) : null;
-  if (readiness?.state === "invalid") {
+  const readiness = getVideoProviderVerificationState(settings, provider);
+  if (readiness.state === "invalid") {
     const errText = readiness.error ? ` (${readiness.error})` : "";
     if (provider === "zerotrue") return `ZeroTrue API key failed validation${errText}. Update your key in Settings → Providers.`;
     if (provider === "bitmind") return `BitMind API key failed validation${errText}. Update your key in Settings → Providers.`;
@@ -997,7 +1027,7 @@ async function callBitMindVideoUrl(videoUrl, apiKey) {
     signal: AbortSignal.timeout(180000)
   });
   const data = await readJsonResponse(response, "BitMind Video URL");
-  return requireBitMindVideoVerdict(data, "BitMind Video URL analysis");
+  return { ...requireBitMindVideoVerdict(data, "BitMind Video URL analysis"), evidenceSource: "whole_video" };
 }
 
 async function callBitMindVideoBlob(blob, filename, apiKey) {
@@ -1017,7 +1047,7 @@ async function callBitMindVideoBlob(blob, filename, apiKey) {
       signal: AbortSignal.timeout(180000)
     });
     const data = await readJsonResponse(response, "BitMind Video Upload");
-    return requireBitMindVideoVerdict(data, "BitMind video upload");
+    return { ...requireBitMindVideoVerdict(data, "BitMind video upload"), evidenceSource: "whole_video" };
   }
 
   // Larger videos use BitMind's documented three-stage S3 flow:
@@ -1051,7 +1081,7 @@ async function callBitMindVideoBlob(blob, filename, apiKey) {
     signal: AbortSignal.timeout(180000)
   });
   const data = await readJsonResponse(detectResponse, "BitMind Video Detection");
-  return requireBitMindVideoVerdict(data, "BitMind video detection");
+  return { ...requireBitMindVideoVerdict(data, "BitMind video detection"), evidenceSource: "whole_video" };
 }
 
 async function callBitMindVideo(payload, apiKey) {
@@ -1139,11 +1169,12 @@ async function callBitMindVideo(payload, apiKey) {
     }
     if (frameResults.length > 0) {
       const aiCount = frameResults.filter(f => f.isAI).length;
-      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence || 0.5), 0) / frameResults.length;
+      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence ?? 0.5), 0) / frameResults.length;
       const isAI = aiCount >= (frameResults.length / 2);
       return {
         provider: "bitmind", providerName: "BitMind Video Oracle", model: "BitMind Video Multi-Frame Analysis",
         isAI, confidence: Number(avgConfidence.toFixed(4)), similarity: null,
+        evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
         verdict: VideoProviderEngine.verdictFor(isAI, avgConfidence), frameBreakdown: frameResults,
         explanation: isAI
           ? `Deepfake artifacts detected across ${aiCount}/${frameResults.length} analyzed video frames.`
@@ -1153,7 +1184,10 @@ async function callBitMindVideo(payload, apiKey) {
     }
   }
 
-  if (frames.length === 1) return postFrame(frames[0].dataUri);
+  if (frames.length === 1) {
+    const response = await postFrame(frames[0].dataUri);
+    return capturedFrameResponse(response, frames[0].timestamp);
+  }
   throw new Error(lastWholeVideoError?.message || "BitMind could not analyse the video. No video file or usable frame was available.");
 }
 
@@ -1181,6 +1215,14 @@ async function callMoodyLensVideo(payload, settings) {
   return MoodyLens.framesToVideoResponse(results);
 }
 
+function capturedFrameResponse(response, timestamp) {
+  return {
+    ...response,
+    evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
+    frameBreakdown: [{ timestamp, isAI: response.isAI, confidence: response.confidence }],
+  };
+}
+
 async function callZeroTrueVideo(payload, apiKey) {
   if (!apiKey || !String(apiKey).trim()) {
     throw new Error("Add your ZeroTrue API key in settings first.");
@@ -1194,7 +1236,7 @@ async function callZeroTrueVideo(payload, apiKey) {
     const filename = String(payload.videoFileName || "video.mp4").replace(/[^a-z0-9._-]/gi, "_");
     const ext = (filename.split(".").pop() || "mp4").toLowerCase();
     const { data, latencyMs } = await callZeroTrueFileApi(fileBlob, cleanKey, `video.${ext}`, 300000);
-    return normalizeZeroTrueVideoResponse(data, latencyMs);
+    return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
   }
 
   let urlAnalysisError = null;
@@ -1204,7 +1246,7 @@ async function callZeroTrueVideo(payload, apiKey) {
   if (payload.videoUrl && isPublicHttpUrl(payload.videoUrl)) {
     try {
       const { data, latencyMs } = await callZeroTrueUrlApi(payload.videoUrl, cleanKey, 300000);
-      return normalizeZeroTrueVideoResponse(data, latencyMs);
+      return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
     } catch (error) {
       urlAnalysisError = error;
       console.warn("ZeroTrue URL analysis failed; trying browser download + file upload:", error.message);
@@ -1220,7 +1262,7 @@ async function callZeroTrueVideo(payload, apiKey) {
       const ext = (/^(mp4|mov|avi|mkv|webm)$/.test(pathExt) ? pathExt : mimeExt)
         .replace(/[^a-z0-9.+-]/gi, "") || "mp4";
       const { data, latencyMs } = await callZeroTrueFileApi(blob, cleanKey, `video.${ext}`, 300000);
-      return normalizeZeroTrueVideoResponse(data, latencyMs);
+      return { ...normalizeZeroTrueVideoResponse(data, latencyMs), evidenceSource: "whole_video" };
     } catch (error) {
       urlAnalysisError = new Error(`URL analysis failed (${urlAnalysisError.message}); browser download/upload fallback failed (${error.message}).`);
       console.warn("ZeroTrue video URL fallback failed:", error.message);
@@ -1251,7 +1293,7 @@ async function callZeroTrueVideo(payload, apiKey) {
     }
     if (frameResults.length > 0) {
       const aiCount = frameResults.filter(f => f.isAI).length;
-      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence || 0.5), 0) / frameResults.length;
+      const avgConfidence = frameResults.reduce((acc, f) => acc + (f.confidence ?? 0.5), 0) / frameResults.length;
       const isAI = aiCount >= (frameResults.length / 2);
       const confidence = Number(avgConfidence.toFixed(4));
       return {
@@ -1263,6 +1305,7 @@ async function callZeroTrueVideo(payload, apiKey) {
         similarity: null,
         verdict: confidence < 0.58 ? "uncertain" : (isAI ? "likely_ai" : "likely_not_ai"),
         frameBreakdown: frameResults,
+        evidenceSource: "captured_frames", evidenceTimeUnit: "seconds", evidenceScoreType: "provider_score",
         explanation: isAI
           ? `Deepfake artifacts detected across ${aiCount}/${frameResults.length} analyzed video frames.`
           : `Video evaluated as authentic across ${frameResults.length} sampled frames.`,
@@ -1275,7 +1318,7 @@ async function callZeroTrueVideo(payload, apiKey) {
 
   const singleBlob = dataUriToBlob(frames[0].dataUri, MAX_UPLOAD_BYTES);
   const { data, latencyMs } = await callZeroTrueFileApi(singleBlob, cleanKey, "frame.jpg");
-  return normalizeZeroTrueVideoResponse(data, latencyMs);
+  return capturedFrameResponse(normalizeZeroTrueVideoResponse(data, latencyMs), frames[0].timestamp);
 }
 
 function safeSourceUrl(value) {
@@ -1352,7 +1395,7 @@ async function scanVideo(payload, sender) {
   const provider = (payload?.provider && VIDEO_PROVIDERS.includes(payload.provider))
     ? payload.provider
     : settings.videoActiveProvider;
-  if (!(await videoProviderIsUsable(settings, provider))) throw new Error(videoSetupMessage(provider));
+  if (!(await videoProviderIsUsable(settings, provider))) throw new Error(videoSetupMessage(provider, settings));
 
   const identity = await videoCacheIdentity(payload);
   const cacheKey = identity ? `${provider}:${videoProviderVersion(settings, provider)}:${identity}` : null;
@@ -1372,6 +1415,9 @@ async function scanVideo(payload, sender) {
     else if (provider === MoodyLens.PROVIDER_ID) result = await callMoodyLensVideo(payload, settings);
     else result = await callBitMindVideo(payload, settings.apiKey);
 
+    // Provider indexes and arbitrary model names never establish media positions.
+    result.evidenceSource ||= "provider_breakdown";
+    if (payload.scanType === "drag_drop" && !payload.videoFileIsVideo) result.evidenceSource = "still_image";
     result.durationMs = Date.now() - startTime;
     result.title = String(payload.title || sender?.tab?.title || "Web Video").slice(0, 300);
     // blob:/data: player URLs are meaningless later; record the page instead.
@@ -1497,6 +1543,7 @@ const VIDEO_HANDLERS = {
     const provider = message.provider;
     if (!VIDEO_PROVIDERS.includes(provider)) throw new Error("Choose a supported video detection provider.");
     await chrome.storage.local.set({ videoActiveProvider: provider });
+    await broadcastScannerSettings();
     return { provider };
   },
 
@@ -1569,12 +1616,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
     const apiKey = String(message.apiKey || "").trim();
     const bitmindVerificationState = apiKey ? "unverified" : "not_configured";
-    getStored().then(settings => chrome.storage.local.set({
-      apiKey,
-      apiKeyUpdatedAt: Math.max(Date.now(), Number(settings.apiKeyUpdatedAt || 0) + 1),
-      bitmindVerificationState,
-      bitmindVerificationError: null
-    }))
+    serializedStorageUpdate(async () => {
+      const { apiKeyUpdatedAt } = await chrome.storage.local.get({ apiKeyUpdatedAt: 0 });
+      await chrome.storage.local.set({
+        apiKey,
+        apiKeyUpdatedAt: Math.max(Date.now(), Number(apiKeyUpdatedAt || 0) + 1),
+        bitmindVerificationState,
+        bitmindVerificationError: null
+      });
+    })
       .then(() => broadcastScannerSettings())
       .then(() => sendResponse({ ok: true, state: bitmindVerificationState })).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -1672,7 +1722,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const settings = await getStored();
       const videoProvider = settings.videoActiveProvider || "bitmind";
-      const readiness = getProviderVerificationState(settings, videoProvider);
+      const readiness = getVideoProviderVerificationState(settings, videoProvider);
       if (readiness.state === "not_configured" || readiness.state === "invalid") {
         throw new Error("Configure your video detection provider in Settings > Providers to enable video auto-scan.");
       }
@@ -1712,7 +1762,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (enable) {
         const settings = await getStored();
         const videoProvider = settings.videoActiveProvider || "bitmind";
-        const readiness = getProviderVerificationState(settings, videoProvider);
+        const readiness = getVideoProviderVerificationState(settings, videoProvider);
         if (readiness.state === "not_configured" || readiness.state === "invalid") {
           throw new Error("Configure your video detection provider in Settings > Providers to enable video auto-scan.");
         }
@@ -1758,16 +1808,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { apiKey: storedKey } = await getStored();
       const apiKey = String(message.apiKey || storedKey || "").trim();
       if (!apiKey) throw new Error("Save or enter your BitMind API key first.");
+      let response;
       try {
-        const response = await callBitMind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=480", apiKey);
-        await chrome.storage.local.set({ bitmindVerificationState: "verified", bitmindVerificationError: null });
-        await broadcastScannerSettings();
-        return response;
+        response = await callBitMind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=480", apiKey);
       } catch (err) {
-        await chrome.storage.local.set({ bitmindVerificationState: "invalid", bitmindVerificationError: err.message });
-        await broadcastScannerSettings();
+        await recordSavedKeyVerification("apiKey", apiKey, {
+          bitmindVerificationState: "invalid", bitmindVerificationError: err.message,
+        });
         throw err;
       }
+      await recordSavedKeyVerification("apiKey", apiKey, {
+        bitmindVerificationState: "verified", bitmindVerificationError: null,
+      });
+      return response;
     })().then(response => sendResponse({ ok: true, response, state: "verified" }))
       .catch(error => sendResponse({ ok: false, error: error.message, state: "invalid" }));
     return true;
@@ -1844,6 +1897,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "AUDIO_GET_HISTORY") {
+    AudioStorage.getDetections().then(items => sendResponse({ ok: true, items }))
+      .catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "CLEAR_DETECTION_HISTORY") {
+    // Content scripts can share the extension ID, so require an extension document URL.
+    if (typeof sender?.url !== "string" || !sender.url.startsWith(chrome.runtime.getURL(""))) {
+      sendResponse({ ok: false, error: "Open the extension to clear detection history." });
+      return false;
+    }
+    Promise.all([
+      serializedStorageUpdate(() => chrome.storage.local.set({ recentDetections: [], videoDetectionHistory: [] })),
+      AudioStorage.clearDetections(),
+    ])
+      .then(() => sendResponse({ ok: true }))
+      .catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
   // ==================================================================
   // AUDIO DEEPFAKE DETECTION (TAB MEDIA & ONLINE ZERO TRUE API)
   // ==================================================================
@@ -1870,6 +1944,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "AUDIO_CHUNK_DATA") {
+    if (sender?.url !== chrome.runtime.getURL("frontend/audio/offscreen.html")) return false;
     forwardAudioChunk({
       pcm_b64:     message.pcm_b64,
       sample_rate: message.sample_rate,
@@ -1946,13 +2021,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "PLAYBACK_CAPTURE_FINISHED") {
+    if (sender?.url !== chrome.runtime.getURL("frontend/audio/offscreen.html")) return false;
     handlePlaybackCaptureFinished(message)
       .then(result => sendResponse({ ok: true, ...result }))
       .catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
 
+  if (message.type === "PLAYBACK_CAPTURE_CANCELLED" && sender?.url === chrome.runtime.getURL("frontend/audio/offscreen.html")) {
+    handlePlaybackCaptureCancelled();
+    return false;
+  }
+
   if (message.type === "TAB_MEDIA_ENDED") {
+    if (!sender?.tab?.id || !isMonitoringTab(sender.tab.id)) return false;
     chrome.runtime.sendMessage({
       target: "offscreen-audio",
       type:   "TAB_MEDIA_ENDED",
@@ -1981,7 +2063,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       toSave.zeroTrueVerificationError = null;
     }
     if (message.engineMode) toSave.audioEngineMode = message.engineMode;
-    chrome.storage.local.set(toSave)
+    serializedStorageUpdate(() => chrome.storage.local.set(toSave))
       .then(() => broadcastScannerSettings())
       .then(() => sendResponse({ ok: true, state: zeroTrueVerificationState }))
       .catch(error => sendResponse({ ok: false, error: error.message }));
@@ -1997,16 +2079,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         key = String(stored.zeroTrueApiKey || "").trim();
       }
       if (!key) throw new Error("Please enter or save your ZeroTrue API key first.");
+      let result;
       try {
-        const res = await testZeroTrueApiKey(key);
-        await chrome.storage.local.set({ zeroTrueVerificationState: "verified", zeroTrueVerificationError: null });
-        await broadcastScannerSettings();
-        return res;
+        result = await testZeroTrueApiKey(key);
       } catch (err) {
-        await chrome.storage.local.set({ zeroTrueVerificationState: "invalid", zeroTrueVerificationError: err.message });
-        await broadcastScannerSettings();
+        await recordSavedKeyVerification("zeroTrueApiKey", key, {
+          zeroTrueVerificationState: "invalid", zeroTrueVerificationError: err.message,
+        });
         throw err;
       }
+      await recordSavedKeyVerification("zeroTrueApiKey", key, {
+        zeroTrueVerificationState: "verified", zeroTrueVerificationError: null,
+      });
+      return result;
     })().then(res => sendResponse({ ok: true, ...res, state: "verified" }))
       .catch(error => sendResponse({ ok: false, error: error.message, state: "invalid" }));
     return true;
