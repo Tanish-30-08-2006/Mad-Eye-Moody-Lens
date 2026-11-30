@@ -43,6 +43,33 @@ test("install defaults keep the image and video engines apart", () => {
   assert.deepEqual(store.videoDetectionHistory, []);
   assert.equal(store.moodyLensServerUrl, "http://127.0.0.1:8080");
   assert.equal(store.audioEngineMode, "auto");
+  assert.equal(store.videoScanEnabled, false);
+});
+
+test("video auto-detection opt-in migration preserves explicit preferences and initializes legacy to disabled", async () => {
+  const saved = { ...store };
+
+  // Case 1: Existing installation with videoScanEnabled: true is preserved
+  store.videoScanEnabled = true;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, true);
+
+  // Case 2: Existing installation with videoScanEnabled: false is preserved
+  store.videoScanEnabled = false;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, false);
+
+  // Case 3: Legacy installation with undefined videoScanEnabled initializes to false
+  delete store.videoScanEnabled;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, false);
+
+  // Restore store
+  Object.keys(store).forEach(k => delete store[k]);
+  Object.assign(store, saved);
 });
 
 test("a legacy video custom config migrates to the video engine", async () => {
