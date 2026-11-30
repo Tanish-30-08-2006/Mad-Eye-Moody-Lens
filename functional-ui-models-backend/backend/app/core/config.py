@@ -124,16 +124,11 @@ class Settings(BaseSettings):
 
     tmp_dir: str = "/tmp/mml"
     cors_origins: list[str] = Field(default_factory=list)
-    # Browser extensions (Chrome + Reddit) call the API from chrome-extension://<32 letters a-p>.
+    # Browser extension calls the API from chrome-extension://<32 letters a-p>.
     # Pin this to your published extension id(s) in production, e.g. ^chrome-extension://abcd...$.
     # Empty string disables extension CORS entirely.
     cors_origin_regex: str = r"^chrome-extension://[a-p]{32}$"
     otel_endpoint: str | None = None
-
-    # ------------------------------------------------- client integrations
-    # Reddit extension API (moody_lens_ext, mounted when importable). When no worker is up,
-    # "auto" brain mode may fall back to clearly-marked demo data only if this is true.
-    allow_mock: bool = False
 
     # ------------------------------------------------------------- helpers
     @field_validator("band_high")
