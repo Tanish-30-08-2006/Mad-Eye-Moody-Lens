@@ -251,6 +251,38 @@ export async function testZeroTrueApiKey(apiKey) {
   return { ok: true, message: "ZeroTrue API key verified successfully!" };
 }
 
+function parseProbabilityField(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (value >= 0 && value <= 1) return Number(value.toFixed(4));
+    if (value > 1 && value <= 100) return Number((value / 100).toFixed(4));
+  }
+  return null;
+}
+
+function parseTextVerdict(text) {
+  if (!text || typeof text !== "string") return null;
+  const clean = text.toLowerCase().trim().replace(/[\s-]+/g, "_");
+  if (["no_speech", "silence", "noise", "low_audio", "insufficient_speech", "no_active_speech"].includes(clean)) {
+    return "no_speech";
+  }
+  if ([
+    "human_created", "human", "real", "authentic", "genuine", "clean_speech",
+    "not_ai", "not_ai_generated", "likely_human", "likely_not_ai", "bonafide", "natural"
+  ].includes(clean)) {
+    return "likely_human";
+  }
+  if ([
+    "ai", "ai_generated", "synthetic", "deepfake", "fake",
+    "suspicious_audio_detected", "likely_ai", "spoof"
+  ].includes(clean)) {
+    return "likely_ai";
+  }
+  if (["uncertain", "inconclusive", "unknown"].includes(clean)) {
+    return "inconclusive";
+  }
+  return null;
+}
+
 /**
  * Standardize ZeroTrue response into our complete forensic report format.
  */
@@ -260,50 +292,110 @@ export function parseZeroTrueResponse(data, latencyMs = 0) {
   const signals = data?.data?.signals || data?.signals || [];
   const metadata = data?.data?.metadata || data?.metadata || {};
 
-  let aiProb = null;
-
-  if (typeof res?.ai_probability === "number") {
-    aiProb = res.ai_probability;
-  } else if (typeof res?.combined_probability === "number") {
-    aiProb = res.combined_probability;
-  } else if (typeof res?.score === "number") {
-    aiProb = res.score;
-  } else if (typeof res?.human_probability === "number") {
-    aiProb = 1.0 - res.human_probability;
-  } else if (typeof res?.is_ai === "boolean") {
-    aiProb = res.is_ai ? (res.confidence ? res.confidence / 100 : 0.95) : 0.05;
-  } else if (typeof res?.isAI === "boolean") {
-    aiProb = res.isAI ? (res.confidence ? res.confidence / 100 : 0.95) : 0.05;
+  // Check for failed status
+  const statusStr = String(data?.status || res?.status || "").toLowerCase();
+  if (["failed", "canceled", "cancelled", "error"].includes(statusStr)) {
+    return {
+      status:             "error",
+      source:             "ZeroTrue Cloud API (https://zerotrue.app)",
+      model_name:         res?.ml_model ? `ZeroTrue (${res.ml_model})` : "ZeroTrue Voice AI Detector (zerotrue.app)",
+      engine:             "cloud_zerotrue",
+      overall_verdict:    "ANALYSIS_FAILED",
+      verdict_label:      res?.error?.message || res?.message || "Analysis Failed",
+      verdict:            "analysis_failed",
+      is_synthetic:       null,
+      ai_probability:     null,
+      human_probability:  null,
+      confidence:         null,
+      cm_score:           null,
+      processing_time_ms: latencyMs,
+      signals:            [],
+      metadata,
+      raw_response:       data,
+    };
   }
 
-  // Fallback to text verdict analysis if probability wasn't explicitly numeric
-  if (aiProb === null) {
-    const verdictStr = String(res?.verdict || res?.result_type || "").toLowerCase();
-    if (verdictStr.includes("ai") || verdictStr.includes("synthetic") || verdictStr.includes("spoof")) {
-      aiProb = 0.92;
-    } else if (verdictStr.includes("human") || verdictStr.includes("genuine") || verdictStr.includes("bonafide") || verdictStr.includes("natural")) {
-      aiProb = 0.08;
+  // Extract numeric probabilities if valid and finite
+  let aiProb = parseProbabilityField(res?.ai_probability)
+    ?? parseProbabilityField(res?.combined_probability)
+    ?? parseProbabilityField(res?.score)
+    ?? parseProbabilityField(res?.details_summary?.ai_probability_pct)
+    ?? parseProbabilityField(res?.details_summary?.ai_probability);
+
+  let humanProb = parseProbabilityField(res?.human_probability);
+  if (aiProb === null && humanProb !== null) {
+    aiProb = Math.max(0, Math.min(1, 1 - humanProb));
+  } else if (humanProb === null && aiProb !== null) {
+    humanProb = Math.max(0, Math.min(1, 1 - aiProb));
+  }
+
+  // Check boolean flags
+  const isAiFlag = typeof res?.is_ai === "boolean" ? res.is_ai
+    : (typeof res?.isAI === "boolean" ? res.isAI : null);
+
+  // Parse textual classification
+  const textVerdict = parseTextVerdict(res?.result_type)
+    || parseTextVerdict(res?.verdict)
+    || parseTextVerdict(res?.overall_assessment);
+
+  // Determine normalized verdict state
+  let verdict = "inconclusive";
+  if (textVerdict === "no_speech") {
+    verdict = "no_speech";
+  } else if (aiProb !== null) {
+    if (aiProb >= 0.58 || (aiProb >= 0.50 && (textVerdict === "likely_ai" || isAiFlag === true))) {
+      verdict = "likely_ai";
+    } else if (aiProb <= 0.42 || (aiProb < 0.50 && (textVerdict === "likely_human" || isAiFlag === false))) {
+      verdict = "likely_human";
     } else {
-      aiProb = 0.50; // Inconclusive
+      verdict = "uncertain";
     }
+  } else if (isAiFlag !== null) {
+    verdict = isAiFlag ? "likely_ai" : "likely_human";
+  } else if (textVerdict) {
+    verdict = textVerdict;
   }
 
-  // Scale [0, 100] to [0.0, 1.0] if needed
-  if (aiProb > 1.0) {
-    aiProb = aiProb / 100;
+  // Extract genuine confidence if provided by API without fabrication
+  let reportedConf = parseProbabilityField(res?.confidence)
+    ?? parseProbabilityField(res?.confidence_pct)
+    ?? parseProbabilityField(res?.confidence_percent);
+
+  // Map to standardized envelope
+  let isSynthetic = false;
+  let overall_verdict = "UNCERTAIN_AUDIO";
+  let confidence = null;
+
+  if (verdict === "likely_ai") {
+    isSynthetic = true;
+    overall_verdict = "SUSPICIOUS_AUDIO_DETECTED";
+    confidence = aiProb !== null ? Number(aiProb.toFixed(4)) : reportedConf;
+  } else if (verdict === "likely_human") {
+    isSynthetic = false;
+    overall_verdict = "CLEAN_SPEECH";
+    confidence = humanProb !== null ? Number(humanProb.toFixed(4)) : (aiProb !== null ? Number((1 - aiProb).toFixed(4)) : reportedConf);
+  } else if (verdict === "no_speech") {
+    isSynthetic = false;
+    overall_verdict = "NO_SPEECH";
+    confidence = null;
+  } else {
+    // uncertain or inconclusive
+    isSynthetic = false;
+    overall_verdict = "UNCERTAIN_AUDIO";
+    confidence = aiProb !== null ? Number(Math.max(aiProb, 1 - aiProb).toFixed(4)) : reportedConf;
   }
-  aiProb = Math.max(0.0, Math.min(1.0, aiProb));
 
-  const isSynthetic = aiProb >= 0.50 || res?.result_type === "ai";
-  const overall_verdict = isSynthetic ? "SUSPICIOUS_AUDIO_DETECTED" : "CLEAN_SPEECH";
+  // CM score: ONLY if the engine provided a numeric countermeasure score; do not fabricate
+  const cmScore = typeof res?.cm_score === "number" && Number.isFinite(res.cm_score)
+    ? Number(res.cm_score.toFixed(2))
+    : null;
 
-  // Calibrated equivalent CM score mapping
-  // Synthetic: [-3.0, -0.40] | Genuine: [+0.80, +4.50]
-  const cmScore = isSynthetic
-    ? -0.40 - (aiProb * 2.6)
-    : 0.80 + ((1.0 - aiProb) * 3.7);
-
-  const verdictLabel = res?.verdict || (isSynthetic ? "Synthetic Speech Detected" : "Verified Genuine Speech");
+  const verdictLabel = res?.verdict || (
+    verdict === "likely_ai" ? "Synthetic Speech Detected"
+    : verdict === "likely_human" ? "Verified Genuine Speech"
+    : verdict === "no_speech" ? "No Active Speech Detected"
+    : "Inconclusive Audio Analysis"
+  );
 
   return {
     status:             "success",
@@ -312,11 +404,12 @@ export function parseZeroTrueResponse(data, latencyMs = 0) {
     engine:             "cloud_zerotrue",
     overall_verdict,
     verdict_label:      verdictLabel,
+    verdict,
     is_synthetic:       isSynthetic,
     ai_probability:     aiProb,
-    human_probability:  typeof res?.human_probability === "number" ? res.human_probability : (1.0 - aiProb),
-    confidence:         isSynthetic ? aiProb : (1.0 - aiProb),
-    cm_score:           Number(cmScore.toFixed(2)),
+    human_probability:  humanProb,
+    confidence,
+    cm_score:           cmScore,
     processing_time_ms: latencyMs,
     signals:            Array.isArray(signals) ? signals : [],
     metadata,
