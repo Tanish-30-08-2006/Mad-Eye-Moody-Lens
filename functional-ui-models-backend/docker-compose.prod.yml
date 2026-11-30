@@ -6,8 +6,8 @@
 #   docker compose -f docker-compose.prod.yml up -d
 #   open http://localhost:8080   (wait for /api/v1/ready = 200)
 #
-# One API serves every client: the web app (same origin), the Chrome extension and the
-# Reddit extension (http://127.0.0.1:8080/api/v1, CORS for chrome-extension:// origins) and
+# One API serves every client: the web app (same origin), the Chrome extension
+# (http://127.0.0.1:8080/api/v1, CORS for chrome-extension:// origins) and
 # the optional Telegram bot (internal network):
 #   docker compose -f docker-compose.prod.yml --profile telegram up -d
 #
@@ -16,9 +16,6 @@
 x-backend: &backend
   build:
     context: ./backend
-    # The Reddit extension API package is copied into the same image (see backend/Dockerfile).
-    additional_contexts:
-      reddit: ../reddit_extension/backend
   image: mml-backend:latest
   env_file: .env
   restart: unless-stopped
@@ -55,10 +52,6 @@ services:
     volumes:
       - uploads:/data/uploads
       - models:/models
-      - ext-data:/data/reddit-extension   # Reddit verdict cache + feedback (hashes only, no media)
-    environment:
-      # The Reddit extension API runs scans on the shared workers; "stub" is for demos only.
-      MML_BRAIN: ${MML_BRAIN:-host}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -154,6 +147,5 @@ services:
 volumes:
   uploads:
   models:
-  ext-data:
   pgdata:
   redisdata:

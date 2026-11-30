@@ -5,7 +5,6 @@
 - [ ] Backend API (`functional-ui-models-backend/backend`)
 - [ ] Frontend UI (`functional-ui-models-backend/frontend`)
 - [ ] Chrome Browser Extension (`Browser_Extension`)
-- [ ] Reddit Extension (`reddit_extension`)
 - [ ] Telegram Bot (`telegram-bot`)
 - [ ] Deployment / CI/CD configuration
 

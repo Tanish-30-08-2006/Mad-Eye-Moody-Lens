@@ -348,7 +348,6 @@ Distributed under the MIT License.
 ## 13. Documentation
 
 - [System Design Document](docs/system-design/system-design-document.md): Complete architectural specifications, layer interactions, and design decisions.
-- [REST API Reference](docs/api-reference.md): Endpoint routes, request payloads, Pydantic response models, and cURL examples.
 - [Browser Extension Guide](Browser_Extension/README.md): Chrome Manifest V3 configuration, offscreen audio capture, and side panel usage.
 - [Telegram Bot Guide](telegram-bot/README.md): Telegram bot registration, configuration, and command reference.
 - [Coding Standards & Invariants](CLAUDE.md): Repository coding conventions, architectural invariants, and style guidelines.

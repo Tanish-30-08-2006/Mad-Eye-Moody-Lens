@@ -9,7 +9,6 @@ Welcome to the documentation repository for **Mad-Eye Moody Lens**, an automated
 ```
 docs/
 ├── README.md                                 # Documentation index and overview (this file)
-├── api-reference.md                          # Backend REST API specification & schemas
 └── system-design/
     └── system-design-document.md             # System Design Document
 ```
@@ -17,10 +16,6 @@ docs/
 ---
 
 ## Document Summary
-
-### [API Reference](api-reference.md)
-* **File:** [`docs/api-reference.md`](api-reference.md)
-* **Scope:** Backend REST API specifications, routes, request models, response schemas, and representative cURL examples.
 
 ### [System Design Document](system-design/system-design-document.md)
 * **File:** [`docs/system-design/system-design-document.md`](system-design/system-design-document.md)

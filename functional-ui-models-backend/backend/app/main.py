@@ -7,9 +7,7 @@ Cross-cutting concerns live here:
 * security headers on every response;
 * error mapping: ``AnalysisError`` -> ``{"error": message}`` with its status code;
   anything unexpected -> 500 ``{"error": "Internal error during analysis."}``;
-* client integrations: the Reddit extension API (``moody_lens_ext``, reddit_extension/backend)
-  is mounted on the same ``/api/v1`` prefix when importable, and extension origins get CORS.
-  Its job map lives in process memory, so the API must run ONE Gunicorn worker (Dockerfile).
+* client integrations: extension origins get CORS on the ``/api/v1`` prefix.
 """
 
 from __future__ import annotations
@@ -22,7 +20,7 @@ if not hasattr(datetime, "UTC"):
 
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -126,47 +124,9 @@ def create_app() -> FastAPI:
         res = await run_in_threadpool(duplicate_detector.compare_batch, files)
         return JSONResponse(res.model_dump())
 
-    ext_router = _extension_router()
-    # The extension router goes FIRST: its GET /health and GET /jobs/{id} are supersets of
-    # ours (they answer the web app exactly as before and delegate native job ids to
-    # routes.get_job), so it must own those two operations.
-    sources = [ext_router, router] if ext_router is not None else [router]
-    app.include_router(_merge_routers(sources))
+    app.include_router(router)
     app.include_router(auth_router)
     return app
-
-
-def _extension_router():  # type: ignore[no-untyped-def]
-    """The Reddit extension API (``moody_lens_ext``), when its package is on the path.
-
-    The Docker image always ships it (see Dockerfile); plain host-only development
-    without it on PYTHONPATH keeps working with the native routes alone.
-    """
-    try:
-        from moody_lens_ext.media import router as ext_router  # noqa: PLC0415
-    except ImportError:
-        log.info("extension_api_absent")
-        return None
-    return ext_router
-
-
-def _merge_routers(sources: list[APIRouter]) -> APIRouter:
-    """One router with a single handler per (path, method); the earliest source wins.
-
-    Starlette would route to the first match anyway, but OpenAPI would still list the
-    shadowed handler (and newer FastAPI keeps the *last* one there), so the duplicate is
-    dropped before mounting. Route paths already carry the ``/api/v1`` prefix.
-    """
-    merged = APIRouter()
-    seen: set[tuple[str, str]] = set()
-    for source in sources:
-        for route in source.routes:
-            keys = {(getattr(route, "path", ""), m) for m in getattr(route, "methods", None) or ()}
-            if keys and keys <= seen:
-                continue
-            seen |= keys
-            merged.routes.append(route)
-    return merged
 
 
 app = create_app()
