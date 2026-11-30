@@ -10,36 +10,33 @@ Welcome to the documentation repository for **Mad-Eye Moody Lens**, an automated
 docs/
 ├── README.md                                 # Documentation index and overview (this file)
 └── system-design/
-    └── system-design-document.md             # Comprehensive System Design Document
+    └── system-design-document.md             # System Design Document
 ```
 
 ---
 
-## Document Summaries
+## Document Summary
 
 ### [System Design Document](system-design/system-design-document.md)
 * **File:** [`docs/system-design/system-design-document.md`](system-design/system-design-document.md)
-* **Status:** Complete (Engineering Submission)
-* **Scope:** Comprehensive architectural documentation of the entire deployed Mad-Eye Moody Lens platform.
-* **Key Topics Covered:**
-  1. **Introduction:** Problem statement, scope, and objectives.
-  2. **System Overview:** Functional capabilities, primary user personas, and client interfaces.
-  3. **Architectural Style:** Client-server, modular monolith, asynchronous queues, and hybrid compute partitioning.
-  4. **Subsystem Decomposition:** Decomposition of the 8 major subsystems.
-  5. **Layered Design:** Mapping components from presentation down to persistence.
-  6. **Module Design and Responsibilities:** Core modules, workflows, and inter-module communication.
-  7. **Cohesion and Coupling:** Concrete design patterns and isolation strategies.
-  8. **Information Hiding and Interfaces:** Encapsulation of deep learning internals and API contracts.
-  9. **Data and Object Design:** Relational database schemas, ephemeral storage, and Redis data structures.
-  10. **Design Decisions and Trade-offs:** Detailed analysis of engineering decisions and hardware constraints.
-  11. **Known Limitations and Incomplete Functionality:** Transparent accounting of pending work and known operational constraints.
+* **Scope:** Concise architectural and design documentation reflecting the actual implementation of Mad-Eye Moody Lens.
+* **Sections:**
+  1. **Introduction and Project Purpose:** Project context, problem statement, and engineering constraints.
+  2. **System Overview and Main Features:** Multi-modal analysis pipelines, Grad-CAM explainability, forensic utilities, and client integrations.
+  3. **Architecture and Design Approach:** Client-server REST, modular monolith, Celery/Redis asynchronous processing, and client-side utilities.
+  4. **Subsystem Responsibilities:** Primary subsystems and their main responsibilities.
+  5. **Main Software Layers:** Five logical layers and the asynchronous video request workflow.
+  6. **Cohesion, Coupling, and Information Hiding:** Module cohesion, API process decoupling, and normalized interfaces.
+  7. **Basic Data and Object Design:** High-level relational data model, transient operational state, and data retention.
+  8. **Important Design Decisions:** Core engineering choices regarding models, background tasks, and client-side processing.
+  9. **Current Limitations:** Realistic constraints, CPU processing latency, and open public access.
 
 ---
 
-## Architectural Principles at a Glance
+## Key Engineering Highlights
 
-* **Pretrained Models Only:** The platform uses validated open-source pretrained models (Swin Transformer, EfficientNet-B0, and Wav2Vec2) without custom training.
-* **Zero Storage of User Media:** Uploaded images, audio files, video frames, client IPs, and EXIF metadata are never permanently stored, logged, or exposed.
-* **Strict Memory & CPU Isolation:** Celery workers run with `--concurrency=1` under dedicated memory caps to operate reliably on constrained CPU environments (8 GB RAM laptop or free-tier cloud containers).
-* **Decoupled API & Inference:** The web API process never loads machine learning frameworks into memory, ensuring high responsiveness and resilience against worker restarts.
-* **Client-Side Forensics:** Utilities such as SHA-256 fingerprinting and EXIF metadata inspection run entirely within the user's browser via Web Crypto and local parsers, ensuring absolute user data privacy.
+* **Pretrained Models Only:** Uses validated open-source models (Swin Transformer, EfficientNet-B0, and Wav2Vec2) without custom neural network training.
+* **CPU-Constrained Execution:** Operates within standard CPU hosting environments without requiring GPU infrastructure.
+* **Separation of API and Inference:** The web API process delegates computationally heavy model inference to background worker processes.
+* **Client-Side Forensics:** Privacy-sensitive utilities (SHA-256 fingerprinting and EXIF metadata extraction) execute locally in the user's browser, avoiding unnecessary file uploads.
+* **Zero User Accounts:** The active deployed system operates on the main branch in an open, public mode without user accounts or password stores.
