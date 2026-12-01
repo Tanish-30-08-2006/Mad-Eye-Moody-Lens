@@ -113,6 +113,16 @@ export function Nav({
                       Image Metadata &amp; EXIF Viewer
                     </a>
                   </li>
+                  <li className="nav__dropdown-item">
+                    <a href="#file-signature-analyzer" onClick={() => setUtilitiesOpen(false)}>
+                      File Signature Analyzer
+                    </a>
+                  </li>
+                  <li className="nav__dropdown-item">
+                    <a href="#hex-viewer" onClick={() => setUtilitiesOpen(false)}>
+                      Hex Viewer
+                    </a>
+                  </li>
                 </ul>
               )}
             </li>

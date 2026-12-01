@@ -5,6 +5,10 @@ import { Footer, GridBackground, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
 import { Sha256Page } from "./features/forensic-utilities/sha256/components/Sha256Page";
 import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/components/ExifViewerPage";
+import { FileSignatureAnalyzerPage } from "./features/forensic-utilities/file-signature-analyzer/components/FileSignatureAnalyzerPage";
+import type { HexViewerNavigationRequest } from "./features/forensic-utilities/file-signature-analyzer/types/signature.types";
+import { HexViewerPage } from "./features/forensic-utilities/hex-viewer/components/HexViewerPage";
+import type { HexViewerLaunchContext } from "./features/forensic-utilities/hex-viewer/types/hex-viewer.types";
 import { ExternalProviderModal } from "./components/ExternalProviderModal";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
@@ -47,7 +51,9 @@ export default function App() {
   const [jobId, setJobId] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
-  const [view, setView] = useState<"main" | "duplicate" | "sha256" | "exif">(() => {
+  const [hexLaunchContext, setHexLaunchContext] = useState<HexViewerLaunchContext | null>(null);
+
+  const [view, setView] = useState<"main" | "duplicate" | "sha256" | "exif" | "signature" | "hex">(() => {
     if (typeof window !== "undefined") {
       if (
         window.location.pathname === "/duplicate-detection" ||
@@ -66,6 +72,18 @@ export default function App() {
         window.location.hash === "#exif-viewer"
       ) {
         return "exif";
+      }
+      if (
+        window.location.pathname === "/file-signature-analyzer" ||
+        window.location.hash === "#file-signature-analyzer"
+      ) {
+        return "signature";
+      }
+      if (
+        window.location.pathname === "/hex-viewer" ||
+        window.location.hash === "#hex-viewer"
+      ) {
+        return "hex";
       }
     }
     return "main";
@@ -88,6 +106,17 @@ export default function App() {
         window.location.hash === "#exif-viewer"
       ) {
         setView("exif");
+      } else if (
+        window.location.pathname === "/file-signature-analyzer" ||
+        window.location.hash === "#file-signature-analyzer"
+      ) {
+        setView("signature");
+      } else if (
+        window.location.pathname === "/hex-viewer" ||
+        window.location.hash === "#hex-viewer"
+      ) {
+        setHexLaunchContext(null);
+        setView("hex");
       } else {
         setView("main");
       }
@@ -268,7 +297,42 @@ export default function App() {
           onLogout={auth.logout}
         />
         <main>
-          {view === "exif" ? (
+          {view === "hex" ? (
+            <HexViewerPage
+              launchContext={hexLaunchContext}
+              onNavigateHome={() => setView("main")}
+              onNavigateDuplicate={() => setView("duplicate")}
+              onNavigateSha256={() => setView("sha256")}
+              onNavigateExif={() => setView("exif")}
+              onNavigateSignature={() => setView("signature")}
+            />
+          ) : view === "signature" ? (
+            <FileSignatureAnalyzerPage
+              onNavigateHome={() => setView("main")}
+              onNavigateDuplicate={() => setView("duplicate")}
+              onNavigateSha256={() => setView("sha256")}
+              onNavigateExif={() => setView("exif")}
+              onNavigateHexViewer={() => {
+                setHexLaunchContext(null);
+                setView("hex");
+              }}
+              onOpenInHexViewer={(req: HexViewerNavigationRequest) => {
+                setHexLaunchContext({
+                  file: req.file,
+                  signatureHighlight: {
+                    offset: req.highlightOffset,
+                    length: req.highlightLength,
+                    detectedFormat: req.detectedFormat,
+                    signatureHex: req.signatureHex,
+                    evidenceBasis: req.evidenceBasis,
+                    status: req.status,
+                  },
+                });
+                window.history.pushState(null, "", "#hex-viewer");
+                setView("hex");
+              }}
+            />
+          ) : view === "exif" ? (
             <div style={{ background: "#ffffff", minHeight: "100vh" }}>
               <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <a
