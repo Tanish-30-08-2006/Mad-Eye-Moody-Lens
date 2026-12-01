@@ -228,7 +228,7 @@ export function sanitizeSourceUrl(value) {
   if (typeof value !== "string" || !value) return "";
   try {
     const url = new URL(value);
-    if (!/^https?:$/.test(url.protocol)) return "";
+    if (!/^https?:$/i.test(url.protocol)) return "";
     url.username = "";
     url.password = "";
     url.search = "";
@@ -244,6 +244,20 @@ export function sanitizeSourceUrl(value) {
 
     url.pathname = pathname;
     return url.toString().slice(0, 512);
+  } catch (_) {
+    return "";
+  }
+}
+
+function rawHttpSourceUrl(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value);
+    if (!/^https?:$/i.test(url.protocol)) return "";
+    url.username = "";
+    url.password = "";
+    url.hash = "";
+    return url.toString();
   } catch (_) {
     return "";
   }
@@ -273,7 +287,7 @@ export async function migrateStorageIfNeeded() {
   if (data.detectionCache && typeof data.detectionCache === "object") {
     const cleaned = {};
     for (const [k, v] of Object.entries(data.detectionCache)) {
-      if (k.includes(":http://") || k.includes(":https://") || k.startsWith("http://") || k.startsWith("https://")) {
+      if (/:https?:\/\//i.test(k) || /^https?:\/\//i.test(k)) {
         continue;
       }
       cleaned[k] = v;
@@ -284,7 +298,7 @@ export async function migrateStorageIfNeeded() {
   if (data.videoDetectionCache && typeof data.videoDetectionCache === "object") {
     const cleaned = {};
     for (const [k, v] of Object.entries(data.videoDetectionCache)) {
-      if (k.includes(":url:http://") || k.includes(":url:https://")) {
+      if (/:https?:\/\//i.test(k) || /^https?:\/\//i.test(k)) {
         continue;
       }
       cleaned[k] = v;
@@ -294,7 +308,7 @@ export async function migrateStorageIfNeeded() {
 
   if (Array.isArray(data.recentDetections)) {
     updates.recentDetections = data.recentDetections.map(item => {
-      if (item && typeof item.source === "string" && item.source.startsWith("http")) {
+      if (item && typeof item.source === "string" && /^https?:\/\//i.test(item.source)) {
         return { ...item, source: sanitizeSourceUrl(item.source) };
       }
       return item;
@@ -302,12 +316,14 @@ export async function migrateStorageIfNeeded() {
   }
 
   if (Array.isArray(data.videoDetectionHistory)) {
-    updates.videoDetectionHistory = data.videoDetectionHistory.map(item => {
-      if (item && typeof item.sourceUrl === "string" && item.sourceUrl.startsWith("http")) {
-        return { ...item, sourceUrl: sanitizeSourceUrl(item.sourceUrl) };
+    updates.videoDetectionHistory = await Promise.all(data.videoDetectionHistory.map(async item => {
+      if (item && typeof item.sourceUrl === "string" && /^https?:\/\//i.test(item.sourceUrl)) {
+        const raw = rawHttpSourceUrl(item.sourceUrl);
+        const sourceKey = item.sourceKey || (raw ? `sha256:${await sha256Hex(raw)}` : "");
+        return { ...item, sourceUrl: sanitizeSourceUrl(item.sourceUrl), ...(sourceKey ? { sourceKey } : {}) };
       }
       return item;
-    });
+    }));
   }
 
   await chrome.storage.local.set(updates);
@@ -378,7 +394,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     });
   });
   try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }); } catch (_) {}
-  if (existing.scanEnabled) await restoreScanner();
+  if (existing.scanEnabled || existing.videoScanEnabled === true) await restoreScanner();
 });
 
 chrome.runtime.onStartup.addListener(restoreScanner);
@@ -598,29 +614,32 @@ export async function readBoundedStreamToBlob(response, maxBytes, sizeExceededMe
   return finalType ? (blob.type === finalType ? blob : blob.slice(0, blob.size, finalType)) : blob;
 }
 
-async function loadImageBlob(image) {
+export async function loadImageBlob(image) {
   if (image.startsWith("data:")) return parseDataImage(image);
   let url;
   try { url = new URL(image); }
   catch { throw new Error("Enter a valid HTTP(S) image URL or upload an image file."); }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password || isPrivateOrLocalHostname(url.hostname)) {
+  if (!/^https?:$/i.test(url.protocol) || url.username || url.password || isPrivateOrLocalHostname(url.hostname)) {
     throw new Error("For security, image uploads can only fetch public HTTP(S) image URLs. Upload a local file directly instead.");
   }
 
   let response;
   try {
     response = await fetch(url.toString(), {
-      method: "GET", credentials: "omit", cache: "no-store", redirect: "follow",
+      method: "GET", credentials: "omit", cache: "no-store", redirect: "error",
       headers: { "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
   } catch (error) {
+    if (/redirect/i.test(error?.message || "")) {
+      throw new Error("The image URL returned a redirect, which is blocked for security. Upload the image directly instead.");
+    }
     throw new Error(`Could not fetch image bytes. Grant access to the image host or upload the image directly. (${error.message})`);
   }
-  if (!response.ok) throw new Error(`Image host returned HTTP ${response.status}.`);
-  if (response.url && !isPublicHttpUrl(response.url)) {
+  if (response.redirected || (response.url && !isPublicHttpUrl(response.url))) {
     throw new Error("The image URL redirected to a private or unsupported address.");
   }
+  if (!response.ok) throw new Error(`Image host returned HTTP ${response.status}.`);
   let type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (type === "text/html" || type === "text/plain" || type === "application/json") {
     throw new Error(`The URL returned ${type}, not an image file.`);
@@ -800,7 +819,7 @@ async function analyzeImage(image, source, requestedProvider) {
       await writePersistentCache(image, cacheKey, result);
     }
 
-    const sanitizedSource = (typeof source === "string" && source.startsWith("http"))
+    const sanitizedSource = (typeof source === "string" && /^https?:\/\//i.test(source))
       ? sanitizeSourceUrl(source)
       : (image.startsWith("data:") ? "Uploaded image" : String(source || "").slice(0, 100));
     const item = {
@@ -1079,7 +1098,7 @@ function safeVideoReferrer(value) {
   }
 }
 
-async function fetchPublicVideo(url, options = {}) {
+export async function fetchPublicVideo(url, options = {}) {
   if (!isPublicHttpUrl(url)) throw new Error("Enter a public HTTP or HTTPS video URL.");
   let response;
   const useBrowserSession = options.includeSession === true;
@@ -1090,24 +1109,27 @@ async function fetchPublicVideo(url, options = {}) {
     // into credentials, after the user grants permission for this exact media host.
     // Cookies are sent only to that host; cross-site referrers are reduced to origin.
     response = await fetch(url, {
-      method: "GET", credentials: useBrowserSession ? "include" : "omit", cache: "no-store", redirect: "follow",
+      method: "GET", credentials: useBrowserSession ? "include" : "omit", cache: "no-store", redirect: "error",
       ...(referrer ? { referrer, referrerPolicy: "strict-origin-when-cross-origin" } : { referrerPolicy: "no-referrer" }),
       signal: AbortSignal.timeout(180000)
     });
   } catch (error) {
     const detail = error?.message || String(error);
+    if (/redirect/i.test(detail)) {
+      throw new Error("The video URL returned a redirect, which is blocked for security. Download the video from its source while signed in, then drop the saved video file into the extension.");
+    }
     if (/permission|host permission|access.*denied|failed to fetch/i.test(detail)) {
       throw new Error(`Chrome could not download this video from ${new URL(url).origin}. Grant access to that site and retry. (${detail})`);
     }
     throw new Error(`Could not download the video URL: ${detail}`);
   }
+  if (response.redirected || (response.url && !isPublicHttpUrl(response.url))) {
+    throw new Error("The video URL redirected to a private or unsupported address.");
+  }
   if (response.status === 401 || response.status === 403) {
     throw new Error(`The video host denied the download (HTTP ${response.status}). The URL may require a signed-in browser session, a valid download token, or an originating-page referrer. Chrome site permission cannot override a server-side denial. Download the video from its source while signed in, then drop the saved video file into the extension.`);
   }
   if (!response.ok) throw new Error(`Video host returned HTTP ${response.status}.`);
-  if (response.url && !isPublicHttpUrl(response.url)) {
-    throw new Error("The video URL redirected to a private or unsupported address.");
-  }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const path = new URL(response.url || url).pathname.toLowerCase();
   const hasVideoExtension = /\.(mp4|m4v|mov|avi|mkv|webm|wmv)$/.test(path);
@@ -1453,18 +1475,26 @@ async function callZeroTrueVideo(payload, apiKey) {
   return capturedFrameResponse(normalizeZeroTrueVideoResponse(data, latencyMs), frames[0].timestamp);
 }
 
-async function saveVideoHistory(record) {
+export async function saveVideoHistory(record) {
   return serializedStorageUpdate(async () => {
     try {
       const { videoDetectionHistory = [] } = await chrome.storage.local.get("videoDetectionHistory");
       const thumbnail = typeof record.thumbnail === "string" && record.thumbnail.length <= VIDEO_MAX_THUMBNAIL_CHARS
         ? record.thumbnail : "";
+      const rawUrl = rawHttpSourceUrl(record.rawSourceUrl) || rawHttpSourceUrl(record.sourceUrl);
+      const sourceUrl = sanitizeSourceUrl(rawUrl || record.sourceUrl);
+      const sourceKey = record.sourceKey || (rawUrl ? `sha256:${await sha256Hex(rawUrl)}` : "");
+      let hasQuery = false;
+      if (rawUrl) {
+        try { hasQuery = Boolean(new URL(rawUrl).search); } catch (_) {}
+      }
       const item = {
         id: "scan_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
         timestamp: Date.now(),
         dateFormatted: new Date().toLocaleString(),
         title: record.title || "Web Video",
-        sourceUrl: sanitizeSourceUrl(record.sourceUrl),
+        sourceUrl,
+        ...(sourceKey ? { sourceKey } : {}),
         thumbnail,
         verdict: record.verdict,
         isAI: record.isAI,
@@ -1476,7 +1506,13 @@ async function saveVideoHistory(record) {
         duration: record.videoDuration || null,
         explanation: record.explanation || ""
       };
-      const updated = [item, ...videoDetectionHistory.filter(h => h.sourceUrl !== item.sourceUrl || item.sourceUrl === "")]
+      const matchesSameSource = h => {
+        if (sourceKey && h.sourceKey) return h.sourceKey === sourceKey;
+        if (!sourceKey && !h.sourceKey) return Boolean(sourceUrl) && h.sourceUrl === sourceUrl;
+        if (sourceKey && !h.sourceKey && !hasQuery) return Boolean(sourceUrl) && h.sourceUrl === sourceUrl;
+        return false;
+      };
+      const updated = [item, ...videoDetectionHistory.filter(h => !matchesSameSource(h))]
         .slice(0, VIDEO_MAX_HISTORY)
         .map((h, i) => (i < VIDEO_HISTORY_THUMBNAILS || !h.thumbnail ? h : { ...h, thumbnail: "" }));
       await chrome.storage.local.set({ videoDetectionHistory: updated });
@@ -1549,12 +1585,13 @@ async function scanVideo(payload, sender) {
     result.durationMs = Date.now() - startTime;
     result.title = String(payload.title || sender?.tab?.title || "Web Video").slice(0, 300);
     // blob:/data: player URLs are meaningless later; record the page instead.
-    result.sourceUrl = safeSourceUrl(payload.videoUrl) || safeSourceUrl(sender?.tab?.url);
+    const rawSourceUrl = rawHttpSourceUrl(payload.videoUrl) || rawHttpSourceUrl(sender?.tab?.url);
+    result.sourceUrl = sanitizeSourceUrl(rawSourceUrl);
     result.thumbnail = payload.thumbnail || payload.frameDataUri || "";
     result.scanType = payload.scanType || "hover_scan";
     result.videoDuration = payload.videoDuration;
 
-    await saveVideoHistory(result);
+    await saveVideoHistory({ ...result, rawSourceUrl });
     if (cacheKey) await writeVideoCache(cacheKey, result);
     return result;
   });

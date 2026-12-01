@@ -49,13 +49,15 @@
     if (now - lastAlertTime < COOLDOWN_MS) return; // respect cooldown
     lastAlertTime = now;
 
+    const fmtPct = val => (typeof val === "number" && Number.isFinite(val)) ? `${(val * 100).toFixed(1)}%` : "Unavailable";
+
     showOverlay({
       category,
-      p_spoof:    (p_spoof * 100).toFixed(1),
-      p_bonafide: (p_bonafide * 100).toFixed(1),
-      ema_spoof:  ema_spoof != null ? (ema_spoof * 100).toFixed(1) : (p_spoof * 100).toFixed(1),
-      cm_score:   cm_score?.toFixed(4) ?? "N/A",
-      latency_ms: latency_ms?.toFixed(0) ?? "?",
+      p_spoof:    fmtPct(p_spoof),
+      p_bonafide: fmtPct(p_bonafide),
+      ema_spoof:  fmtPct(ema_spoof ?? p_spoof),
+      cm_score:   typeof cm_score === "number" && Number.isFinite(cm_score) ? cm_score.toFixed(4) : "N/A",
+      latency_ms: typeof latency_ms === "number" && Number.isFinite(latency_ms) ? latency_ms.toFixed(0) : "?",
       model_name: model_name ?? "SSL Anti-Spoofing",
       verdict:    verdict ?? category,
       reason:          alertReason || "Multi-window temporal threshold exceeded",
@@ -125,8 +127,8 @@
     if (data.timestamp_range) {
       appendRow("Speech interval", data.timestamp_range, true);
     }
-    appendRow("Smoothed Risk (EMA)", `${data.ema_spoof}%`);
-    appendRow("Current P(Synthetic)", `${data.p_spoof}%`);
+    appendRow("Smoothed Risk (EMA)", String(data.ema_spoof || "Unavailable"));
+    appendRow("Current P(Synthetic)", String(data.p_spoof || "Unavailable"));
     appendRow("Model", data.model_name || "SSL Anti-Spoofing");
     appendRow("CM Score", String(data.cm_score ?? "N/A"));
     appendRow("Inference time", `${data.latency_ms ?? "?"} ms`);

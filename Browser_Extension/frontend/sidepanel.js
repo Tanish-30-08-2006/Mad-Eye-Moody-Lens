@@ -808,14 +808,29 @@ function renderCompleteAudioReport(rep) {
   const reportCard = $("audioReportCard");
   if (!reportCard) return;
 
-  const isFake = rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
+  const isFailed = rep.status === "error"
+    || rep.overall_verdict === "ANALYSIS_FAILED"
+    || rep.verdict === "analysis_failed";
+  const isFake = !isFailed && (
+    rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
     || rep.verdict === "likely_ai"
-    || (rep.incidents_count > 0 && rep.overall_verdict !== "CLEAN_SPEECH" && rep.overall_verdict !== "NO_SPEECH");
-  const isNoSpeech = rep.overall_verdict === "NO_SPEECH"
+    || (rep.incidents_count > 0
+      && rep.overall_verdict !== "CLEAN_SPEECH"
+      && rep.overall_verdict !== "NO_SPEECH"
+      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
+      && rep.overall_verdict !== "UNCERTAIN")
+  );
+  const isNoSpeech = !isFailed && !isFake && (
+    rep.overall_verdict === "NO_SPEECH"
     || rep.verdict === "no_speech"
-    || rep.analyzed_windows === 0;
-  const isGenuine = !isFake && !isNoSpeech && (rep.overall_verdict === "CLEAN_SPEECH" || rep.verdict === "likely_human");
-  const isInconclusive = !isFake && !isNoSpeech && !isGenuine;
+    || (rep.analyzed_windows === 0
+      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
+      && rep.overall_verdict !== "UNCERTAIN"
+      && rep.verdict !== "uncertain"
+      && rep.verdict !== "inconclusive")
+  );
+  const isGenuine = !isFailed && !isFake && !isNoSpeech && (rep.overall_verdict === "CLEAN_SPEECH" || rep.verdict === "likely_human");
+  const isInconclusive = !isFailed && !isFake && !isNoSpeech && !isGenuine;
 
   let maxSpoof = null;
   let minCm = null;
@@ -838,6 +853,9 @@ function renderCompleteAudioReport(rep) {
     }
   }
   const avgCm = activeCmCount > 0 ? sumCm / activeCmCount : null;
+  const topLevelCm = typeof rep.cm_score === "number" && Number.isFinite(rep.cm_score) ? rep.cm_score : null;
+  const effectiveMinCm = minCm !== null ? minCm : topLevelCm;
+  const effectiveAvgCm = avgCm !== null ? avgCm : topLevelCm;
 
   const verdictBanner = $("reportVerdictBanner");
   const verdictIcon   = $("reportVerdictIcon");
@@ -853,7 +871,24 @@ function renderCompleteAudioReport(rep) {
 
   const isZeroTrue = rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue");
 
-  if (isFake) {
+  if (isFailed) {
+    pill.textContent = "Analysis Failed";
+    pill.className = "pill bad";
+    verdictBanner.style.background = "linear-gradient(180deg, #3b1219, #250b10)";
+    verdictBanner.style.color = "#ffadba";
+    verdictIcon.textContent = "❌";
+    verdictTitle.textContent = "AUDIO ANALYSIS FAILED";
+    verdictTitle.style.color = "#ff4d6d";
+    verdictSub.textContent = rep.verdict_label || "The analysis provider could not complete audio evaluation";
+
+    confEl.textContent = "Unavailable";
+    confEl.style.color = "#94a3b8";
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.style.color = "#94a3b8";
+    expEl.replaceChildren(document.createTextNode("Audio analysis did not complete successfully. Verify your provider configuration and try scanning again."));
+    incListEl.style.display = "none";
+    incListEl.replaceChildren();
+  } else if (isFake) {
     pill.textContent = "⚠️ SYNTHETIC VOICE";
     pill.className = "pill bad";
     verdictBanner.style.background = "linear-gradient(180deg, #3b1219, #250b10)";
@@ -867,17 +902,14 @@ function renderCompleteAudioReport(rep) {
 
     const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
       ? rep.confidence
-      : (maxSpoof !== null ? maxSpoof : null);
+      : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
+        ? rep.ai_probability
+        : (maxSpoof !== null ? maxSpoof : null));
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Synthetic` : "Unavailable";
     confEl.style.color = "#ff6b81";
 
-    if (isZeroTrue) {
-      cmEl.textContent = "N/A";
-      cmEl.style.color = "#94a3b8";
-    } else {
-      cmEl.textContent = minCm !== null ? minCm.toFixed(2) : "N/A";
-      cmEl.style.color = minCm !== null ? "#ff4d6d" : "#94a3b8";
-    }
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.style.color = effectiveMinCm !== null ? "#ff4d6d" : "#94a3b8";
 
     expEl.replaceChildren();
     if (isZeroTrue) {
@@ -925,7 +957,7 @@ function renderCompleteAudioReport(rep) {
     verdictTitle.style.color = "#fcd34d";
     verdictSub.textContent = "Audio contained silence, noise, or sound without detectable human speech";
 
-    confEl.textContent = "Inconclusive";
+    confEl.textContent = "Unavailable";
     confEl.style.color = "#94a3b8";
     cmEl.textContent = "N/A";
     cmEl.style.color = "#94a3b8";
@@ -947,8 +979,8 @@ function renderCompleteAudioReport(rep) {
       : null;
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% (Uncertain)` : "Unavailable";
     confEl.style.color = "#f59e0b";
-    cmEl.textContent = (minCm !== null && !isZeroTrue) ? minCm.toFixed(2) : "N/A";
-    cmEl.style.color = "#94a3b8";
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.style.color = effectiveMinCm !== null ? "#f59e0b" : "#94a3b8";
     expEl.replaceChildren(document.createTextNode("The detection engine could not reach a high-confidence determination. Recommend manual inspection or gathering additional audio."));
     incListEl.style.display = "none";
     incListEl.replaceChildren();
@@ -967,17 +999,18 @@ function renderCompleteAudioReport(rep) {
 
     const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
       ? rep.confidence
-      : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null);
+      : (typeof rep.human_probability === "number" && Number.isFinite(rep.human_probability)
+        ? rep.human_probability
+        : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
+          ? (1 - rep.ai_probability)
+          : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null)));
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Authentic` : "Unavailable";
     confEl.style.color = "#4ade80";
 
-    if (isZeroTrue) {
-      cmEl.textContent = "N/A";
-      cmEl.style.color = "#94a3b8";
-    } else {
-      cmEl.textContent = avgCm !== null ? (avgCm >= 0 ? `+${avgCm.toFixed(2)}` : avgCm.toFixed(2)) : "N/A";
-      cmEl.style.color = avgCm !== null ? "#4ade80" : "#94a3b8";
-    }
+    cmEl.textContent = effectiveAvgCm !== null
+      ? (effectiveAvgCm >= 0 ? `+${effectiveAvgCm.toFixed(2)}` : effectiveAvgCm.toFixed(2))
+      : "N/A";
+    cmEl.style.color = effectiveAvgCm !== null ? "#4ade80" : "#94a3b8";
 
     expEl.replaceChildren();
     if (isZeroTrue) {

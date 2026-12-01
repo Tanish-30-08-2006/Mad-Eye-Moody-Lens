@@ -46,14 +46,20 @@ test("install defaults keep the image and video engines apart", () => {
   assert.equal(store.videoScanEnabled, false);
 });
 
-test("video auto-detection opt-in migration preserves explicit preferences and initializes legacy to disabled", async () => {
+test("video auto-detection opt-in migration preserves explicit preferences and initializes legacy to disabled", async t => {
   const saved = { ...store };
+  let registeredCount = 0;
+  const origRegister = chrome.scripting.registerContentScripts;
+  chrome.scripting.registerContentScripts = async args => { registeredCount++; return origRegister(args); };
+  t.after(() => { chrome.scripting.registerContentScripts = origRegister; });
 
-  // Case 1: Existing installation with videoScanEnabled: true is preserved
+  // Case 1: Existing installation with videoScanEnabled: true and scanEnabled: false is preserved AND re-registers content script
+  store.apiKey = "configured-key";
   store.videoScanEnabled = true;
   store.scanEnabled = false;
   for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
   assert.equal(store.videoScanEnabled, true);
+  assert.ok(registeredCount >= 1, "onInstalled should restore/register content script for video-only auto-scan users");
 
   // Case 2: Existing installation with videoScanEnabled: false is preserved
   store.videoScanEnabled = false;

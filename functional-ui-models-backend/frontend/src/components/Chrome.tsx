@@ -86,20 +86,11 @@ export function Nav({
               className="nav__dropdown"
               onMouseEnter={() => setUtilitiesOpen(true)}
               onMouseLeave={() => setUtilitiesOpen(false)}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setUtilitiesOpen(false);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setUtilitiesOpen(false);
-                  event.currentTarget.querySelector("button")?.focus();
-                }
-              }}
             >
               <button
                 type="button"
                 className="nav__dropdown-btn"
-                onClick={() => setUtilitiesOpen(true)}
+                onClick={() => setUtilitiesOpen((v) => !v)}
                 aria-expanded={utilitiesOpen}
                 aria-haspopup="true"
               >
