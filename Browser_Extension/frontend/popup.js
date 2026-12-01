@@ -82,7 +82,39 @@ function renderDiagnostics(stats) {
     (stats.sample ? `\nFilter sample: ${stats.sample}` : "");
 }
 
-function updateModelBadge(provider) {
+function formatProfileOptionLabel(p) {
+  const primary = p.name && p.name !== "Custom REST API"
+    ? p.name
+    : (p.providerName && p.providerName !== "Custom REST API" ? p.providerName : (p.name || "Custom REST API"));
+  const vendor = p.providerName && p.providerName !== primary && p.providerName !== "Custom REST API"
+    ? ` (${p.providerName})`
+    : "";
+  const model = p.modelId ? ` [${p.modelId}]` : "";
+  return `${primary}${vendor}${model}`;
+}
+
+function populateSelectOptions(selectEl, builtins, profiles, activeValue, fallbackValue) {
+  if (!selectEl) return;
+  const enabledProfiles = Array.isArray(profiles) ? profiles.filter(p => p.enabled !== false) : [];
+  selectEl.replaceChildren();
+  for (const [value, label] of builtins) {
+    if (value === "custom" && enabledProfiles.length > 0 && activeValue !== "custom") continue;
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    selectEl.appendChild(opt);
+  }
+  for (const p of enabledProfiles) {
+    const opt = document.createElement("option");
+    opt.value = p.selectionKey || `profile:${p.id}`;
+    opt.textContent = formatProfileOptionLabel(p);
+    selectEl.appendChild(opt);
+  }
+  const hasActive = Array.from(selectEl.options).some(o => o.value === activeValue);
+  selectEl.value = hasActive ? activeValue : fallbackValue;
+}
+
+function updateModelBadge(provider, status = null) {
   const badge = $("imageModelBadge");
   const notice = $("providerNotice");
   if (!badge) return;
@@ -94,7 +126,13 @@ function updateModelBadge(provider) {
     badge.textContent = "Moody Lens Server Ensemble";
     if (notice) notice.style.display = "none";
   } else if (provider === "custom") {
-    badge.textContent = "Custom REST (Configured in settings)";
+    badge.textContent = status?.customProviderName || "Custom REST (Configured in settings)";
+    if (notice) notice.style.display = "none";
+  } else if (typeof provider === "string" && provider.startsWith("profile:")) {
+    const profile = (status?.imageProfiles || []).find(p => p.selectionKey === provider);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : "Custom Model Profile";
     if (notice) notice.style.display = "none";
   } else if (provider === "zerotrue") {
     badge.textContent = "ZeroTrue Multi-Modal AI";
@@ -125,18 +163,27 @@ async function refresh() {
   if (status?.error) throw new Error(status.error);
 
   const active = status.activeProvider || "bitmind";
-  if ($("providerSelect")) {
-    $("providerSelect").value = active;
-    updateModelBadge(active);
-  }
+  populateSelectOptions(
+    $("providerSelect"),
+    [
+      ["bitmind", "BitMind Oracle"],
+      ["zerotrue", "ZeroTrue Cloud AI"],
+      ["moodylens", "Mad-Eye Moody Lens Server"],
+      ["custom", "Custom REST API"],
+    ],
+    status.imageProfiles,
+    active,
+    "bitmind"
+  );
+  updateModelBadge(active, status);
 
   const providerNames = {
     bitmind: "BitMind",
     zerotrue: "ZeroTrue",
-    custom: "Custom REST",
+    custom: status.customProviderName || "Custom REST",
     moodylens: "Moody Lens"
   };
-  const providerLabel = providerNames[active] || active;
+  const providerLabel = status.activeImageProfileName || providerNames[active] || active;
 
   // Image provider readiness & warning banner
   const imgReadiness = status.imageReadiness || { state: status.activeProviderConfigured ? "unverified" : "not_configured" };
@@ -200,18 +247,38 @@ async function refresh() {
   }
 
   // Check Video status, platform notice, and warning banner
-  const activeVidProvider = $("videoProviderSelect")?.value || status.videoActiveProvider || "bitmind";
-  const vidProviderLabel = providerNames[activeVidProvider] || activeVidProvider;
+  const activeVidProvider = status.videoActiveProvider || "bitmind";
+  populateSelectOptions(
+    $("videoProviderSelect"),
+    [
+      ["bitmind", "BitMind detect-video"],
+      ["zerotrue", "ZeroTrue Video AI"],
+      ["moodylens", "Moody Lens Server (Frame analysis)"],
+      ["custom", "Custom Video REST API"],
+    ],
+    status.videoProfiles,
+    activeVidProvider,
+    "bitmind"
+  );
+  const vidProviderLabel = status.activeVideoProfileName || providerNames[activeVidProvider] || activeVidProvider;
   const vidReadiness = status.videoReadiness || { state: status.videoProviderConfigured ? "unverified" : "not_configured" };
   const vidPill = readinessPills[vidReadiness.state] || readinessPills.not_configured;
 
-  if ($("videoProviderSelect") && status.videoActiveProvider) {
-    $("videoProviderSelect").value = status.videoActiveProvider;
-  }
   if ($("videoProviderState")) {
     $("videoProviderState").textContent = vidPill.text;
     $("videoProviderState").className = `pill ${vidPill.cls}`;
   }
+
+  // Keep popup Audio sub-tab and settings Audio dropdown synchronized with audioProfiles
+  const audioMode = status.audioEngineMode || "auto";
+  const audioBuiltins = [
+    ["auto", "Auto — Local GPU + ZeroTrue fallback"],
+    ["zerotrue", "ZeroTrue Voice AI"],
+    ["local", "Local Model Only (127.0.0.1:8765)"],
+    ["moodylens", "Moody Lens Server"],
+  ];
+  populateSelectOptions($("audioProviderSelect"), audioBuiltins, status.audioProfiles, audioMode, "auto");
+  populateSelectOptions($("audioEngineSelect"), audioBuiltins, status.audioProfiles, audioMode, "auto");
 
   const bitmindNotice = $("bitmindVideoNotice");
   if (bitmindNotice) {
@@ -473,6 +540,12 @@ function renderAudioStatus(status) {
     } else if (mode === "local") {
       modeBadge.textContent = "Local Model Only";
       modeBadge.className = "audio-stat-value";
+    } else if (mode === "moodylens") {
+      modeBadge.textContent = "Moody Lens Server";
+      modeBadge.className = "audio-stat-value good";
+    } else if (typeof mode === "string" && mode.startsWith("profile:")) {
+      modeBadge.textContent = status.audioProfileName || "Custom REST";
+      modeBadge.className = "audio-stat-value good";
     } else {
       modeBadge.textContent = "Auto";
       modeBadge.className = "audio-stat-value good";
@@ -480,7 +553,27 @@ function renderAudioStatus(status) {
   }
 
   // Model status & Device
-  if (mode === "zerotrue") {
+  if (typeof mode === "string" && (mode.startsWith("profile:") || mode === "custom")) {
+    if ($("audioModelName")) $("audioModelName").textContent = status.audioProfileModelId || status.audioProfileName || "Custom Audio Model";
+    if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = `CLOUD (${status.audioProfileProviderName || "Custom API"})`;
+    if (status.customAudioConfigured) {
+      $("audioModelStatus").textContent = "READY";
+      $("audioModelStatus").className = "audio-stat-value good";
+    } else {
+      $("audioModelStatus").textContent = "Not Ready";
+      $("audioModelStatus").className = "audio-stat-value bad";
+    }
+  } else if (mode === "moodylens") {
+    if ($("audioModelName")) $("audioModelName").textContent = "Moody Lens Audio";
+    if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = "SERVER (Moody Lens)";
+    if (status.moodyLensConfigured) {
+      $("audioModelStatus").textContent = "READY";
+      $("audioModelStatus").className = "audio-stat-value good";
+    } else {
+      $("audioModelStatus").textContent = "Server Required";
+      $("audioModelStatus").className = "audio-stat-value bad";
+    }
+  } else if (mode === "zerotrue") {
     if ($("audioModelName")) $("audioModelName").textContent = "ZeroTrue Voice AI";
     if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = "CLOUD (ZeroTrue)";
     if (ztReady) {
@@ -572,9 +665,14 @@ async function initZeroTrueConfig() {
   try {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
-      if ($("audioEngineSelect") && res.audioEngineMode) {
-        $("audioEngineSelect").value = res.audioEngineMode;
-      }
+      const audioBuiltins = [
+        ["auto", "Auto — Local GPU with ZeroTrue fallback"],
+        ["zerotrue", "ZeroTrue Cloud API only"],
+        ["local", "Local model only (127.0.0.1:8765)"],
+        ["moodylens", "Moody Lens Server"],
+      ];
+      populateSelectOptions($("audioEngineSelect"), audioBuiltins, res.audioProfiles, res.audioEngineMode || "auto", "auto");
+      populateSelectOptions($("audioProviderSelect"), audioBuiltins, res.audioProfiles, res.audioEngineMode || "auto", "auto");
       if ($("zeroTrueState")) {
         $("zeroTrueState").textContent = res.zeroTrueConfigured ? "Configured" : "Not configured";
         $("zeroTrueState").className = `pill ${res.zeroTrueConfigured ? "good" : "muted"}`;
@@ -583,10 +681,18 @@ async function initZeroTrueConfig() {
   } catch {}
 }
 
+$("audioProviderSelect")?.addEventListener("change", async () => {
+  const mode = $("audioProviderSelect").value;
+  await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
+  await refreshAudio();
+  await refresh();
+});
+
 $("audioEngineSelect")?.addEventListener("change", async () => {
   const mode = $("audioEngineSelect").value;
   await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
   await refreshAudio();
+  await refresh();
 });
 
 $("btnSaveZeroTrueKey")?.addEventListener("click", async () => {

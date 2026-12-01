@@ -280,6 +280,128 @@ code {
 
 [hidden] { display: none !important; }
 
+/* ── Multi-Model Registry ── */
+.modality-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.tab-btn {
+  background: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  border: 1px solid var(--btn-sec-border);
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tab-btn.active {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-color: var(--primary);
+}
+
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.profile-row.disabled {
+  opacity: 0.65;
+}
+
+.profile-meta {
+  min-width: 220px;
+  flex: 1;
+}
+
+.profile-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.profile-sub-line {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.profile-actions button {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+}
+
+.pill.good {
+  background: #064e3b;
+  color: #a7f3d0;
+  border-color: #059669;
+}
+
+.pill.warn {
+  background: #451a03;
+  color: #fde68a;
+  border-color: #d97706;
+}
+
+.pill.muted {
+  background: #1e293b;
+  color: #94a3b8;
+  border-color: #334155;
+}
+
+.danger-btn {
+  background: #450a0a;
+  color: #fecaca;
+  border: 1px solid #991b1b;
+}
+
+.danger-btn:hover:not(:disabled) {
+  background: #7f1d1d;
+  color: #fff;
+}
+
 @media (max-width: 600px) {
   .two { grid-template-columns: 1fr; }
   .actions { flex-direction: column; }

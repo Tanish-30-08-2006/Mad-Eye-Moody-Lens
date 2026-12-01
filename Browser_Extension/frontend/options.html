@@ -65,6 +65,7 @@
         <option value="auto">Auto &mdash; Local GPU with ZeroTrue Cloud Fallback</option>
         <option value="zerotrue">ZeroTrue Online API (https://zerotrue.app)</option>
         <option value="local">Local Model Only (127.0.0.1:8765)</option>
+        <option value="moodylens">Mad-Eye Moody Lens Server</option>
       </select>
 
       <label for="optZeroTrueKey">ZeroTrue API Key</label>
@@ -109,19 +110,51 @@
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <!-- SECTION 4: CUSTOM REST API CONNECTOR                       -->
+    <!-- SECTION 4: MULTI-MODEL CUSTOM REST API REGISTRY            -->
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section class="card intro">
-      <h2>4. Custom REST API Connector</h2>
-      <p>Integrate any standard HTTP POST image detection endpoint. The extension formats the image as JSON, multipart, or raw binary, and normalizes the JSON response according to your field mappings.</p>
+      <div class="card-header">
+        <h2>4. External Custom Model Profiles (Image, Audio &amp; Video)</h2>
+        <button id="newProfileBtn" class="secondary" type="button">+ New Model Profile</button>
+      </div>
+      <p>Register multiple independent REST model profiles across Image, Audio, and Video detection. Duplicate display names or distinct models on the same API endpoint are supported.</p>
+
+      <div class="modality-tabs" role="tablist" aria-label="Filter saved model profiles by modality">
+        <button type="button" class="tab-btn active" data-modality-tab="all">All</button>
+        <button type="button" class="tab-btn" data-modality-tab="image">Image Models</button>
+        <button type="button" class="tab-btn" data-modality-tab="audio">Audio Models</button>
+        <button type="button" class="tab-btn" data-modality-tab="video">Video Models</button>
+      </div>
+      <div id="profileList" class="profile-list"></div>
     </section>
 
     <form id="providerForm" class="card" novalidate>
-      <h2>Endpoint &amp; Authentication</h2>
+      <div class="card-header">
+        <h2 id="profileFormTitle">Add / Edit Model Profile</h2>
+        <span id="editingProfilePill" class="pill muted" hidden>Editing</span>
+      </div>
+
+      <input id="editingProfileId" type="hidden" value="">
+
       <div class="grid two">
         <div>
-          <label for="providerName">Provider Display Name</label>
-          <input id="providerName" maxlength="60" value="Custom REST API" required>
+          <label for="profileModality">Modality</label>
+          <select id="profileModality">
+            <option value="image">Image</option>
+            <option value="audio">Audio</option>
+            <option value="video">Video</option>
+          </select>
+        </div>
+        <div>
+          <label for="profileProviderName">Provider Name</label>
+          <input id="profileProviderName" maxlength="60" placeholder="e.g. Moody Lens, Hive, OpenRouter">
+        </div>
+      </div>
+
+      <div class="grid two">
+        <div>
+          <label for="providerName">Model Profile Display Name</label>
+          <input id="providerName" maxlength="60" placeholder="e.g. Moody Image Detector">
         </div>
         <div>
           <label for="endpoint">POST Endpoint URL</label>
@@ -153,20 +186,28 @@
 
       <hr>
 
-      <h2>Image Request Formatting</h2>
+      <h2 id="requestSectionTitle">Request Formatting</h2>
       <div class="grid two">
         <div>
-          <label for="imageTransport">Image Payload Format</label>
+          <label for="imageTransport">Payload Format</label>
           <select id="imageTransport">
-            <option value="url_json">JSON Image URL</option>
+            <option value="url_json">JSON Media URL</option>
             <option value="base64_json">JSON Base64 Data URI</option>
             <option value="multipart">Multipart File Upload</option>
-            <option value="binary">Raw Image Bytes</option>
+            <option value="binary">Raw Media Bytes</option>
           </select>
         </div>
         <div>
-          <label for="imageField">Image Field Name</label>
+          <label for="imageField">Media Field Name</label>
           <input id="imageField" value="image" required>
+        </div>
+        <div id="videoModeWrap" hidden>
+          <label for="videoMode">Video Execution Mode</label>
+          <select id="videoMode">
+            <option value="auto">Auto (Whole video or frames)</option>
+            <option value="direct_video">Direct Video Upload / URL Only</option>
+            <option value="extracted_frames">Extracted Frames (Per-Frame Scoring)</option>
+          </select>
         </div>
         <div>
           <label for="modelId">Optional Model ID</label>
@@ -227,8 +268,9 @@
       <p class="help">Comma-separated, case-insensitive values. Unrecognized labels will be categorized as inconclusive.</p>
 
       <div class="actions">
-        <button id="saveConfig" class="primary" type="submit">Save Custom Provider</button>
-        <button id="testConfig" class="secondary" type="button">Test Saved Provider</button>
+        <button id="saveConfig" class="primary" type="submit">Save Model Profile</button>
+        <button id="testConfig" class="secondary" type="button">Test Profile Connection</button>
+        <button id="cancelEditBtn" class="secondary" type="button" hidden>Cancel Edit</button>
       </div>
       <p id="message" class="message" role="status">Configuration and credentials are stored securely in this Chrome profile.</p>
     </form>

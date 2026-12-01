@@ -163,7 +163,23 @@
               <h2>Audio Deepfake Detection</h2>
               <span id="audioForensicPill" class="pill muted">Idle</span>
             </div>
-            <p class="hint">Acoustic feature analysis via local neural models or ZeroTrue Cloud. Capture playing tab audio or upload audio files.</p>
+            <p class="hint">Acoustic feature analysis via local neural models, ZeroTrue Cloud, or custom REST audio models. Capture playing tab audio or upload audio files.</p>
+
+            <div class="field-row" style="margin-top: 8px;">
+              <div style="flex: 1; margin-right: 8px;">
+                <label for="spAudioProviderSelect" style="margin-top: 0;">Audio Provider</label>
+                <select id="spAudioProviderSelect">
+                  <option value="auto">Auto &mdash; Local + ZeroTrue fallback</option>
+                  <option value="zerotrue">ZeroTrue Voice AI</option>
+                  <option value="local">Local Model Only (127.0.0.1:8765)</option>
+                  <option value="moodylens">Moody Lens Server</option>
+                </select>
+              </div>
+              <div style="width: 140px;">
+                <label style="margin-top: 0;">Model</label>
+                <div id="spAudioModelBadge" class="model-badge" style="display: block; padding: 7px 8px; text-align: center;">Auto</div>
+              </div>
+            </div>
 
             <button id="btnStartPlaybackCapture" class="primary full" style="margin-top: 8px;">
               Capture Tab Audio (30s)
@@ -274,7 +290,7 @@
               </div>
               <div style="width: 140px;">
                 <label style="margin-top: 0;">Model</label>
-                <div class="model-badge" style="display: block; padding: 7px 8px; text-align: center;">Managed by engine</div>
+                <div id="spVideoModelBadge" class="model-badge" style="display: block; padding: 7px 8px; text-align: center;">Managed by engine</div>
               </div>
             </div>
 
@@ -420,6 +436,7 @@
             <option value="auto">Auto &mdash; Local GPU with ZeroTrue fallback</option>
             <option value="zerotrue">ZeroTrue Cloud API only</option>
             <option value="local">Local model only (127.0.0.1:8765)</option>
+            <option value="moodylens">Moody Lens Server</option>
           </select>
 
           <label for="spZeroTrueKeyInput">API Key</label>

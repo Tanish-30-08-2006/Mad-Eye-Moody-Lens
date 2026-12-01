@@ -115,6 +115,14 @@
           </div>
           <p class="help">Capture and analyze live tab playback audio for synthetic speech (up to 30 seconds).</p>
 
+          <label for="audioProviderSelect">Active Audio Provider</label>
+          <select id="audioProviderSelect">
+            <option value="auto">Auto &mdash; Local GPU + ZeroTrue fallback</option>
+            <option value="zerotrue">ZeroTrue Voice AI</option>
+            <option value="local">Local Model Only (127.0.0.1:8765)</option>
+            <option value="moodylens">Moody Lens Server</option>
+          </select>
+
           <div class="audio-status-grid">
             <div class="audio-stat-box">
               <span class="audio-stat-label">Model</span>
@@ -279,6 +287,7 @@
           <option value="auto">Auto &mdash; Local GPU with ZeroTrue fallback</option>
           <option value="zerotrue">ZeroTrue Cloud API only</option>
           <option value="local">Local model only (127.0.0.1:8765)</option>
+          <option value="moodylens">Moody Lens Server</option>
         </select>
 
         <label for="zeroTrueKeyInput">API Key</label>
