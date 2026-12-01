@@ -1,59 +1,118 @@
-/* Fixed overlays are clipped to each image's visible box and never alter layout. */
-.ds-image-badge {
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 124px;
-  min-height: 25px;
-  box-sizing: border-box;
-  padding: 4px 7px;
-  border: 1px solid rgba(255,255,255,.20);
-  border-radius: 7px;
-  color: #fff;
-  font: 750 9px/1.1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  letter-spacing: .015em;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0,0,0,.28);
-  pointer-events: none !important;
-  user-select: none !important;
-  contain: layout style paint;
-  backdrop-filter: blur(5px);
-}
-.ds-queued { background: rgba(65,76,99,.94); }
-.ds-loading { background: rgba(43,53,75,.95); }
-.ds-real { background: rgba(13,105,68,.96); }
-.ds-ai { background: rgba(158,40,56,.97); }
-.ds-uncertain { background: rgba(148,91,17,.97); }
-.ds-unsupported { background: rgba(88,58,115,.96); border-color: rgba(190,150,240,.35) !important; }
-.ds-not-configured { background: rgba(115,70,25,.96); border-color: rgba(240,170,80,.35) !important; }
-.ds-error { background: rgba(76,83,99,.97); }
+/* ==========================================================================
+   Mad-Eye Moody Lens — In-Page Overlay Badges (Surface D)
+   Editorial light-paper & ink pills with crisp semantic hairlines.
+   Self-contained font stack because host pages do not expose extension fonts.
+   ========================================================================== */
+
+.ds-image-badge,
 .ds-video-badge {
-  position: fixed !important;
-  z-index: 2147483647 !important;
+  position: fixed;
+  z-index: 2147483647;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  max-width: 145px;
-  min-height: 25px;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border: 1px solid rgba(255,255,255,.20);
-  border-radius: 7px;
-  color: #fff;
-  font: 750 9px/1.1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  letter-spacing: .015em;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid #dcdcd6;
+  background-color: #f4f4f1;
+  color: #0d0d12;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 14px rgba(13, 13, 18, 0.16);
+  pointer-events: none;
+  user-select: none;
+  max-width: 240px;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0,0,0,.32);
-  pointer-events: none !important;
-  user-select: none !important;
-  contain: layout style paint;
-  backdrop-filter: blur(5px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
+.ds-image-badge .ds-text,
+.ds-video-badge .ds-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Queued */
+.ds-image-badge.ds-queued,
+.ds-video-badge.ds-queued {
+  background-color: #f4f4f1;
+  border-color: #dcdcd6;
+  border-left: 3px solid #6b6b6b;
+  color: #0d0d12;
+}
+
+/* Loading */
+.ds-image-badge.ds-loading,
+.ds-video-badge.ds-loading {
+  background-color: #f4f4f1;
+  border-color: #8a9bd0;
+  border-left: 3px solid #0a33b5;
+  color: #0d0d12;
+}
+
+/* Authentic / Likely Human */
+.ds-image-badge.ds-real,
+.ds-video-badge.ds-real {
+  background-color: #e6efe9;
+  border-color: #bfd4c6;
+  border-left: 3px solid #2f6b4f;
+  color: #1f4b37;
+}
+
+/* AI-Generated / Synthetic */
+.ds-image-badge.ds-ai,
+.ds-video-badge.ds-ai {
+  background-color: #f3dfdb;
+  border-color: #debab3;
+  border-left: 3px solid #a33a2a;
+  color: #7d281b;
+}
+
+/* Uncertain / Inconclusive */
+.ds-image-badge.ds-uncertain,
+.ds-video-badge.ds-uncertain {
+  background-color: #f3ecd9;
+  border-color: #dfd1ab;
+  border-left: 3px solid #7c5c12;
+  color: #5c430c;
+}
+
+/* Unsupported / Not Configured / Error */
+.ds-image-badge.ds-unsupported,
+.ds-video-badge.ds-unsupported,
+.ds-image-badge.ds-not-configured,
+.ds-video-badge.ds-not-configured,
+.ds-image-badge.ds-error,
+.ds-video-badge.ds-error,
+.ds-video-badge.ds-video-badge-error {
+  background-color: #ecece8;
+  border-color: #c8c8c0;
+  border-left: 3px solid #6b6b6b;
+  color: #0d0d12;
+}
+
 .ds-spinner {
-  width: 9px; height: 9px; border: 2px solid rgba(255,255,255,.32);
-  border-top-color: #fff; border-radius: 50%; display: inline-block;
-  animation: ds-spin .8s linear infinite; flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(10, 51, 181, 0.25);
+  border-top-color: #0a33b5;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: ds-spin 0.75s linear infinite;
 }
-@keyframes ds-spin { to { transform: rotate(360deg); } }
+
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-spinner {
+    animation: none;
+  }
+}

@@ -83,7 +83,7 @@
 
     const icon = document.createElement("span");
     icon.className = "madeye-alert-icon";
-    icon.textContent = isSuspicious ? "⚠️" : "⚡";
+    icon.textContent = isSuspicious ? "!" : "?";
 
     const title = document.createElement("strong");
     title.textContent = isSuspicious ? "POSSIBLE AUDIO DEEPFAKE DETECTED" : "UNCERTAIN AUDIO SIGNAL";
