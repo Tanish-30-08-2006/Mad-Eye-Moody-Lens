@@ -1,10 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
 import { Footer, GridBackground, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
 import { Sha256Page } from "./features/forensic-utilities/sha256/components/Sha256Page";
 import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/components/ExifViewerPage";
+import { FileSignatureAnalyzerPage } from "./features/forensic-utilities/file-signature-analyzer/components/FileSignatureAnalyzerPage";
+import type { HexViewerNavigationRequest } from "./features/forensic-utilities/file-signature-analyzer/types/signature.types";
+import { HexViewerPage } from "./features/forensic-utilities/hex-viewer/components/HexViewerPage";
+import type { HexViewerLaunchContext } from "./features/forensic-utilities/hex-viewer/types/hex-viewer.types";
+import {
+  type AppView,
+  computeHistoryLocationSync,
+  computeNavigationTransition,
+  resolveViewFromLocation,
+} from "./utils/app-navigation";
 import { ExternalProviderModal } from "./components/ExternalProviderModal";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
@@ -47,56 +57,61 @@ export default function App() {
   const [jobId, setJobId] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
-  const [view, setView] = useState<"main" | "duplicate" | "sha256" | "exif">(() => {
+  const [hexLaunchContext, setHexLaunchContext] = useState<HexViewerLaunchContext | null>(null);
+
+  const [view, setView] = useState<AppView>(() => {
     if (typeof window !== "undefined") {
-      if (
-        window.location.pathname === "/duplicate-detection" ||
-        window.location.hash === "#duplicate-detection"
-      ) {
-        return "duplicate";
-      }
-      if (
-        window.location.pathname === "/sha256-generator" ||
-        window.location.hash === "#sha256-generator"
-      ) {
-        return "sha256";
-      }
-      if (
-        window.location.pathname === "/exif-viewer" ||
-        window.location.hash === "#exif-viewer"
-      ) {
-        return "exif";
-      }
+      return resolveViewFromLocation(window.location);
     }
     return "main";
   });
 
-  useEffect(() => {
-    const checkHash = () => {
-      if (
-        window.location.pathname === "/duplicate-detection" ||
-        window.location.hash === "#duplicate-detection"
-      ) {
-        setView("duplicate");
-      } else if (
-        window.location.pathname === "/sha256-generator" ||
-        window.location.hash === "#sha256-generator"
-      ) {
-        setView("sha256");
-      } else if (
-        window.location.pathname === "/exif-viewer" ||
-        window.location.hash === "#exif-viewer"
-      ) {
-        setView("exif");
-      } else {
-        setView("main");
+  const navigateToView = useCallback(
+    (
+      targetView: AppView,
+      options?: { hexLaunchContext?: HexViewerLaunchContext | null }
+    ) => {
+      const hasExplicitContext = Boolean(options?.hexLaunchContext);
+      const locationLike =
+        typeof window !== "undefined"
+          ? {
+              pathname: window.location.pathname,
+              search: window.location.search,
+              hash: window.location.hash,
+            }
+          : { pathname: "/", search: "", hash: "" };
+
+      const transition = computeNavigationTransition(targetView, locationLike, {
+        preserveHexLaunchContext: hasExplicitContext,
+      });
+
+      if (hasExplicitContext && options?.hexLaunchContext) {
+        setHexLaunchContext(options.hexLaunchContext);
+      } else if (transition.clearHexLaunchContext) {
+        setHexLaunchContext(null);
       }
+
+      if (typeof window !== "undefined" && transition.shouldPushHistory) {
+        window.history.pushState({ view: transition.view }, "", transition.url);
+      }
+      setView(transition.view);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      const sync = computeHistoryLocationSync(window.location);
+      if (sync.clearHexLaunchContext) {
+        setHexLaunchContext(null);
+      }
+      setView(sync.view);
     };
-    window.addEventListener("hashchange", checkHash);
-    window.addEventListener("popstate", checkHash);
+    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
     return () => {
-      window.removeEventListener("hashchange", checkHash);
-      window.removeEventListener("popstate", checkHash);
+      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
     };
   }, []);
 
@@ -261,6 +276,7 @@ export default function App() {
           state={state}
           user={auth.user}
           onOpenStakeholderModal={() => setStakeholderModalOpen(true)}
+          onNavigate={navigateToView}
         />
         <StakeholderWorkspace
           user={auth.user}
@@ -268,12 +284,39 @@ export default function App() {
           onLogout={auth.logout}
         />
         <main>
-          {view === "exif" ? (
+          {view === "hex" ? (
+            <HexViewerPage
+              launchContext={hexLaunchContext}
+              onNavigate={navigateToView}
+            />
+          ) : view === "signature" ? (
+            <FileSignatureAnalyzerPage
+              onNavigate={navigateToView}
+              onOpenInHexViewer={(req: HexViewerNavigationRequest) => {
+                navigateToView("hex", {
+                  hexLaunchContext: {
+                    file: req.file,
+                    signatureHighlight: {
+                      offset: req.highlightOffset,
+                      length: req.highlightLength,
+                      detectedFormat: req.detectedFormat,
+                      signatureHex: req.signatureHex,
+                      evidenceBasis: req.evidenceBasis,
+                      status: req.status,
+                    },
+                  },
+                });
+              }}
+            />
+          ) : view === "exif" ? (
             <div style={{ background: "#ffffff", minHeight: "100vh" }}>
               <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <a
                   href="#analyse"
-                  onClick={() => setView("main")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("main");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -294,7 +337,10 @@ export default function App() {
                 </a>
                 <a
                   href="#duplicate-detection"
-                  onClick={() => setView("duplicate")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("duplicate");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -315,7 +361,10 @@ export default function App() {
                 </a>
                 <a
                   href="#sha256-generator"
-                  onClick={() => setView("sha256")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("sha256");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -336,9 +385,9 @@ export default function App() {
                 </a>
               </div>
               <ExifViewerPage
-                onNavigateHome={() => setView("main")}
-                onNavigateDuplicate={() => setView("duplicate")}
-                onNavigateSha256={() => setView("sha256")}
+                onNavigateHome={() => navigateToView("main")}
+                onNavigateDuplicate={() => navigateToView("duplicate")}
+                onNavigateSha256={() => navigateToView("sha256")}
               />
             </div>
           ) : view === "sha256" ? (
@@ -346,7 +395,10 @@ export default function App() {
               <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <a
                   href="#analyse"
-                  onClick={() => setView("main")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("main");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -367,7 +419,10 @@ export default function App() {
                 </a>
                 <a
                   href="#duplicate-detection"
-                  onClick={() => setView("duplicate")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("duplicate");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -388,7 +443,10 @@ export default function App() {
                 </a>
                 <a
                   href="#exif-viewer"
-                  onClick={() => setView("exif")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("exif");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -409,9 +467,9 @@ export default function App() {
                 </a>
               </div>
               <Sha256Page
-                onNavigateHome={() => setView("main")}
-                onNavigateDuplicate={() => setView("duplicate")}
-                onNavigateExif={() => setView("exif")}
+                onNavigateHome={() => navigateToView("main")}
+                onNavigateDuplicate={() => navigateToView("duplicate")}
+                onNavigateExif={() => navigateToView("exif")}
               />
             </div>
           ) : view === "duplicate" ? (
@@ -419,7 +477,10 @@ export default function App() {
               <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <a
                   href="#analyse"
-                  onClick={() => setView("main")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("main");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -440,7 +501,10 @@ export default function App() {
                 </a>
                 <a
                   href="#sha256-generator"
-                  onClick={() => setView("sha256")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("sha256");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -461,7 +525,10 @@ export default function App() {
                 </a>
                 <a
                   href="#exif-viewer"
-                  onClick={() => setView("exif")}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToView("exif");
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
