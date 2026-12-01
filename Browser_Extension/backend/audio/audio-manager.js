@@ -551,6 +551,12 @@ export async function handlePlaybackCaptureFinished(data) {
       audioSource: "Tab capture",
       sourceUrl,
     });
+    if (report?.status === "error" || report?.overall_verdict === "ANALYSIS_FAILED") {
+      chrome.runtime.sendMessage({
+        type: "AUDIO_DEEP_ANALYSIS_COMPLETE",
+        report,
+      }).catch(() => {});
+    }
     return { ok: true, report };
   } catch (err) {
     console.error("[audio-manager] Playback deep analysis failed:", err);
@@ -638,35 +644,66 @@ export async function triggerDeepAnalysis(params = 30) {
     const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / (sample_rate || 16000)).toFixed(2));
 
     const ztRes = await callZeroTrueAudioApi(wavBlob, ztKey);
+    const hasAiProb = typeof ztRes.ai_probability === "number" && Number.isFinite(ztRes.ai_probability);
+    const pBonafide = typeof ztRes.human_probability === "number" && Number.isFinite(ztRes.human_probability)
+      ? ztRes.human_probability
+      : (hasAiProb ? Number(Math.max(0, Math.min(1, 1.0 - ztRes.ai_probability)).toFixed(4)) : null);
+    const isFailed = ztRes.status === "error" || ztRes.overall_verdict === "ANALYSIS_FAILED";
+    const isNoSpeech = ztRes.overall_verdict === "NO_SPEECH" || ztRes.verdict === "no_speech";
+    const isSynthetic = ztRes.is_synthetic === true;
+    const isSpeechWindow = !isFailed && !isNoSpeech;
+
+    const timelineMeta = ztRes.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
+      ? { category: "POSSIBLE_SYNTHETIC_SPEECH", verdict: "Synthetic Speech" }
+      : ztRes.overall_verdict === "CLEAN_SPEECH"
+        ? { category: "LIKELY_NATURAL", verdict: "Verified Genuine" }
+        : isNoSpeech
+          ? { category: "NO_SPEECH", verdict: "No Speech" }
+          : isFailed
+            ? { category: "ANALYSIS_FAILED", verdict: "Analysis Failed" }
+            : { category: "UNCERTAIN", verdict: "Inconclusive" };
+
+    const probSummary = hasAiProb
+      ? `${(ztRes.ai_probability * 100).toFixed(1)}% AI probability`
+      : (typeof ztRes.confidence === "number" && Number.isFinite(ztRes.confidence)
+          ? `${(ztRes.confidence * 100).toFixed(1)}% confidence`
+          : "probability not provided");
 
     const report = {
-      status:             "success",
-      source:             "ZeroTrue Cloud API (https://zerotrue.app)",
+      status:             ztRes.status || "success",
+      source:             ztRes.source || "ZeroTrue Cloud API (https://zerotrue.app)",
       duration_sec:       durNum,
       overall_verdict:    ztRes.overall_verdict,
-      incidents_count:    ztRes.is_synthetic ? 1 : 0,
-      analyzed_windows:   1,
-      total_windows:      1,
-      model_name:         "ZeroTrue Voice AI Detector (zerotrue.app)",
+      verdict:            ztRes.verdict,
+      verdict_label:      ztRes.verdict_label,
+      is_synthetic:       ztRes.is_synthetic,
+      ai_probability:     hasAiProb ? ztRes.ai_probability : null,
+      human_probability:  pBonafide,
+      confidence:         ztRes.confidence,
+      cm_score:           ztRes.cm_score,
+      incidents_count:    isSynthetic ? 1 : 0,
+      analyzed_windows:   isSpeechWindow ? 1 : 0,
+      total_windows:      isFailed ? 0 : 1,
+      model_name:         ztRes.model_name || "ZeroTrue Voice AI Detector (zerotrue.app)",
       engine:             "cloud_zerotrue",
       processing_time_ms: ztRes.processing_time_ms,
-      timeline: [
+      timeline: isFailed ? [] : [
         {
-          is_speech: true,
-          p_spoof:   ztRes.ai_probability,
-          p_bonafide: 1.0 - ztRes.ai_probability,
-          cm_score:  ztRes.cm_score,
-          category:  ztRes.is_synthetic ? "POSSIBLE_SYNTHETIC_SPEECH" : "LIKELY_NATURAL",
-          verdict:   ztRes.is_synthetic ? "Synthetic Speech" : "Verified Genuine",
+          is_speech:  isSpeechWindow,
+          p_spoof:    hasAiProb ? ztRes.ai_probability : null,
+          p_bonafide: pBonafide,
+          cm_score:   ztRes.cm_score,
+          category:   timelineMeta.category,
+          verdict:    timelineMeta.verdict,
         }
       ],
-      flagged_incidents: ztRes.is_synthetic ? [
+      flagged_incidents: isSynthetic ? [
         {
           timestamp_range: `00:00.0 - 00:${String(Math.round(durNum)).padStart(2, "0")}.0`,
           description:     ztRes.signals?.length > 0
-            ? ztRes.signals.map(s => s.description || s.category).join("; ")
-            : `ZeroTrue classified audio as AI-generated (${(ztRes.ai_probability * 100).toFixed(1)}% AI probability)`,
-          max_spoof:       ztRes.ai_probability,
+            ? ztRes.signals.map(s => s.description || s.category).filter(Boolean).join("; ") || `ZeroTrue classified audio as AI-generated (${probSummary})`
+            : `ZeroTrue classified audio as AI-generated (${probSummary})`,
+          max_spoof:       hasAiProb ? ztRes.ai_probability : null,
           min_cm:          ztRes.cm_score,
         }
       ] : [],

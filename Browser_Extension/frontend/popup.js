@@ -181,7 +181,7 @@ async function refresh() {
   $("toggleScan").className = status.scanEnabled ? "secondary full" : "primary full";
   $("thresholdSelect").value = status.scanThreshold || "standard";
 
-  const vidScanActive = status.videoScanEnabled !== false;
+  const vidScanActive = Boolean(status.videoScanEnabled);
   if ($("videoScanState")) {
     $("videoScanState").textContent = vidScanActive ? "On" : "Off";
     $("videoScanState").className = `pill ${vidScanActive ? "good" : "muted"}`;
@@ -372,7 +372,7 @@ $("toggleVideoScan")?.addEventListener("click", async () => {
   $("toggleVideoScan").disabled = true;
   try {
     const status = await send({ type: "GET_PUBLIC_STATUS" });
-    const isCurrentlyOn = status.videoScanEnabled !== false;
+    const isCurrentlyOn = Boolean(status.videoScanEnabled);
     if (isCurrentlyOn) {
       const result = await send({ type: "DISABLE_VIDEO_SCANNING" });
       if (!result?.ok) throw new Error(result?.error || "Could not disable video scanning.");

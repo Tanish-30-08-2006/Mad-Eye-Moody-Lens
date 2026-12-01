@@ -224,15 +224,117 @@ async function sha256Hex(text) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-function makeCacheKey(image, settings, provider) {
-  return `${provider}:${getProviderVersion(settings, provider)}:${image}`;
+export function sanitizeSourceUrl(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value);
+    if (!/^https?:$/i.test(url.protocol)) return "";
+    url.username = "";
+    url.password = "";
+    url.search = "";
+    url.hash = "";
+
+    let pathname = url.pathname.replace(/\/(token|auth|signature|sig|key|access_token|expires)\/[^/]+/gi, "/$1/[redacted]");
+    pathname = pathname.split("/").map(seg => {
+      if (seg.length >= 32 && /^[a-z0-9_-]+$/i.test(seg)) {
+        return "[redacted]";
+      }
+      return seg;
+    }).join("/");
+
+    url.pathname = pathname;
+    return url.toString().slice(0, 512);
+  } catch (_) {
+    return "";
+  }
+}
+
+function rawHttpSourceUrl(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value);
+    if (!/^https?:$/i.test(url.protocol)) return "";
+    url.username = "";
+    url.password = "";
+    url.hash = "";
+    return url.toString();
+  } catch (_) {
+    return "";
+  }
+}
+
+export function safeSourceUrl(value) {
+  return sanitizeSourceUrl(value);
+}
+
+export async function makeCacheKey(image, settings, provider) {
+  const version = getProviderVersion(settings, provider);
+  const hash = await sha256Hex(image);
+  return `${provider}:${version}:sha256:${hash}`;
+}
+
+const STORAGE_SCHEMA_VERSION = 2;
+
+export async function migrateStorageIfNeeded() {
+  const data = await chrome.storage.local.get([
+    "storageSchemaVersion", "detectionCache", "videoDetectionCache", "recentDetections", "videoDetectionHistory"
+  ]);
+  const currentVersion = Number(data.storageSchemaVersion || 1);
+  if (currentVersion >= STORAGE_SCHEMA_VERSION) return;
+
+  const updates = { storageSchemaVersion: STORAGE_SCHEMA_VERSION };
+
+  if (data.detectionCache && typeof data.detectionCache === "object") {
+    const cleaned = {};
+    for (const [k, v] of Object.entries(data.detectionCache)) {
+      if (/:https?:\/\//i.test(k) || /^https?:\/\//i.test(k)) {
+        continue;
+      }
+      cleaned[k] = v;
+    }
+    updates.detectionCache = cleaned;
+  }
+
+  if (data.videoDetectionCache && typeof data.videoDetectionCache === "object") {
+    const cleaned = {};
+    for (const [k, v] of Object.entries(data.videoDetectionCache)) {
+      if (/:https?:\/\//i.test(k) || /^https?:\/\//i.test(k)) {
+        continue;
+      }
+      cleaned[k] = v;
+    }
+    updates.videoDetectionCache = cleaned;
+  }
+
+  if (Array.isArray(data.recentDetections)) {
+    updates.recentDetections = data.recentDetections.map(item => {
+      if (item && typeof item.source === "string" && /^https?:\/\//i.test(item.source)) {
+        return { ...item, source: sanitizeSourceUrl(item.source) };
+      }
+      return item;
+    });
+  }
+
+  if (Array.isArray(data.videoDetectionHistory)) {
+    updates.videoDetectionHistory = await Promise.all(data.videoDetectionHistory.map(async item => {
+      if (item && typeof item.sourceUrl === "string" && /^https?:\/\//i.test(item.sourceUrl)) {
+        const raw = rawHttpSourceUrl(item.sourceUrl);
+        const sourceKey = item.sourceKey || (raw ? `sha256:${await sha256Hex(raw)}` : "");
+        return { ...item, sourceUrl: sanitizeSourceUrl(item.sourceUrl), ...(sourceKey ? { sourceKey } : {}) };
+      }
+      return item;
+    }));
+  }
+
+  await chrome.storage.local.set(updates);
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
   try { await storageAccessReady; } catch (_) {}
   try { await chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }); } catch (_) {}
+  try { await migrateStorageIfNeeded(); } catch (err) { console.warn("Storage migration error:", err); }
   const existing = await chrome.storage.local.get([
-    "apiKey", "apiKeyUpdatedAt", "scanEnabled", "recentDetections", "scanThreshold",
+    "apiKey", "apiKeyUpdatedAt", "scanEnabled", "videoScanEnabled", "recentDetections", "scanThreshold",
     "detectionCache", "activeProvider", "customProviderConfig",
     "audioServerToken", "audioServerUrl", "zeroTrueApiKey", "audioEngineMode",
     "videoActiveProvider", "videoCustomProviderConfig", "videoDetectionCache", "videoDetectionHistory",
@@ -259,6 +361,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     activeProvider: IMAGE_PROVIDERS.includes(imageProvider) ? imageProvider : "bitmind",
     customProviderConfig: imageCustom,
     scanEnabled: existing.scanEnabled ?? false,
+    videoScanEnabled: typeof existing.videoScanEnabled === "boolean" ? existing.videoScanEnabled : false,
     recentDetections: existing.recentDetections ?? [],
     scanThreshold: existing.scanThreshold ?? "standard",
     detectionCache: existing.detectionCache ?? {},
@@ -291,7 +394,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     });
   });
   try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }); } catch (_) {}
-  if (existing.scanEnabled) await restoreScanner();
+  if (existing.scanEnabled || existing.videoScanEnabled === true) await restoreScanner();
 });
 
 chrome.runtime.onStartup.addListener(restoreScanner);
@@ -341,7 +444,7 @@ async function getStored() {
     scanEnabled: false, recentDetections: [], scanThreshold: "standard",
     zeroTrueApiKey: "", zeroTrueUpdatedAt: 0,
     customVerificationState: "unverified", customVerificationError: null,
-    videoScanEnabled: true,
+    videoScanEnabled: false,
     ...VIDEO_PROVIDER_DEFAULTS,
     ...MOODYLENS_DEFAULTS,
   });
@@ -470,42 +573,89 @@ function parseDataImage(dataUrl) {
   return new Blob([bytes], { type: match[1].toLowerCase() });
 }
 
-async function loadImageBlob(image) {
+export async function readBoundedStreamToBlob(response, maxBytes, sizeExceededMessage, fallbackType = "application/octet-stream") {
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > maxBytes) throw new Error(sizeExceededMessage);
+
+  const rawType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const finalType = rawType || fallbackType;
+
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let receivedBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          receivedBytes += value.byteLength;
+          if (receivedBytes > maxBytes) {
+            try { await reader.cancel(); } catch (_) {}
+            throw new Error(sizeExceededMessage);
+          }
+          chunks.push(value);
+        }
+      }
+    } catch (err) {
+      try { await reader.cancel(); } catch (_) {}
+      throw err;
+    } finally {
+      try { reader.releaseLock?.(); } catch (_) {}
+    }
+    if (receivedBytes === 0) throw new Error("The media URL returned an empty response.");
+    return new Blob(chunks, { type: finalType });
+  }
+
+  // Fallback for mocked or non-stream responses
+  const blob = await response.blob();
+  if (blob.size > maxBytes) throw new Error(sizeExceededMessage);
+  if (blob.size === 0) throw new Error("The media URL returned an empty response.");
+  return finalType ? (blob.type === finalType ? blob : blob.slice(0, blob.size, finalType)) : blob;
+}
+
+export async function loadImageBlob(image) {
   if (image.startsWith("data:")) return parseDataImage(image);
   let url;
   try { url = new URL(image); }
   catch { throw new Error("Enter a valid HTTP(S) image URL or upload an image file."); }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password || isPrivateOrLocalHostname(url.hostname)) {
+  if (!/^https?:$/i.test(url.protocol) || url.username || url.password || isPrivateOrLocalHostname(url.hostname)) {
     throw new Error("For security, image uploads can only fetch public HTTP(S) image URLs. Upload a local file directly instead.");
   }
 
   let response;
   try {
     response = await fetch(url.toString(), {
-      method: "GET", credentials: "omit", cache: "no-store", redirect: "follow",
+      method: "GET", credentials: "omit", cache: "no-store", redirect: "error",
       headers: { "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
   } catch (error) {
+    if (/redirect/i.test(error?.message || "")) {
+      throw new Error("The image URL returned a redirect, which is blocked for security. Upload the image directly instead.");
+    }
     throw new Error(`Could not fetch image bytes. Grant access to the image host or upload the image directly. (${error.message})`);
+  }
+  if (response.redirected || (response.url && !isPublicHttpUrl(response.url))) {
+    throw new Error("The image URL redirected to a private or unsupported address.");
   }
   if (!response.ok) throw new Error(`Image host returned HTTP ${response.status}.`);
   let type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > MAX_UPLOAD_BYTES) throw new Error("Image exceeds the 8 MB upload limit.");
-  const blob = await response.blob();
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error("Image exceeds the 8 MB upload limit.");
+  if (type === "text/html" || type === "text/plain" || type === "application/json") {
+    throw new Error(`The URL returned ${type}, not an image file.`);
+  }
 
   // If content-type is generic, infer from URL pathname
   if (!type || !type.startsWith("image/")) {
-    const pathname = url.pathname.toLowerCase();
+    const finalUrl = new URL(response.url || url);
+    const pathname = finalUrl.pathname.toLowerCase();
     if (pathname.endsWith(".png")) type = "image/png";
     else if (pathname.endsWith(".webp")) type = "image/webp";
     else if (pathname.endsWith(".gif")) type = "image/gif";
     else type = "image/jpeg";
   }
 
-  return blob.type ? blob : blob.slice(0, blob.size, type);
+  return readBoundedStreamToBlob(response, MAX_UPLOAD_BYTES, "Image exceeds the 8 MB upload limit.", type);
 }
 
 function blobToDataUri(blob) {
@@ -644,7 +794,7 @@ async function analyzeImage(image, source, requestedProvider) {
   if (!(await providerIsUsable(settings, provider))) throw new Error(providerSetupMessage(provider));
 
   trimMemoryCache();
-  const cacheKey = makeCacheKey(image, settings, provider);
+  const cacheKey = await makeCacheKey(image, settings, provider);
   const useCache = cacheable(image, cacheKey);
   const memory = useCache ? cache.get(cacheKey) : null;
   if (memory && Date.now() - memory.time < CACHE_TTL_MS) return { ...memory.result, cached: true };
@@ -669,10 +819,13 @@ async function analyzeImage(image, source, requestedProvider) {
       await writePersistentCache(image, cacheKey, result);
     }
 
+    const sanitizedSource = (typeof source === "string" && /^https?:\/\//i.test(source))
+      ? sanitizeSourceUrl(source)
+      : (image.startsWith("data:") ? "Uploaded image" : String(source || "").slice(0, 100));
     const item = {
       time: Date.now(), provider: response.provider, providerName: response.providerName,
       model: response.model, isAI: response.isAI, verdict: response.verdict,
-      confidence: response.confidence, similarity: response.similarity, source
+      confidence: response.confidence, similarity: response.similarity, source: sanitizedSource
     };
     await serializedStorageUpdate(async () => {
       const { recentDetections } = await getStored();
@@ -715,7 +868,7 @@ async function getProviderPublicStatus(settings) {
     customProviderName: settings.customProviderConfig?.name || "Custom REST API",
     moodyLensConfigured: moodyLensReadiness.state !== "not_configured",
     scanEnabled: Boolean(settings.scanEnabled),
-    videoScanEnabled: settings.videoScanEnabled !== false,
+    videoScanEnabled: Boolean(settings.videoScanEnabled),
     scanThreshold: settings.scanThreshold || "standard"
   };
 }
@@ -728,7 +881,7 @@ async function getScannerSettings() {
   const videoReadiness = getVideoProviderVerificationState(settings, videoActiveProvider);
   return {
     scanEnabled: Boolean(settings.scanEnabled),
-    videoScanEnabled: settings.videoScanEnabled !== false,
+    videoScanEnabled: Boolean(settings.videoScanEnabled),
     scanThreshold: settings.scanThreshold || "standard",
     activeProvider,
     videoActiveProvider,
@@ -878,7 +1031,7 @@ function dataUriToBlob(dataUri, maxBytes) {
 /** Stable cache identity: the public URL, a caller-supplied hash, or a SHA-256 of the frames. */
 async function videoCacheIdentity(payload) {
   if (typeof payload.videoUrl === "string" && /^https?:\/\//i.test(payload.videoUrl) && payload.videoUrl.length <= 4096) {
-    return `url:${payload.videoUrl}`;
+    return `url:sha256:${await sha256Hex(payload.videoUrl)}`;
   }
   if (typeof payload.cacheHash === "string" && /^[\w:.-]{8,128}$/.test(payload.cacheHash)) return `hash:${payload.cacheHash}`;
   // Hash ALL frame bytes. The old key (the first 100 characters of the data URI) is the same
@@ -945,7 +1098,7 @@ function safeVideoReferrer(value) {
   }
 }
 
-async function fetchPublicVideo(url, options = {}) {
+export async function fetchPublicVideo(url, options = {}) {
   if (!isPublicHttpUrl(url)) throw new Error("Enter a public HTTP or HTTPS video URL.");
   let response;
   const useBrowserSession = options.includeSession === true;
@@ -956,36 +1109,37 @@ async function fetchPublicVideo(url, options = {}) {
     // into credentials, after the user grants permission for this exact media host.
     // Cookies are sent only to that host; cross-site referrers are reduced to origin.
     response = await fetch(url, {
-      method: "GET", credentials: useBrowserSession ? "include" : "omit", cache: "no-store", redirect: "follow",
+      method: "GET", credentials: useBrowserSession ? "include" : "omit", cache: "no-store", redirect: "error",
       ...(referrer ? { referrer, referrerPolicy: "strict-origin-when-cross-origin" } : { referrerPolicy: "no-referrer" }),
       signal: AbortSignal.timeout(180000)
     });
   } catch (error) {
     const detail = error?.message || String(error);
+    if (/redirect/i.test(detail)) {
+      throw new Error("The video URL returned a redirect, which is blocked for security. Download the video from its source while signed in, then drop the saved video file into the extension.");
+    }
     if (/permission|host permission|access.*denied|failed to fetch/i.test(detail)) {
       throw new Error(`Chrome could not download this video from ${new URL(url).origin}. Grant access to that site and retry. (${detail})`);
     }
     throw new Error(`Could not download the video URL: ${detail}`);
   }
+  if (response.redirected || (response.url && !isPublicHttpUrl(response.url))) {
+    throw new Error("The video URL redirected to a private or unsupported address.");
+  }
   if (response.status === 401 || response.status === 403) {
     throw new Error(`The video host denied the download (HTTP ${response.status}). The URL may require a signed-in browser session, a valid download token, or an originating-page referrer. Chrome site permission cannot override a server-side denial. Download the video from its source while signed in, then drop the saved video file into the extension.`);
   }
   if (!response.ok) throw new Error(`Video host returned HTTP ${response.status}.`);
-  if (response.url && !isPublicHttpUrl(response.url)) {
-    throw new Error("The video URL redirected to a private or unsupported address.");
-  }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const path = new URL(response.url || url).pathname.toLowerCase();
   const hasVideoExtension = /\.(mp4|m4v|mov|avi|mkv|webm|wmv)$/.test(path);
+  if (type === "text/html" || type === "text/plain" || type === "application/json") {
+    throw new Error("The video URL returned an HTML or text page, not a video file.");
+  }
   if (!type.startsWith("video/") && !["application/octet-stream", "application/mp4", "binary/octet-stream"].includes(type) && !hasVideoExtension) {
     throw new Error(`The URL returned ${type || "an unknown content type"}, not a video file. Use a direct downloadable MP4, MOV, AVI, MKV, WebM, or WMV URL.`);
   }
-  const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > BITMIND_VIDEO_MAX_BYTES) throw new Error("The video is larger than BitMind's 200 MB upload limit.");
-  const blob = await response.blob();
-  if (!blob.size) throw new Error("The video URL returned an empty file.");
-  if (blob.size > BITMIND_VIDEO_MAX_BYTES) throw new Error("The video is larger than BitMind's 200 MB upload limit.");
-  return blob;
+  return readBoundedStreamToBlob(response, BITMIND_VIDEO_MAX_BYTES, "The video is larger than BitMind's 200 MB upload limit.", type || "video/mp4");
 }
 
 function bitMindVideoFileInfo(filename, blob) {
@@ -1321,22 +1475,26 @@ async function callZeroTrueVideo(payload, apiKey) {
   return capturedFrameResponse(normalizeZeroTrueVideoResponse(data, latencyMs), frames[0].timestamp);
 }
 
-function safeSourceUrl(value) {
-  return typeof value === "string" && /^https?:\/\//i.test(value) && value.length <= 2048 ? value : "";
-}
-
-async function saveVideoHistory(record) {
+export async function saveVideoHistory(record) {
   return serializedStorageUpdate(async () => {
     try {
       const { videoDetectionHistory = [] } = await chrome.storage.local.get("videoDetectionHistory");
       const thumbnail = typeof record.thumbnail === "string" && record.thumbnail.length <= VIDEO_MAX_THUMBNAIL_CHARS
         ? record.thumbnail : "";
+      const rawUrl = rawHttpSourceUrl(record.rawSourceUrl) || rawHttpSourceUrl(record.sourceUrl);
+      const sourceUrl = sanitizeSourceUrl(rawUrl || record.sourceUrl);
+      const sourceKey = record.sourceKey || (rawUrl ? `sha256:${await sha256Hex(rawUrl)}` : "");
+      let hasQuery = false;
+      if (rawUrl) {
+        try { hasQuery = Boolean(new URL(rawUrl).search); } catch (_) {}
+      }
       const item = {
         id: "scan_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
         timestamp: Date.now(),
         dateFormatted: new Date().toLocaleString(),
         title: record.title || "Web Video",
-        sourceUrl: record.sourceUrl || "",
+        sourceUrl,
+        ...(sourceKey ? { sourceKey } : {}),
         thumbnail,
         verdict: record.verdict,
         isAI: record.isAI,
@@ -1348,7 +1506,13 @@ async function saveVideoHistory(record) {
         duration: record.videoDuration || null,
         explanation: record.explanation || ""
       };
-      const updated = [item, ...videoDetectionHistory.filter(h => h.sourceUrl !== item.sourceUrl || item.sourceUrl === "")]
+      const matchesSameSource = h => {
+        if (sourceKey && h.sourceKey) return h.sourceKey === sourceKey;
+        if (!sourceKey && !h.sourceKey) return Boolean(sourceUrl) && h.sourceUrl === sourceUrl;
+        if (sourceKey && !h.sourceKey && !hasQuery) return Boolean(sourceUrl) && h.sourceUrl === sourceUrl;
+        return false;
+      };
+      const updated = [item, ...videoDetectionHistory.filter(h => !matchesSameSource(h))]
         .slice(0, VIDEO_MAX_HISTORY)
         .map((h, i) => (i < VIDEO_HISTORY_THUMBNAILS || !h.thumbnail ? h : { ...h, thumbnail: "" }));
       await chrome.storage.local.set({ videoDetectionHistory: updated });
@@ -1421,12 +1585,13 @@ async function scanVideo(payload, sender) {
     result.durationMs = Date.now() - startTime;
     result.title = String(payload.title || sender?.tab?.title || "Web Video").slice(0, 300);
     // blob:/data: player URLs are meaningless later; record the page instead.
-    result.sourceUrl = safeSourceUrl(payload.videoUrl) || safeSourceUrl(sender?.tab?.url);
+    const rawSourceUrl = rawHttpSourceUrl(payload.videoUrl) || rawHttpSourceUrl(sender?.tab?.url);
+    result.sourceUrl = sanitizeSourceUrl(rawSourceUrl);
     result.thumbnail = payload.thumbnail || payload.frameDataUri || "";
     result.scanType = payload.scanType || "hover_scan";
     result.videoDuration = payload.videoDuration;
 
-    await saveVideoHistory(result);
+    await saveVideoHistory({ ...result, rawSourceUrl });
     if (cacheKey) await writeVideoCache(cacheKey, result);
     return result;
   });
