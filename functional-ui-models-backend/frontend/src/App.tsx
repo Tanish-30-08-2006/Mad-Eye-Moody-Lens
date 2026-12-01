@@ -37,7 +37,12 @@ import { useExternalProviderConfig } from "./hooks/useExternalProviderConfig";
 import { useHistory } from "./hooks/useHistory";
 import { useJobPolling } from "./hooks/useJobPolling";
 import { useModels } from "./hooks/useModels";
-import { callExternalProvider, ExternalAnalysisResult } from "./services/externalProvider";
+import {
+  callExternalModel,
+  ExternalAnalysisResult,
+  ExternalModality,
+  ExternalModelProfile,
+} from "./services/externalProvider";
 import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
 
 export default function App() {
@@ -55,6 +60,7 @@ export default function App() {
   const [externalResult, setExternalResult] = useState<ExternalAnalysisResult | null>(null);
   const [externalBusy, setExternalBusy] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalModality, setModalModality] = useState<ExternalModality>("image");
   const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
 
   const [fileName, setFileName] = useState("");
@@ -231,7 +237,7 @@ export default function App() {
     }
   };
 
-  const submitExternal = async (file: File) => {
+  const submitExternal = async (file: File, profile: ExternalModelProfile) => {
     setError(null);
     setResult(null);
     setExternalResult(null);
@@ -240,8 +246,12 @@ export default function App() {
     setExternalBusy(true);
 
     try {
-      const res = await callExternalProvider(file, externalProvider.config);
+      const res = await callExternalModel(file, profile);
+      if (!profile.verified) {
+        externalProvider.markProfileVerified(profile.id);
+      }
       setExternalResult(res);
+      history.addExternal(res, file.name);
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -269,7 +279,8 @@ export default function App() {
     }
   };
 
-  const openSettings = (invitation?: string) => {
+  const openSettings = (modality: ExternalModality = "image", invitation?: string) => {
+    setModalModality(modality);
     setInvitationMessage(invitation || null);
     setModalOpen(true);
   };
@@ -357,8 +368,9 @@ export default function App() {
                 backendState={state}
                 onSubmit={submit}
                 onZeroTrueSubmit={submitZeroTrueAudio}
-                externalConfig={externalProvider.config}
-                isExternalConfigured={externalProvider.isConfigured}
+                externalProfiles={externalProvider.profiles}
+                activeSelections={externalProvider.selections}
+                onSelectModel={externalProvider.setActiveSelection}
                 onExternalSubmit={submitExternal}
                 onOpenExternalSettings={openSettings}
                 isExternalBusy={externalBusy}
@@ -369,7 +381,9 @@ export default function App() {
                     <ExternalResultCard
                       result={externalResult}
                       fileName={fileName}
-                      onAnalyseNative={() => resultFile && submit("image", resultFile)}
+                      onAnalyseNative={
+                        resultFile ? () => submit(externalResult.modality, resultFile) : undefined
+                      }
                     />
                   )}
                 </div>
@@ -385,8 +399,13 @@ export default function App() {
                   setError(null);
                   setFileName(e.fileName);
                   setResultFile(null); // History keeps results only, never media
-                  setExternalResult(null);
-                  setResult(e.result);
+                  if (e.kind === "external" && e.externalResult) {
+                    setResult(null);
+                    setExternalResult(e.externalResult);
+                  } else if (e.result) {
+                    setExternalResult(null);
+                    setResult(e.result);
+                  }
                   requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
                 }}
               />
@@ -402,9 +421,11 @@ export default function App() {
       <ExternalProviderModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        config={externalProvider.config}
-        onSave={externalProvider.save}
-        onClear={externalProvider.clear}
+        profiles={externalProvider.profiles}
+        initialModality={modalModality}
+        onSaveProfile={externalProvider.addOrUpdateProfile}
+        onDeleteProfile={externalProvider.deleteProfile}
+        onToggleProfile={externalProvider.toggleProfileEnabled}
         invitationMessage={invitationMessage}
       />
 
