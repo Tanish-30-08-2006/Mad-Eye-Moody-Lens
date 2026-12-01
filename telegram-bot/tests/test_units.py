@@ -206,3 +206,138 @@ def test_lightweight_scorer_produces_input_dependent_image_and_audio_scores():
     a_synth = scorer.analyze_audio_sync(to_wav(synth_wav))
     assert a_real["fake_probability"] != a_synth["fake_probability"]
     assert a_real["segments"] and a_synth["segments"]
+
+
+def test_verdict_band_edges_and_error_fallback():
+    from mml_bot.scorer import BAND_HIGH, BAND_LOW, verdict_for
+
+    assert verdict_for(BAND_LOW) == "likely_real"
+    assert verdict_for(BAND_LOW + 0.0001) == "uncertain"
+    assert verdict_for(BAND_HIGH - 0.0001) == "uncertain"
+    assert verdict_for(BAND_HIGH) == "likely_fake"
+    assert verdict_for(float("nan")) == "uncertain"
+    assert verdict_for(float("inf")) == "uncertain"
+
+
+def test_faceswap_and_recompressed_ai_not_classified_likely_real():
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    from mml_bot.scorer import LightweightForensicScorer
+
+    scorer = LightweightForensicScorer()
+    rng = np.random.default_rng(1234)
+    yy, xx = np.mgrid[0:256, 0:256]
+
+    # Localized face-swap inside a noisy camera photo with camera EXIF must not clear as likely_real.
+    bg = 120.0 + 40.0 * np.sin(xx / 12.0) * np.cos(yy / 14.0)
+    swapped = np.clip(
+        np.stack([bg, bg * 0.95, bg * 0.90], axis=-1) + rng.normal(0.0, 10.0, (256, 256, 3)),
+        0,
+        255,
+    ).astype(np.uint8)
+    patch = 135.0 + 25.0 * np.sin(xx[64:192, 64:192] / 25.0)
+    swapped[64:192, 64:192] = np.clip(
+        np.stack([patch * 1.04, patch * 0.96, patch * 0.91], axis=-1) + rng.normal(0.0, 1.8, (128, 128, 3)),
+        0,
+        255,
+    ).astype(np.uint8)
+    exif = Image.Exif()
+    exif[271] = "Canon"
+    exif[272] = "EOS R6"
+    exif[33434] = (1, 125)
+    buf = io.BytesIO()
+    Image.fromarray(swapped).save(buf, format="JPEG", quality=88, exif=exif)
+
+    res = scorer.analyze_image_sync(buf.getvalue())
+    assert res["verdict"] in {"uncertain", "likely_fake"}
+    assert res["fake_probability"] > 0.30
+
+
+def test_bot_handlers_regression_start_photo_document_and_error():
+    import io
+    from unittest.mock import AsyncMock
+
+    import numpy as np
+    from PIL import Image
+
+    from mml_bot.bot import cmd_start, on_media
+    from mml_bot.config import BotSettings
+    from mml_bot.limits import UserLimiter
+    from mml_bot.scorer import LightweightForensicScorer
+
+    rng = np.random.default_rng(7)
+    yy, xx = np.mgrid[0:128, 0:128]
+    base = 125.0 + 40.0 * np.sin(xx / 13.0) * np.cos(yy / 15.0)
+    arr = np.clip(np.stack([base, base * 0.96, base * 0.91], axis=-1) + rng.normal(0, 9, (128, 128, 3)), 0, 255).astype(
+        np.uint8
+    )
+    img_buf = io.BytesIO()
+    Image.fromarray(arr).save(img_buf, format="JPEG", quality=92)
+    valid_bytes = img_buf.getvalue()
+
+    app = SimpleNamespace(
+        bot_data={
+            "settings": BotSettings(token="123:test", model_mode="real"),
+            "scorer": LightweightForensicScorer(),
+            "client": None,
+            "limiter": UserLimiter(10),
+        }
+    )
+    bot = SimpleNamespace(send_chat_action=AsyncMock())
+    ctx = SimpleNamespace(application=app, bot=bot)
+
+    def make_update(media_kwargs: dict):
+        replies: list[str] = []
+
+        async def reply_text(text, **_kw):
+            replies.append(text)
+            return SimpleNamespace(text=text)
+
+        base_msg = dict(
+            chat_id=100,
+            photo=(),
+            voice=None,
+            audio=None,
+            video=None,
+            video_note=None,
+            animation=None,
+            document=None,
+            reply_text=reply_text,
+        )
+        msg = SimpleNamespace(**{**base_msg, **media_kwargs})
+        upd = SimpleNamespace(
+            effective_message=msg,
+            effective_user=SimpleNamespace(id=1, first_name="Tester"),
+            effective_chat=SimpleNamespace(id=100),
+        )
+        return upd, replies
+
+    def tg_media(payload: bytes, **extra):
+        tg_file = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=bytearray(payload)))
+        return SimpleNamespace(file_size=len(payload), get_file=AsyncMock(return_value=tg_file), **extra)
+
+    async def run():
+        # 1. /start
+        u_start, r_start = make_update({})
+        await cmd_start(u_start, ctx)
+        assert "Hello Tester" in r_start[0] and "20 MB" in r_start[0]
+
+        # 2. Normal photo upload
+        u_photo, r_photo = make_update({"photo": (tg_media(valid_bytes),)})
+        await on_media(u_photo, ctx)
+        assert "Fake probability:" in r_photo[0]
+
+        # 3. Image sent as document
+        u_doc, r_doc = make_update({"document": tg_media(valid_bytes, mime_type="image/jpeg")})
+        await on_media(u_doc, ctx)
+        assert "Fake probability:" in r_doc[0]
+
+        # 4. Invalid media error case (must reply with warning, never "Likely real")
+        u_err, r_err = make_update({"document": tg_media(b"not-an-image", mime_type="image/png")})
+        await on_media(u_err, ctx)
+        assert "⚠️" in r_err[0] and "Likely real" not in r_err[0]
+
+    asyncio.run(run())
