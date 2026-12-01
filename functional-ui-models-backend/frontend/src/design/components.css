@@ -1,0 +1,550 @@
+/* ==========================================================================
+   Mad-Eye Moody Lens — Shared Component Primitives (.mml-*)
+   Flat surfaces, 1px hairlines, hover row inversions, accessible focus rings.
+   ========================================================================== */
+
+/* Eyebrow label with subtle vertical bar before first letter */
+.mml-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mml-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 1em;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.mml-section--dark .mml-eyebrow {
+  color: var(--on-ink-soft);
+}
+
+.mml-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: clamp(40px, 6vw, 72px);
+}
+
+/* Buttons */
+.mml-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sharp);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+
+.mml-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.mml-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.mml-btn--primary {
+  background-color: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.mml-btn--primary:hover:not(:disabled) {
+  background-color: var(--blue-hover);
+  border-color: var(--blue-hover);
+  transform: translateY(-1px);
+}
+
+.mml-btn--secondary {
+  background-color: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.mml-btn--secondary:hover:not(:disabled) {
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.mml-btn--ghost {
+  background-color: transparent;
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+
+.mml-btn--ghost:hover:not(:disabled) {
+  border-color: var(--ink);
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.mml-btn--pill {
+  border-radius: var(--radius-pill);
+  padding: 15px 32px;
+  background-color: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.mml-btn--pill:hover:not(:disabled) {
+  background-color: var(--blue-hover);
+  border-color: var(--blue-hover);
+  transform: translateY(-1px);
+}
+
+.mml-btn--sm {
+  padding: 9px 16px;
+  font-size: 0.875rem;
+}
+
+/* Hairline interactive rows (invert to --ink / --on-ink on hover/focus) */
+.mml-row-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.mml-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: 24px 40px;
+  width: 100%;
+  padding: clamp(28px, 4vw, 52px) clamp(12px, 2vw, 24px);
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--t-base) var(--ease),
+    color var(--t-base) var(--ease);
+}
+
+.mml-row__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.mml-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
+  color: var(--blue);
+  transition: color var(--t-base) var(--ease);
+}
+
+.mml-row__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.375rem, 2.2vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.mml-row__desc {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  max-width: 58ch;
+  transition: color var(--t-base) var(--ease);
+}
+
+.mml-row__arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-soft);
+  opacity: 0.7;
+  transform: translateX(0);
+  transition:
+    transform var(--t-base) var(--ease),
+    color var(--t-base) var(--ease),
+    opacity var(--t-base) var(--ease);
+}
+
+.mml-row--interactive:hover,
+.mml-row--interactive:focus-visible,
+.mml-row--active {
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.mml-row--interactive:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.mml-row--interactive:hover .mml-row__icon,
+.mml-row--interactive:focus-visible .mml-row__icon,
+.mml-row--active .mml-row__icon {
+  color: var(--on-ink);
+}
+
+.mml-row--interactive:hover .mml-row__desc,
+.mml-row--interactive:focus-visible .mml-row__desc,
+.mml-row--active .mml-row__desc {
+  color: var(--on-ink-soft);
+}
+
+.mml-row--interactive:hover .mml-row__arrow,
+.mml-row--interactive:focus-visible .mml-row__arrow,
+.mml-row--active .mml-row__arrow {
+  color: var(--on-ink);
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+/* Soft card (for upload surfaces & modals) */
+.mml-soft-card {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: clamp(24px, 4vw, 48px);
+}
+
+/* Flat hairline card */
+.mml-card {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  padding: clamp(20px, 3vw, 32px);
+}
+
+/* Dropzone */
+.mml-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: clamp(24px, 4vw, 44px);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+
+.mml-dropzone:hover:not(.is-disabled),
+.mml-dropzone:focus-within:not(.is-disabled),
+.mml-dropzone.is-dragging {
+  border-color: var(--blue);
+}
+
+.mml-dropzone.is-dragging {
+  background-color: var(--blue-tint);
+}
+
+.mml-dropzone.is-disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.mml-dropzone__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mml-dropzone__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--blue);
+}
+
+.mml-dropzone__prompt {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.mml-dropzone__hint {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.mml-dropzone__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* Thin 2px blue progress track */
+.mml-progress {
+  width: 100%;
+  height: 2px;
+  background-color: var(--hairline);
+  overflow: hidden;
+}
+
+.mml-progress__bar {
+  height: 100%;
+  background-color: var(--blue);
+  transition: width var(--t-fast) var(--ease);
+}
+
+/* Tabs */
+.mml-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 24px;
+}
+
+.mml-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.mml-tab:hover {
+  color: var(--ink);
+}
+
+.mml-tab.is-active {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
+}
+
+.mml-tab:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* Tag chips */
+.mml-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: transparent;
+}
+
+.mml-tag--accent {
+  border-color: var(--blue-soft);
+  color: var(--blue);
+}
+
+/* Verdict badge (colour + SVG shape + text) */
+.mml-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sharp);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mml-verdict--real {
+  background-color: var(--real-bg);
+  color: var(--real);
+}
+
+.mml-verdict--uncertain {
+  background-color: var(--uncertain-bg);
+  color: var(--uncertain);
+}
+
+.mml-verdict--fake {
+  background-color: var(--fake-bg);
+  color: var(--fake);
+}
+
+.mml-verdict--neutral {
+  background-color: var(--paper);
+  border: 1px solid var(--hairline);
+  color: var(--ink-soft);
+}
+
+/* Shared forensic tool sub-navigation */
+.mml-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 18px 0;
+  margin-bottom: clamp(24px, 4vw, 40px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mml-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.mml-subnav__link:hover {
+  color: var(--ink);
+}
+
+.mml-subnav__link[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
+}
+
+.mml-subnav__link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* Form fields */
+.mml-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mml-field__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.mml-input {
+  width: 100%;
+  padding: 12px 16px;
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-input);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  color: var(--ink);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.mml-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.mml-input:focus-visible {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Inline alert / error */
+.mml-alert {
+  padding: 14px 18px;
+  border-left: 3px solid var(--ink);
+  background-color: var(--field-bg);
+  border-top: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.mml-alert--error {
+  border-left-color: var(--fake);
+  color: var(--fake);
+  background-color: var(--fake-bg);
+}
+
+.mml-alert--warning {
+  border-left-color: var(--uncertain);
+  color: var(--uncertain);
+  background-color: var(--uncertain-bg);
+}
+
+/* Responsive collapse below 768px */
+@media (max-width: 767px) {
+  .mml-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 28px 12px;
+  }
+
+  .mml-row__arrow {
+    justify-self: flex-start;
+  }
+}
