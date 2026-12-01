@@ -75,6 +75,15 @@ The same API, models and limits serve every client. Nothing else in the reposito
 
 Extensions are a different origin, so CORS allows `chrome-extension://` origins (`MML_CORS_ORIGIN_REGEX`; pin it to your extension id). The API runs with Gunicorn on Uvicorn workers. `./dev.sh api` starts the backend API, and `./dev.sh bot` starts the Telegram bot.
 
+## External Multi-Provider, Multi-Model Registry (Web Frontend)
+
+Users can register and manage multiple independent external REST detection models across **Image**, **Audio**, and **Video** directly from **Manage Models** in the web analyser:
+
+- **Per-modality model profiles:** Save independent profiles (`id`, `name`, `providerName`, `modality`, `endpoint`, `authType`, `modelId`, transport/mapping settings), toggle profiles on/off, test connectivity with a modality-appropriate probe, and select an active model per tab. Duplicate display names and shared endpoints with distinct `modelId`s are supported.
+- **Video external detection modes:** Choose between **Direct Video Upload** (sends the video file directly without frame fallback) and **Extracted Frames** (samples browser-decoded keyframes at timestamp intervals and aggregates per-frame verdicts).
+- **Direct browser dispatch & credential isolation:** External API calls execute directly from the browser (`credentials: "omit"`, `redirect: "error"`). API keys remain in browser storage (session by default, optional local persistence), are never sent to the Mad-Eye Moody Lens backend, and are rejected from URL query parameters. If a third-party endpoint rejects browser CORS requests, an explicit actionable error is shown rather than proxying credentials through the server.
+- **Previous Results preservation:** External analysis results (verdict, confidence, provider/model metadata, and per-frame breakdown) are stored in browser history alongside native scans without persisting API keys or raw blobs.
+
 ## Develop
 
 Backend:

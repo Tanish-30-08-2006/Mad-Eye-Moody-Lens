@@ -58,7 +58,8 @@ The platform supports two access paths:
 | **Duplicate Image Detection** | Image pairs or batches (up to 20) | Sync & Async | 64-bit DCT perceptual hashing (pHash) and SHA-256 with PDF export. |
 | **SHA-256 Integrity Suite** | Any file format | Client-Side (Browser) | Web Crypto API hashing, side-by-side comparison, JSON manifest export. |
 | **EXIF Metadata Viewer** | JPEG, TIFF | Client-Side (Browser) | Parses camera tags, exposure settings, GPS coordinates, and JSON export. |
-| **Chrome Extension (MV3)** | Webpage images & tab audio | Client-Side & Background | Context menu scans, offscreen tab audio capture, side panel history. |
+| **Chrome Extension (MV3)** | Webpage images, audio & videos | Client-Side & Background | Multi-provider/multi-model selector (BitMind, ZeroTrue, Moody Lens, Custom REST profiles) across Image, Audio, and Video. |
+| **Multi-Model External API Registry** | Image, Audio & Video | Direct Client Dispatch | Per-modality external model profiles with direct-video or extracted-frame video analysis, connection testing, and history preservation. |
 | **Telegram Forensics Bot** | Photos, audio clips, videos | Client / Webhook | Thin client forwarding media to backend endpoints with Markdown summaries. |
 
 ---
