@@ -1,9 +1,11 @@
-import { DragEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import type { JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
+import type { BackendState } from "../hooks/useModels";
 import type { ExternalProviderConfig } from "../services/externalProvider";
-import { MEDIA_ICON } from "./Icons";
+import { MEDIA_ICON, SendIcon } from "./Icons";
 import { ScanLine } from "./ScanLine";
+import { Disclosure, Dropzone, SectionHeader, Tag } from "./ui";
 
 export type Phase =
   | { stage: "idle" }
@@ -15,6 +17,7 @@ interface Props {
   phase: Phase;
   error: string | null;
   byKey: (key: string) => ModelInfo | undefined;
+  backendState?: BackendState;
   onSubmit: (type: MediaType, file: File) => void;
   onZeroTrueSubmit: (file: File, apiKey: string) => void;
   externalConfig?: ExternalProviderConfig;
@@ -28,7 +31,8 @@ interface Props {
 
 const TYPES: MediaType[] = ["image", "audio", "video"];
 
-const fmtSize = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
+const fmtSize = (b: number) =>
+  b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`;
 
 /** Client-side mirror of the backend limits — instant feedback only; the server still enforces them. */
 function validate(type: MediaType, f: File): string | null {
@@ -72,6 +76,7 @@ export function Analyser({
   phase,
   error,
   byKey,
+  backendState,
   onSubmit,
   onZeroTrueSubmit,
   externalConfig,
@@ -84,11 +89,11 @@ export function Analyser({
   const [type, setType] = useState<MediaType>("image");
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [drag, setDrag] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [audioProvider, setAudioProvider] = useState<"local" | "zerotrue">("local");
   const [zeroTrueKey, setZeroTrueKey] = useState("");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const busy = phase.stage !== "idle";
   const spec = MEDIA[type];
@@ -131,108 +136,113 @@ export function Analyser({
     setFile(f);
   };
 
-  const onDrop = (e: DragEvent<HTMLLabelElement>) => {
-    e.preventDefault();
-    setDrag(false);
-    if (!busy) choose(e.dataTransfer.files?.[0]);
-  };
-
   const shownError = localError ?? error;
   const progressValue =
     phase.stage === "uploading" ? phase.fraction : phase.stage === "job" ? phase.job?.progress ?? 0 : undefined;
 
   return (
-    <section className="section" id="analyse" aria-labelledby="analyse-h">
+    <section className="home-section" id="analyse" aria-labelledby="analyse-h">
       <div className="container">
-        <div className="section-head">
-          <h2 id="analyse-h">Analyse a file</h2>
-          <p>Files are deleted from this server as soon as analysis finishes. Cloud providers receive files for processing; results are kept in this browser.</p>
-        </div>
+        <SectionHeader
+          eyebrow="Analyse"
+          headingId="analyse-h"
+          title="Check a file."
+          lede={
+            <>
+              <strong>Uploaded files are removed once processing finishes.</strong> Results stay in this browser.
+            </>
+          }
+        />
 
-        <div className="tabs" role="tablist" aria-label="Media type">
-          {TYPES.map((t, i) => (
-            <button
-              key={t}
-              ref={(el) => (tabRefs.current[i] = el)}
-              className="tab"
-              role="tab"
-              id={`tab-${t}`}
-              aria-selected={t === type}
-              aria-controls="analyser-panel"
-              tabIndex={t === type ? 0 : -1}
-              disabled={busy && t !== type}
-              onClick={() => switchType(t)}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
-              {MEDIA[t].label}
-            </button>
-          ))}
-        </div>
-
-        <div className="analyser" id="analyser-panel" role="tabpanel" aria-labelledby={`tab-${type}`}>
-          <div className="analyser__ghost" aria-hidden="true">
-            <Icon />
-          </div>
-
-          <div className="analyser__main">
-            <div className="analyser__drop">
-              <label
-                className={`dropzone ${drag ? "is-drag" : ""} ${busy ? "is-disabled" : ""}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  if (!busy) setDrag(true);
-                }}
-                onDragLeave={() => setDrag(false)}
-                onDrop={onDrop}
+        <div className="mml-tabs" role="tablist" aria-label="Media type">
+          {TYPES.map((t, i) => {
+            const active = t === type;
+            return (
+              <button
+                key={t}
+                ref={(el) => (tabRefs.current[i] = el)}
+                type="button"
+                className={`mml-tab ${active ? "is-active" : ""}`}
+                role="tab"
+                id={`tab-${t}`}
+                aria-selected={active}
+                aria-controls="analyser-panel"
+                tabIndex={active ? 0 : -1}
+                disabled={busy && !active}
+                onClick={() => switchType(t)}
+                onKeyDown={(e) => onTabKey(e, i)}
               >
-                <input
-                  className="sr-only"
-                  type="file"
-                  accept={spec.accept}
-                  disabled={busy}
-                  onChange={(e) => {
-                    choose(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                <div className="icon-box" aria-hidden="true">
-                  <Icon />
-                </div>
-                <span className="dropzone__title">
-                  {file ? "Replace file" : `Drop ${type === "image" ? "an" : "a"} ${type} here`}
-                </span>
-                <span className="label">
-                  or click to browse · {spec.formatsLabel} · max {spec.maxMb} MB
-                </span>
-              </label>
+                {MEDIA[t].label}
+              </button>
+            );
+          })}
+        </div>
 
-              {file && url && (
-                <figure className="preview" style={{ margin: 0 }}>
-                  {type === "image" && <img src={url} alt="Preview of the selected image" />}
-                  {type === "audio" && <audio src={url} controls preload="metadata" />}
-                  {type === "video" && <video src={url} controls muted preload="metadata" />}
-                  <figcaption className="preview__meta">
-                    <span>{file.name}</span>
-                    <span>{fmtSize(file.size)}</span>
-                  </figcaption>
-                </figure>
-              )}
+        <div id="analyser-panel" role="tabpanel" aria-labelledby={`tab-${type}`}>
+          <div className="analyser-shell">
+            <div className="analyser-card">
+              <Dropzone
+                inputRef={fileInputRef}
+                accept={spec.accept}
+                disabled={busy}
+                ariaLabel={`Upload ${type} file`}
+                prompt={
+                  file
+                    ? `Selected: ${file.name} — choose another file to replace it.`
+                    : `Drop an image, audio clip or video here, or choose a file.`
+                }
+                hint={`${spec.label}: ${spec.formatsLabel} · max ${spec.maxMb} MB`}
+                onFilesSelected={(files) => choose(files[0])}
+              >
+                {file && url && (
+                  <figure className="analyser-preview" style={{ width: "100%" }}>
+                    {type === "image" && <img src={url} alt="Preview of the selected image" />}
+                    {type === "audio" && <audio src={url} controls preload="metadata" />}
+                    {type === "video" && <video src={url} controls muted preload="metadata" />}
+                    <figcaption className="analyser-preview__meta">
+                      <span>{file.name}</span>
+                      <span className="mono">{fmtSize(file.size)}</span>
+                    </figcaption>
+                  </figure>
+                )}
+
+                <div className="mml-dropzone__actions">
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Icon width={16} height={16} />
+                    <span>{file ? "Change file" : "Choose file"}</span>
+                  </button>
+                </div>
+              </Dropzone>
 
               {shownError && (
-                <div className="alert" role="alert">
-                  <strong>Could not analyse</strong>
-                  {shownError}
+                <div className="mml-alert mml-alert--error" role="alert">
+                  <strong>Could not analyse.</strong> {shownError}
+                </div>
+              )}
+
+              {!shownError && backendState === "offline" && (
+                <div className="mml-alert mml-alert--warning" role="status">
+                  <strong>Backend API offline.</strong> Start the FastAPI service on{" "}
+                  <span className="mono">http://localhost:8000</span> to run local media detection. Client-side
+                  forensic utilities and external browser APIs remain usable.
                 </div>
               )}
 
               {busy && (
-                <div className="status-line" aria-live="polite">
-                  <div className="status-line__row">
-                    <span className="label">{type === "audio" && audioProvider === "zerotrue" && phase.stage === "analysing" ? "Analysing with ZeroTrue" : statusText(phase, type)}</span>
+                <div className="analyser-status" aria-live="polite">
+                  <div className="analyser-status__row">
+                    <span>
+                      {type === "audio" && audioProvider === "zerotrue" && phase.stage === "analysing"
+                        ? "Analysing with ZeroTrue"
+                        : statusText(phase, type)}
+                    </span>
                     {typeof progressValue === "number" && (
-                      <span className="mono" style={{ fontSize: 11 }}>
-                        {Math.round(progressValue * 100)}%
-                      </span>
+                      <span className="mono">{Math.round(progressValue * 100)}%</span>
                     )}
                   </div>
                   <ScanLine running value={progressValue} label="Analysis progress" />
@@ -240,137 +250,175 @@ export function Analyser({
               )}
 
               {type === "image" && (
-                <div className="provider-pill">
+                <div className="provider-bar">
                   <span>
-                    External AI: <strong>{isExternalConfigured ? (externalConfig?.name || "Configured") : "Not configured"}</strong>
+                    External AI provider:{" "}
+                    <strong>{isExternalConfigured ? externalConfig?.name || "Configured" : "Not configured"}</strong>
                   </span>
                   <button
                     type="button"
-                    className="provider-pill__btn"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
                     onClick={() => onOpenExternalSettings?.()}
                   >
-                    {isExternalConfigured ? "Settings ⚙" : "Configure Provider ⚙"}
+                    {isExternalConfigured ? "Provider settings" : "Configure provider"}
                   </button>
                 </div>
               )}
 
               {type === "audio" && (
-                <div className="form-group" style={{ marginTop: 16 }}>
-                  <label className="label" htmlFor="audio-provider">Audio detection</label>
-                  <select id="audio-provider" className="form-input" value={audioProvider} disabled={busy}
-                    onChange={(event) => setAudioProvider(event.target.value as "local" | "zerotrue")}>
+                <div className="form-group">
+                  <label className="label" htmlFor="audio-provider">
+                    Audio detection
+                  </label>
+                  <select
+                    id="audio-provider"
+                    className="form-input"
+                    value={audioProvider}
+                    disabled={busy}
+                    onChange={(event) => setAudioProvider(event.target.value as "local" | "zerotrue")}
+                  >
                     <option value="local">Local model</option>
                     <option value="zerotrue">ZeroTrue cloud API</option>
                   </select>
                   {audioProvider === "zerotrue" && (
                     <>
-                      <label className="label" htmlFor="zerotrue-audio-key">ZeroTrue API key</label>
-                      <input id="zerotrue-audio-key" className="form-input mono" type="password" autoComplete="off"
-                        value={zeroTrueKey} disabled={busy} onChange={(event) => setZeroTrueKey(event.target.value)} />
-                      <span className="form-help">The key stays in this page until it is closed or refreshed. The audio and key are sent through this server to ZeroTrue for this scan.</span>
+                      <label className="label" htmlFor="zerotrue-audio-key" style={{ marginTop: 8 }}>
+                        ZeroTrue API key
+                      </label>
+                      <input
+                        id="zerotrue-audio-key"
+                        className="form-input mono"
+                        type="password"
+                        autoComplete="off"
+                        value={zeroTrueKey}
+                        disabled={busy}
+                        onChange={(event) => setZeroTrueKey(event.target.value)}
+                      />
+                      <span className="form-help">
+                        The key stays in this page until it is closed or refreshed. The audio and key are sent through
+                        this server to ZeroTrue for this scan.
+                      </span>
                     </>
                   )}
                 </div>
               )}
 
-              <div className={type === "image" ? "analyser__actions" : ""}>
+              <div className="analyser-actions">
                 <button
-                  className="btn btn--block"
-                  disabled={!file || busy || isExternalBusy || (type === "audio" && audioProvider === "zerotrue" && !zeroTrueKey.trim())}
-                  onClick={() => file && (type === "audio" && audioProvider === "zerotrue" ? onZeroTrueSubmit(file, zeroTrueKey.trim()) : onSubmit(type, file))}
+                  type="button"
+                  className="mml-btn mml-btn--pill"
+                  disabled={
+                    !file ||
+                    busy ||
+                    isExternalBusy ||
+                    (type === "audio" && audioProvider === "zerotrue" && !zeroTrueKey.trim())
+                  }
+                  onClick={() =>
+                    file &&
+                    (type === "audio" && audioProvider === "zerotrue"
+                      ? onZeroTrueSubmit(file, zeroTrueKey.trim())
+                      : onSubmit(type, file))
+                  }
                 >
-                  <span>{busy ? "Analysing" : type === "audio" && audioProvider === "zerotrue" ? "Analyse with ZeroTrue" : `Analyse ${type}`}</span>
+                  <SendIcon width={17} height={17} />
+                  <span>
+                    {busy
+                      ? "Analysing"
+                      : type === "audio" && audioProvider === "zerotrue"
+                        ? "Analyse with ZeroTrue"
+                        : "Analyse"}
+                  </span>
                 </button>
 
                 {type === "image" && (
                   <button
                     type="button"
-                    className="btn btn--block btn--external"
+                    className="mml-btn mml-btn--secondary"
                     disabled={!file || busy || isExternalBusy}
                     onClick={() => {
                       if (!file) return;
                       if (!isExternalConfigured) {
-                        onOpenExternalSettings?.("Please configure your external API endpoint and credentials before analyzing.");
+                        onOpenExternalSettings?.(
+                          "Please configure your external API endpoint and credentials before analyzing."
+                        );
                       } else {
                         onExternalSubmit?.(file);
                       }
                     }}
                   >
-                    <span>{isExternalBusy ? "Analysing Externally..." : "Analyse with External API"}</span>
+                    <span>{isExternalBusy ? "Analysing externally" : "Analyse with External API"}</span>
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="analyser__side">
+            <aside className="analyser-aside">
               {type === "audio" && audioProvider === "zerotrue" ? (
-                <>
+                <div className="mml-card">
                   <span className="label">Selected provider</span>
-                  <div className="pipeline__name" style={{ marginTop: 12 }}>ZeroTrue cloud audio detection</div>
-                  <p className="note">ZeroTrue analyses the uploaded clip and returns an overall score. The local model is not used for this scan.</p>
-                </>
-              ) : (<>
-              <span className="label">What runs on {type === "image" ? "an" : "a"} {type}</span>
-              <ol className="pipeline">
-                {spec.pipeline.map((k, i) => {
-                  const m = MODELS[k];
-                  const live = byKey(k);
-                  return (
-                    <li key={k}>
-                      <span className="pipeline__idx">{String(i + 1).padStart(2, "0")}</span>
-                      <div>
-                        <div className="pipeline__name">{live?.name ?? m.id}</div>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-                          <span className={`tag ${m.family === "CNN" ? "tag--cnn" : ""}`}>{m.architecture}</span>
-                          <span className="tag">
-                            <span
-                              className={`dot ${live?.loaded ? "dot--online" : live ? "dot--warming" : ""}`}
-                              aria-hidden="true"
-                            />
-                            {live?.loaded ? "Loaded" : live ? "Loading" : "Unknown"}
-                          </span>
-                        </div>
-                        <div className="pipeline__desc">{m.input}</div>
+                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
+                    ZeroTrue cloud audio detection
+                  </div>
+                  <p className="note" style={{ marginTop: 8 }}>
+                    ZeroTrue analyses the uploaded clip and returns an overall score. The local model is not used for
+                    this scan.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <span className="label">Active pipeline</span>
+                  <ol className="pipeline-list">
+                    {spec.pipeline.map((k, i) => {
+                      const m = MODELS[k];
+                      const live = byKey(k);
+                      return (
+                        <li key={k} className="pipeline-list__item">
+                          <span className="pipeline-list__idx">{String(i + 1).padStart(2, "0")}</span>
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <span className="pipeline-list__name">{m.checkName}</span>
+                              <Tag accent={Boolean(live?.loaded)}>
+                                {live?.loaded ? "Loaded" : live ? "Loading" : backendState === "offline" ? "Offline" : "Unknown"}
+                              </Tag>
+                            </div>
+                            <div className="pipeline-list__desc">{m.architecture}</div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <Disclosure
+                    box
+                    summary="Pipeline specifications & limits"
+                    meta={`${spec.pipeline.length} stage${spec.pipeline.length > 1 ? "s" : ""}`}
+                  >
+                    <div style={{ display: "grid", gap: 10 }}>
+                      {spec.pipeline.map((k) => {
+                        const m = MODELS[k];
+                        const live = byKey(k);
+                        return (
+                          <div key={k} style={{ fontSize: 13 }}>
+                            <strong style={{ color: "var(--ink)" }}>{live?.name ?? m.id}</strong> — {m.input}
+                          </div>
+                        );
+                      })}
+                      <p className="note" style={{ fontSize: 13 }}>
+                        {spec.pipelineNote}
+                      </p>
+                      <div className="note" style={{ fontSize: 13 }}>
+                        <strong>Scoring:</strong> overall score equals the highest individual check (
+                        {type === "image"
+                          ? "face check runs only when a face is detected"
+                          : type === "video"
+                            ? `sampled across ${VIDEO_FRAMES} frames + soundtrack`
+                            : "clips under 0.5 s are rejected"}
+                        ).
                       </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              <p className="note">{spec.pipelineNote}</p>
-              </>)}
-            </div>
-          </div>
-
-          <div className="benefits">
-            <div className="benefit">
-              <span className="label">Checks</span>
-              <span className="benefit__value">
-                {spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
-              </span>
-              <p>
-                {type === "image"
-                  ? "Face check runs only when a face is detected."
-                  : type === "video"
-                    ? "Audio check is skipped if the video has no sound."
-                    : "Clips shorter than 0.5 s are rejected."}
-              </p>
-            </div>
-            <div className="benefit">
-              <span className="label">Output</span>
-              <span className="benefit__value">
-                {type === "image" ? "Score per check" : type === "audio" ? (audioProvider === "zerotrue" ? "Overall cloud score" : "Timeline per 4 s window") : `Timeline over ${VIDEO_FRAMES} frames`}
-              </span>
-              <p>Overall score is the highest individual check.</p>
-            </div>
-            <div className="benefit">
-              <span className="label">Speed</span>
-              <span className="benefit__value">{spec.mode === "job" ? "Background job" : "Seconds"}</span>
-              <p>
-                {spec.mode === "job"
-                  ? "Video runs on the server while this page polls for progress."
-                  : "Returned in a single request."}
-              </p>
-            </div>
+                    </div>
+                  </Disclosure>
+                </>
+              )}
+            </aside>
           </div>
         </div>
 

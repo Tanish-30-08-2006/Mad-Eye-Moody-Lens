@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
-import { Footer, GridBackground, Nav } from "./components/Chrome";
+import { Footer, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
 import { Sha256Page } from "./features/forensic-utilities/sha256/components/Sha256Page";
 import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/components/ExifViewerPage";
@@ -19,13 +19,19 @@ import { ExternalProviderModal } from "./components/ExternalProviderModal";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
 import { History } from "./components/History";
+import {
+  DetectorsAndTools,
+  FaqSection,
+  GetStartedSection,
+  WhoItsFor,
+} from "./components/HomeSections";
 import { Limitations } from "./components/Limitations";
 import { ModelStats } from "./components/ModelStats";
 import { ResultCard } from "./components/ResultCard";
 import { StakeholderModal } from "./components/StakeholderModal";
 import { StakeholderWorkspace } from "./components/StakeholderWorkspace";
-import { TextReveal } from "./components/TextReveal";
 import { Workflow } from "./components/Workflow";
+import { ToolSubnav } from "./components/ui";
 import { useAuth } from "./hooks/useAuth";
 import { useExternalProviderConfig } from "./hooks/useExternalProviderConfig";
 import { useHistory } from "./hooks/useHistory";
@@ -270,20 +276,24 @@ export default function App() {
 
   return (
     <>
-      <GridBackground />
+      <a className="mml-skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <div className="app">
         <Nav
           state={state}
           user={auth.user}
+          currentView={view}
           onOpenStakeholderModal={() => setStakeholderModalOpen(true)}
           onNavigate={navigateToView}
+          onLogout={auth.logout}
         />
         <StakeholderWorkspace
           user={auth.user}
           onOpenModal={() => setStakeholderModalOpen(true)}
           onLogout={auth.logout}
         />
-        <main>
+        <main id="main-content">
           {view === "hex" ? (
             <HexViewerPage
               launchContext={hexLaunchContext}
@@ -309,255 +319,42 @@ export default function App() {
               }}
             />
           ) : view === "exif" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("main");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#duplicate-detection"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("duplicate");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Duplicate Image Detector
-                </a>
-                <a
-                  href="#sha256-generator"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("sha256");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  SHA-256 Generator
-                </a>
+            <div className="utility-page">
+              <div className="container">
+                <ToolSubnav current="exif" onNavigate={navigateToView} />
+                <ExifViewerPage
+                  onNavigateHome={() => navigateToView("main")}
+                  onNavigateDuplicate={() => navigateToView("duplicate")}
+                  onNavigateSha256={() => navigateToView("sha256")}
+                />
               </div>
-              <ExifViewerPage
-                onNavigateHome={() => navigateToView("main")}
-                onNavigateDuplicate={() => navigateToView("duplicate")}
-                onNavigateSha256={() => navigateToView("sha256")}
-              />
             </div>
           ) : view === "sha256" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("main");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#duplicate-detection"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("duplicate");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Duplicate Image Detector →
-                </a>
-                <a
-                  href="#exif-viewer"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("exif");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Image Metadata &amp; EXIF Viewer →
-                </a>
+            <div className="utility-page">
+              <div className="container">
+                <ToolSubnav current="sha256" onNavigate={navigateToView} />
+                <Sha256Page
+                  onNavigateHome={() => navigateToView("main")}
+                  onNavigateDuplicate={() => navigateToView("duplicate")}
+                  onNavigateExif={() => navigateToView("exif")}
+                />
               </div>
-              <Sha256Page
-                onNavigateHome={() => navigateToView("main")}
-                onNavigateDuplicate={() => navigateToView("duplicate")}
-                onNavigateExif={() => navigateToView("exif")}
-              />
             </div>
           ) : view === "duplicate" ? (
-            <div style={{ background: "#ffffff", minHeight: "100vh" }}>
-              <div className="container" style={{ paddingTop: "1.5rem", paddingBottom: "0.5rem", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <a
-                  href="#analyse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("main");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 600,
-                    color: "#111827",
-                    textDecoration: "none",
-                    background: "#f3f4f6",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  ← Back to Deepfake Analyser
-                </a>
-                <a
-                  href="#sha256-generator"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("sha256");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  SHA-256 Generator &amp; Comparator →
-                </a>
-                <a
-                  href="#exif-viewer"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateToView("exif");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                    fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    textDecoration: "none",
-                    background: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "9999px",
-                    border: "1px solid #e5e7eb",
-                    cursor: "pointer",
-                  }}
-                >
-                  Image Metadata &amp; EXIF Viewer →
-                </a>
+            <div className="utility-page">
+              <div className="container">
+                <ToolSubnav current="duplicate" onNavigate={navigateToView} />
+                <DuplicateDetector backendState={state} />
               </div>
-              <DuplicateDetector />
             </div>
           ) : (
             <>
               <Hero state={state} models={models} />
-              <ModelStats byKey={byKey} />
               <Analyser
                 phase={phase}
                 error={error}
                 byKey={byKey}
+                backendState={state}
                 onSubmit={submit}
                 onZeroTrueSubmit={submitZeroTrueAudio}
                 externalConfig={externalProvider.config}
@@ -577,7 +374,9 @@ export default function App() {
                   )}
                 </div>
               </Analyser>
-              <TextReveal />
+              <DetectorsAndTools onNavigate={navigateToView} />
+              <ModelStats byKey={byKey} backendState={state} />
+              <WhoItsFor onOpenModal={() => setStakeholderModalOpen(true)} />
               <Workflow />
               <History
                 entries={history.entries}
@@ -592,10 +391,12 @@ export default function App() {
                 }}
               />
               <Limitations byKey={byKey} />
+              <FaqSection />
+              <GetStartedSection onOpenModal={() => setStakeholderModalOpen(true)} />
             </>
           )}
         </main>
-        <Footer />
+        <Footer onNavigate={navigateToView} />
       </div>
 
       <ExternalProviderModal

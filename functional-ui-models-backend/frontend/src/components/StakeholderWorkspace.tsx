@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { UserProfile } from "../api/auth";
+import { LandmarkIcon, PenSearchIcon, ShieldIcon } from "./Icons";
+import { Disclosure, Tag } from "./ui";
 
 interface StakeholderWorkspaceProps {
   user: UserProfile;
@@ -11,36 +13,38 @@ export function StakeholderWorkspace({ user, onOpenModal, onLogout }: Stakeholde
   const [warningSent, setWarningSent] = useState(false);
   const [caseDocketed, setCaseDocketed] = useState(false);
 
-  // When browsing as Guest (Public citizen), do not render any abrupt placeholder bar
   if (!user || user.is_anonymous || user.role === "public") {
     return null;
   }
 
-  const roleLabels: Record<string, { title: string; badge: string; color: string }> = {
-    public: { title: "General Public Citizen", badge: "Zero-Login Fallback", color: "var(--subtle)" },
-    journalist: { title: "Investigative Journalist / Fact-Checker", badge: "Journalist Pro", color: "#3d7068" },
-    enterprise_admin: { title: "Social Media Platform Moderator", badge: "Enterprise Suite", color: "#2563eb" },
-    govt_officer: { title: "Government Cyber Crime Authority", badge: "Sovereign GovTech", color: "#7c3aed" },
+  const roleLabels: Record<string, { title: string; badge: string }> = {
+    public: { title: "Guest", badge: "Public" },
+    journalist: { title: "Journalist", badge: "Journalist Pro" },
+    enterprise_admin: { title: "Social Media Platform", badge: "Enterprise Suite" },
+    govt_officer: { title: "Government Official", badge: "Sovereign GovTech" },
   };
 
   const currentMeta = roleLabels[user.role] || roleLabels.public;
+
+  const RoleIcon =
+    user.role === "govt_officer"
+      ? LandmarkIcon
+      : user.role === "enterprise_admin"
+        ? ShieldIcon
+        : PenSearchIcon;
 
   return (
     <section className="stakeholder-workspace" aria-label="Stakeholder Workspace Context">
       <div className="container">
         <div className="stakeholder-workspace__bar">
           <div className="stakeholder-workspace__identity">
-            <span
-              className="stakeholder-workspace__badge"
-              style={{ backgroundColor: `${currentMeta.color}15`, color: currentMeta.color, borderColor: currentMeta.color }}
-            >
-              {currentMeta.badge}
-            </span>
+            <RoleIcon width={18} height={18} />
+            <Tag accent>{currentMeta.badge}</Tag>
             <div className="stakeholder-workspace__details">
               <span className="stakeholder-workspace__role">{currentMeta.title}</span>
               <span className="stakeholder-workspace__email">
-                Identity: <strong>{user.email}</strong> · Org: {user.org_name || "N/A"} · Tier:{" "}
-                <span className="tier-pill">{user.subscription_tier.replace("_", " ").toUpperCase()}</span>
+                <strong>{user.email}</strong> · Org: {user.org_name || "N/A"} · Tier:{" "}
+                <span className="mono">{user.subscription_tier.replace("_", " ").toUpperCase()}</span>
               </span>
             </div>
           </div>
@@ -48,104 +52,93 @@ export function StakeholderWorkspace({ user, onOpenModal, onLogout }: Stakeholde
           <div className="stakeholder-workspace__actions">
             <button
               type="button"
-              className="btn btn--outline btn--sm"
+              className="mml-btn mml-btn--secondary mml-btn--sm"
               onClick={onOpenModal}
               title="Change active stakeholder persona or login"
             >
-              ⇄ Switch Persona / Login
+              Switch role
             </button>
             {!user.is_anonymous && (
               <button
                 type="button"
-                className="btn btn--ghost btn--sm"
+                className="mml-btn mml-btn--ghost mml-btn--sm"
                 onClick={onLogout}
-                title="Reset to anonymous citizen zero-login"
+                title="Reset to anonymous Guest session"
               >
-                Sign Out
+                Sign out
               </button>
             )}
           </div>
         </div>
 
-        {/* Role-Specific Workspaces */}
         {user.role === "enterprise_admin" && (
-          <div className="stakeholder-feature-panel stakeholder-feature-panel--enterprise">
-            <div className="stakeholder-feature-panel__header">
-              <span className="mono label">🛡️ ENTERPRISE MODERATION TOOLBAR · B2B SAAS FEED</span>
-              <span className="badge badge--live">LIVE TELEMETRY STREAM ACTIVE</span>
-            </div>
-            <div className="stakeholder-feature-panel__body">
-              <div className="telemetry-card">
-                <span className="telemetry-label">Offending Account Telemetry:</span>
-                <span className="telemetry-val">@impostor_deepfake_99</span>
-                <span className="telemetry-label">Origin Platform:</span>
-                <span className="telemetry-val">Instagram Reels / Post #882194</span>
-                <span className="telemetry-label">UID / Fingerprint:</span>
-                <span className="telemetry-val mono">usr_meta_9829410_f9</span>
+          <div className="stakeholder-feature-panel">
+            <Disclosure box summary="Enterprise Moderation Toolbar" meta="Telemetry active">
+              <div className="stakeholder-feature-panel__body">
+                <div className="telemetry-card">
+                  <span className="telemetry-label">Account handle</span>
+                  <span className="telemetry-val mono">@impostor_deepfake_99</span>
+                  <span className="telemetry-label">Origin post</span>
+                  <span className="telemetry-val">Instagram Reels / Post #882194</span>
+                  <span className="telemetry-label">Reference ID</span>
+                  <span className="telemetry-val mono">usr_meta_9829410_f9</span>
+                </div>
+                <div className="telemetry-actions">
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--primary mml-btn--sm"
+                    onClick={() => setWarningSent(true)}
+                    disabled={warningSent}
+                  >
+                    {warningSent ? "Warning dispatched" : "Dispatch warning and escalate"}
+                  </button>
+                  {warningSent && (
+                    <span className="note">Notice logged in platform moderation queue.</span>
+                  )}
+                </div>
               </div>
-              <div className="telemetry-actions">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  onClick={() => setWarningSent(true)}
-                  disabled={warningSent}
-                >
-                  {warningSent ? "✓ Warning Dispatched & Escalated" : "⚠️ Dispatch User Warning & Escalate"}
-                </button>
-                {warningSent && (
-                  <span className="success-tag">
-                    Notice transmitted to user profile & flagged into sovereign disinformation queue.
-                  </span>
-                )}
-              </div>
-            </div>
+            </Disclosure>
           </div>
         )}
 
         {user.role === "govt_officer" && (
-          <div className="stakeholder-feature-panel stakeholder-feature-panel--govt">
-            <div className="stakeholder-feature-panel__header">
-              <span className="mono label">🏛️ SOVEREIGN DISINFORMATION & DEFAMATION DOCKET</span>
-              <span className="badge badge--sovereign">CERT-IN LAW ENFORCEMENT</span>
-            </div>
-            <div className="stakeholder-feature-panel__body">
-              <div className="telemetry-card">
-                <span className="telemetry-label">Statutory Offense Tag:</span>
-                <span className="telemetry-val">Section 66D IT Act & BNS 2023 (Impersonation by Cheating)</span>
-                <span className="telemetry-label">National Case Docket:</span>
-                <span className="telemetry-val mono">DEFAM-IN-2026-90412</span>
-                <span className="telemetry-label">Target Entity:</span>
-                <span className="telemetry-val">National Defense / Public Figures</span>
+          <div className="stakeholder-feature-panel">
+            <Disclosure box summary="Sovereign Case Docket" meta="CERT-In Clearance">
+              <div className="stakeholder-feature-panel__body">
+                <div className="telemetry-card">
+                  <span className="telemetry-label">Statutory tag</span>
+                  <span className="telemetry-val">Section 66D IT Act &amp; BNS 2023</span>
+                  <span className="telemetry-label">Case docket</span>
+                  <span className="telemetry-val mono">DEFAM-IN-2026-90412</span>
+                  <span className="telemetry-label">Scope</span>
+                  <span className="telemetry-val">Official verification docket</span>
+                </div>
+                <div className="telemetry-actions">
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--primary mml-btn--sm"
+                    onClick={() => setCaseDocketed(true)}
+                    disabled={caseDocketed}
+                  >
+                    {caseDocketed ? "Case docketed" : "Register case docket"}
+                  </button>
+                  {caseDocketed && (
+                    <span className="note">Case docket recorded in active session.</span>
+                  )}
+                </div>
               </div>
-              <div className="telemetry-actions">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  onClick={() => setCaseDocketed(true)}
-                  disabled={caseDocketed}
-                >
-                  {caseDocketed ? "✓ Case Docketed & Evidence Sealed" : "⚖️ Register Legal Case & Freeze Evidence"}
-                </button>
-                {caseDocketed && (
-                  <span className="success-tag">
-                    SHA-256 evidence sealed in forensic court dossier with statutory digital timestamp.
-                  </span>
-                )}
-              </div>
-            </div>
+            </Disclosure>
           </div>
         )}
 
         {user.role === "journalist" && (
-          <div className="stakeholder-feature-panel stakeholder-feature-panel--journalist">
-            <div className="stakeholder-feature-panel__header">
-              <span className="mono label">🔍 FACT-CHECKER WORKSPACE · FORENSIC HEATMAP UNLOCKED</span>
-              <span className="badge badge--pro">JOURNALIST PRO LICENSE</span>
-            </div>
-            <p className="stakeholder-feature-panel__note">
-              Grad-CAM attention heatmap analysis and certified PDF audit dossier export are active.
-              Inspect manipulated face regions and verify attribution directly below in the Analyser.
-            </p>
+          <div className="stakeholder-feature-panel">
+            <Disclosure box summary="Editorial Review Workspace" meta="Journalist Pro">
+              <p className="stakeholder-feature-panel__note">
+                <strong>Grad-CAM overlays</strong> and local PDF dossier exports are active alongside the Analyser
+                and Duplicate Detector below.
+              </p>
+            </Disclosure>
           </div>
         )}
       </div>

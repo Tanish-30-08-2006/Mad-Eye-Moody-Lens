@@ -37,16 +37,6 @@ export function GenerateTab() {
 
   return (
     <div className="sha256-tab-content">
-      <div className="sha256-section-header">
-        <div>
-          <h2 className="sha256-section-title">Batch Hash Generation</h2>
-          <p className="sha256-section-desc">
-            Select one or multiple files of any type. Hashes are computed locally in your browser using the standard
-            SHA-256 algorithm.
-          </p>
-        </div>
-      </div>
-
       <FileDropzone onFilesSelected={addFiles} disabled={isProcessing} />
 
       {files.length > 0 && (
@@ -61,13 +51,13 @@ export function GenerateTab() {
 
           <div className="sha256-batch-actions">
             {isProcessing ? (
-              <button type="button" className="bonsai-btn-secondary" onClick={cancel}>
+              <button type="button" className="mml-btn mml-btn--secondary mml-btn--sm" onClick={cancel}>
                 Cancel Processing
               </button>
             ) : (
               <button
                 type="button"
-                className="bonsai-btn-primary"
+                className="mml-btn mml-btn--primary mml-btn--sm"
                 onClick={hashAll}
                 disabled={files.every((f) => f.status === "done")}
               >
@@ -77,7 +67,7 @@ export function GenerateTab() {
 
             <button
               type="button"
-              className="bonsai-btn-secondary"
+              className="mml-btn mml-btn--secondary mml-btn--sm"
               onClick={handleExportCsv}
               disabled={completedFiles.length === 0 || isProcessing}
               title="Download CSV report of generated hashes"
@@ -87,7 +77,7 @@ export function GenerateTab() {
 
             <button
               type="button"
-              className="bonsai-btn-secondary"
+              className="mml-btn mml-btn--secondary mml-btn--sm"
               onClick={handleExportJson}
               disabled={completedFiles.length === 0 || isProcessing}
               title="Download JSON manifest of generated hashes"
@@ -97,7 +87,7 @@ export function GenerateTab() {
 
             <button
               type="button"
-              className="bonsai-btn-secondary sha256-btn-danger"
+              className="mml-btn mml-btn--secondary mml-btn--sm sha256-btn-danger"
               onClick={clearFiles}
               disabled={isProcessing}
             >

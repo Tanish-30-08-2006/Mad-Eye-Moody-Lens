@@ -81,7 +81,7 @@ export function ImageUpload({ onFileSelected, disabled }: ImageUploadProps) {
 
       <button
         type="button"
-        className="bonsai-btn-primary"
+        className="mml-btn mml-btn--primary"
         onClick={() => fileInputRef.current?.click()}
         disabled={disabled}
       >

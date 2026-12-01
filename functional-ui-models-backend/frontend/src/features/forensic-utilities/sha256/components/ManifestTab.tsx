@@ -90,22 +90,12 @@ export function ManifestTab() {
 
   return (
     <div className="sha256-tab-content">
-      <div className="sha256-section-header">
-        <div>
-          <h2 className="sha256-section-title">Manifest Verification Mode</h2>
-          <p className="sha256-section-desc">
-            Verify a directory of files against a previously exported JSON manifest to detect bitwise modifications,
-            missing records, or unexpected additions.
-          </p>
-        </div>
-      </div>
-
       <div className="sha256-manifest-grid">
         {/* Step 1: Manifest Input */}
         <div className="sha256-manifest-step-card">
           <div className="sha256-step-badge">Step 1</div>
           <h3 className="sha256-step-title">Load SHA-256 Manifest</h3>
-          <p className="sha256-step-desc">Upload a `.json` manifest file or paste the raw JSON structure below.</p>
+          <p className="sha256-step-desc">Upload or paste a <span className="mono">.json</span> manifest.</p>
 
           <input
             ref={jsonInputRef}
@@ -118,7 +108,7 @@ export function ManifestTab() {
           <div style={{ marginBottom: "12px" }}>
             <button
               type="button"
-              className="bonsai-btn-secondary sha256-btn-sm"
+              className="mml-btn mml-btn--secondary mml-btn--sm"
               onClick={() => jsonInputRef.current?.click()}
             >
               Browse Manifest File (.json)
@@ -133,12 +123,12 @@ export function ManifestTab() {
             onChange={(e) => handleJsonTextChange(e.target.value)}
           />
 
-          {manifestError && <div className="sha256-error-badge">⚠️ {manifestError}</div>}
-          {manifestWarning && <div className="sha256-warning-badge">ℹ️ {manifestWarning}</div>}
+          {manifestError && <div className="sha256-error-badge">{manifestError}</div>}
+          {manifestWarning && <div className="sha256-warning-badge">{manifestWarning}</div>}
 
           {manifest && (
             <div className="sha256-manifest-meta">
-              ✓ Valid Manifest loaded: <strong>{manifest.files.length}</strong> registered files (
+              <strong>Valid manifest loaded:</strong> {manifest.files.length} registered files (
               {formatBytes(manifest.totalBytes || 0)})
               {manifest.generatedAt && <div>Created: {new Date(manifest.generatedAt).toLocaleString()}</div>}
             </div>
@@ -149,9 +139,7 @@ export function ManifestTab() {
         <div className="sha256-manifest-step-card">
           <div className="sha256-step-badge">Step 2</div>
           <h3 className="sha256-step-title">Upload Files to Verify</h3>
-          <p className="sha256-step-desc">
-            Provide the local files you wish to inspect against the loaded manifest.
-          </p>
+          <p className="sha256-step-desc">Select the local candidate files to inspect against Step 1.</p>
 
           <FileDropzone
             onFilesSelected={handleAddVerificationFiles}
@@ -179,7 +167,7 @@ export function ManifestTab() {
               <div className="sha256-verify-actions">
                 <button
                   type="button"
-                  className="bonsai-btn-primary"
+                  className="mml-btn mml-btn--primary"
                   onClick={handleRunVerification}
                   disabled={!manifest || isVerifying || verificationFiles.length === 0}
                 >

@@ -12,7 +12,7 @@ import {
 import type { MediaType, Segment } from "../api/client";
 import { BANDS, FRAME_FLAG_THRESHOLD } from "../config/models";
 
-const TICK = { fontFamily: "Space Mono, monospace", fontSize: 10, fill: "#6b6a66" };
+const TICK = { fontFamily: "IBM Plex Mono, monospace", fontSize: 10, fill: "#6b6b6b" };
 
 interface Props {
   segments: Segment[];
@@ -41,10 +41,10 @@ export function SegmentChart({ segments, mediaType }: Props) {
     >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
-          <CartesianGrid stroke="#e5e4de" vertical={false} />
-          <ReferenceArea y1={BANDS.low * 100} y2={BANDS.high * 100} fill="#9a7b3c" fillOpacity={0.08} />
+          <CartesianGrid stroke="#dcdcd6" vertical={false} />
+          <ReferenceArea y1={BANDS.low * 100} y2={BANDS.high * 100} fill="#7c5c12" fillOpacity={0.08} />
           {mediaType === "video" && (
-            <ReferenceLine y={FRAME_FLAG_THRESHOLD * 100} stroke="#1c1c1c" strokeOpacity={0.35} strokeDasharray="4 4" />
+            <ReferenceLine y={FRAME_FLAG_THRESHOLD * 100} stroke="#0d0d12" strokeOpacity={0.35} strokeDasharray="4 4" />
           )}
           <XAxis
             dataKey="t"
@@ -52,17 +52,17 @@ export function SegmentChart({ segments, mediaType }: Props) {
             domain={["dataMin", "dataMax"]}
             tick={TICK}
             tickLine={false}
-            axisLine={{ stroke: "#e5e4de" }}
+            axisLine={{ stroke: "#dcdcd6" }}
             unit="s"
           />
           <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={TICK} tickLine={false} axisLine={false} unit="%" />
           <Tooltip
-            cursor={{ stroke: "#1c1c1c", strokeOpacity: 0.2 }}
+            cursor={{ stroke: "#0d0d12", strokeOpacity: 0.2 }}
             contentStyle={{
-              background: "#f7f6f2",
-              border: "1px solid #e5e4de",
+              background: "#ffffff",
+              border: "1px solid #dcdcd6",
               borderRadius: 2,
-              fontFamily: "Space Mono, monospace",
+              fontFamily: "IBM Plex Mono, monospace",
               fontSize: 11,
             }}
             labelFormatter={(t: number) => (mediaType === "audio" ? `Window from ${t}s` : `Frame at ${t}s`)}
@@ -71,12 +71,11 @@ export function SegmentChart({ segments, mediaType }: Props) {
           <Line
             type={mediaType === "audio" ? "stepAfter" : "linear"}
             dataKey="p"
-            stroke="#3d7068"
-            strokeWidth={1.5}
-            dot={mediaType === "video" ? { r: 2, fill: "#3d7068", strokeWidth: 0 } : false}
-            activeDot={{ r: 4, fill: "#3d7068", stroke: "#f7f6f2", strokeWidth: 2 }}
-            isAnimationActive
-            animationDuration={900}
+            stroke="#0a33b5"
+            strokeWidth={1.75}
+            dot={mediaType === "video" ? { r: 2, fill: "#0a33b5", strokeWidth: 0 } : false}
+            activeDot={{ r: 4, fill: "#0a33b5", stroke: "#f4f4f1", strokeWidth: 2 }}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>

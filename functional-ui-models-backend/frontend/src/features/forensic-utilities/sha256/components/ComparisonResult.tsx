@@ -1,3 +1,4 @@
+import { VerdictBadge } from "../../../../components/ui";
 import { HashComparisonResult } from "../types/sha256.types";
 
 interface ComparisonResultProps {
@@ -9,12 +10,12 @@ export function ComparisonResult({ result }: ComparisonResultProps) {
 
   if (result.type === "invalid_hash") {
     return (
-      <div className="sha256-compare-banner sha256-compare-banner--invalid">
-        <div className="sha256-compare-banner__icon">⚠️</div>
+      <div className="sha256-compare-banner sha256-compare-banner--invalid" role="alert">
         <div>
-          <div className="sha256-compare-banner__title">Invalid SHA-256 Input</div>
-          <div className="sha256-compare-banner__desc">{result.message}</div>
+          <VerdictBadge band="likely_fake" label="Invalid input" />
         </div>
+        <div className="sha256-compare-banner__title">Invalid SHA-256 Input</div>
+        <div className="sha256-compare-banner__desc">{result.message}</div>
       </div>
     );
   }
@@ -22,16 +23,15 @@ export function ComparisonResult({ result }: ComparisonResultProps) {
   if (result.isMatch) {
     return (
       <div className="sha256-compare-banner sha256-compare-banner--match">
-        <div className="sha256-compare-banner__icon">✓</div>
         <div>
-          <div className="sha256-compare-banner__title">MATCH: Cryptographic Fingerprints Identical</div>
-          <div className="sha256-compare-banner__desc">
-            Both inputs resolve to the exact same 64-character SHA-256 digest. The source bytes are bit-for-bit
-            identical. (Theoretical SHA-256 collision probability is less than 2<sup>-256</sup>).
-          </div>
-          <div className="sha256-compare-banner__code">
-            <code>{result.hashA}</code>
-          </div>
+          <VerdictBadge band="likely_real" label="Match" />
+        </div>
+        <div className="sha256-compare-banner__title">Cryptographic Fingerprints Match</div>
+        <div className="sha256-compare-banner__desc">
+          <strong>Source bytes are identical.</strong> Both inputs resolve to the same 64-character SHA-256 digest.
+        </div>
+        <div className="sha256-compare-banner__code">
+          <code>{result.hashA}</code>
         </div>
       </div>
     );
@@ -39,23 +39,21 @@ export function ComparisonResult({ result }: ComparisonResultProps) {
 
   return (
     <div className="sha256-compare-banner sha256-compare-banner--mismatch">
-      <div className="sha256-compare-banner__icon">≠</div>
       <div>
-        <div className="sha256-compare-banner__title">NO MATCH: Fingerprints Differ</div>
-        <div className="sha256-compare-banner__desc">
-          The cryptographic hashes do not match. At least one byte of data differs between the two inputs.
-          Note: In digital media, different SHA-256 hashes do not prove that two images depict different scenes
-          (even a 1-pixel or metadata change completely changes the SHA-256 digest).
+        <VerdictBadge band="uncertain" label="Mismatch" />
+      </div>
+      <div className="sha256-compare-banner__title">Fingerprints Differ</div>
+      <div className="sha256-compare-banner__desc">
+        <strong>Digests do not match.</strong> Any pixel or metadata edit alters the cryptographic hash completely.
+      </div>
+      <div className="sha256-compare-banner__diff-table">
+        <div>
+          <span className="sha256-compare-label">Hash A:</span>
+          <code>{result.hashA}</code>
         </div>
-        <div className="sha256-compare-banner__diff-table">
-          <div>
-            <span className="sha256-compare-label">Hash A:</span>
-            <code>{result.hashA}</code>
-          </div>
-          <div>
-            <span className="sha256-compare-label">Hash B:</span>
-            <code>{result.hashB}</code>
-          </div>
+        <div>
+          <span className="sha256-compare-label">Hash B:</span>
+          <code>{result.hashB}</code>
         </div>
       </div>
     </div>

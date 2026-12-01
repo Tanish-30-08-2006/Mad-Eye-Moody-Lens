@@ -5,6 +5,7 @@ import {
   ImageTransport,
   testExternalProvider,
 } from "../services/externalProvider";
+import { ChevronDownIcon, CloseIcon } from "./Icons";
 
 interface Props {
   isOpen: boolean;
@@ -30,7 +31,6 @@ export function ExternalProviderModal({
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync form when modal opens or config changes
   useEffect(() => {
     if (isOpen) {
       setForm(config);
@@ -40,7 +40,6 @@ export function ExternalProviderModal({
     }
   }, [isOpen, config]);
 
-  // Handle escape key
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -88,56 +87,68 @@ export function ExternalProviderModal({
   };
 
   const handleClear = () => {
-    if (window.confirm("Are you sure you want to remove your external provider credentials and reset settings?")) {
+    if (window.confirm("Remove your external provider credentials and reset settings?")) {
       onClear();
       onClose();
     }
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
       <div className="modal-card">
         <header className="modal-card__head">
           <div>
-            <span className="label" style={{ color: "var(--primary)" }}>Settings · External Integration</span>
-            <h3 id="modal-title" style={{ margin: "4px 0 0", fontFamily: "var(--serif)", fontSize: 24 }}>
+            <h3 id="modal-title" className="modal-card__title">
               External AI Provider
             </h3>
+            <p className="note" style={{ marginTop: 4 }}>
+              <strong>Your API key remains in this browser</strong> and is never sent to our backend.
+            </p>
           </div>
-          <button className="link-btn" onClick={onClose} aria-label="Close modal" style={{ fontSize: 20 }}>
-            ✕
+          <button
+            type="button"
+            className="modal-card__close"
+            onClick={onClose}
+            aria-label="Close modal"
+          >
+            <CloseIcon width={18} height={18} />
           </button>
         </header>
 
         <div className="modal-card__body">
           {invitationMessage && (
-            <div className="alert alert--info" role="status">
-              <strong>Notice</strong>
-              {invitationMessage}
+            <div className="mml-alert" role="status">
+              <strong>Required:</strong> {invitationMessage}
             </div>
           )}
 
-          <p className="note" style={{ margin: 0 }}>
-            Configure your own external AI image analysis API (e.g. BitMind Oracle, HuggingFace, or a custom REST model).
-            Your API key remains securely in your browser and is <strong>never sent to the Mad-Eye Moody Lens backend</strong>.
-          </p>
-
           {error && (
-            <div className="alert" role="alert">
-              <strong>Configuration Error</strong>
-              {error}
+            <div className="mml-alert mml-alert--error" role="alert">
+              <strong>Configuration error:</strong> {error}
             </div>
           )}
 
           {testResult && (
-            <div className={`alert ${testResult.ok ? "alert--success" : ""}`} role="status">
-              <strong>{testResult.ok ? "Connection Verified" : "Connection Failed"}</strong>
+            <div className={`mml-alert ${testResult.ok ? "" : "mml-alert--error"}`} role="status">
+              <strong>{testResult.ok ? "Connection verified: " : "Connection failed: "}</strong>
               {testResult.message}
             </div>
           )}
 
           <div className="form-group">
-            <label className="label" htmlFor="prov-name">Provider Display Name</label>
+            <label className="label" htmlFor="prov-name">
+              Provider Display Name
+            </label>
             <input
               id="prov-name"
               className="form-input"
@@ -149,7 +160,9 @@ export function ExternalProviderModal({
           </div>
 
           <div className="form-group">
-            <label className="label" htmlFor="prov-endpoint">API Endpoint URL (HTTPS)</label>
+            <label className="label" htmlFor="prov-endpoint">
+              API Endpoint URL (HTTPS)
+            </label>
             <input
               id="prov-endpoint"
               className="form-input"
@@ -158,12 +171,16 @@ export function ExternalProviderModal({
               value={form.endpoint}
               onChange={(e) => handleChange("endpoint", e.target.value)}
             />
-            <span className="form-help">Must be an absolute HTTPS URL (or HTTP localhost for local development).</span>
+            <span className="form-help">
+              Must be an absolute HTTPS URL (or HTTP localhost for local development).
+            </span>
           </div>
 
           <div className="form-row">
-            <div className="form-group" style={{ flex: 1 }}>
-              <label className="label" htmlFor="prov-auth">Authentication Type</label>
+            <div className="form-group">
+              <label className="label" htmlFor="prov-auth">
+                Authentication Type
+              </label>
               <select
                 id="prov-auth"
                 className="form-input"
@@ -177,8 +194,10 @@ export function ExternalProviderModal({
             </div>
 
             {form.authType === "header" && (
-              <div className="form-group" style={{ flex: 1 }}>
-                <label className="label" htmlFor="prov-auth-header">Header Name</label>
+              <div className="form-group">
+                <label className="label" htmlFor="prov-auth-header">
+                  Header Name
+                </label>
                 <input
                   id="prov-auth-header"
                   className="form-input"
@@ -193,7 +212,9 @@ export function ExternalProviderModal({
 
           {form.authType !== "none" && (
             <div className="form-group">
-              <label className="label" htmlFor="prov-key">API Key / Token</label>
+              <label className="label" htmlFor="prov-key">
+                API Key / Token
+              </label>
               <div className="input-with-button">
                 <input
                   id="prov-key"
@@ -207,86 +228,103 @@ export function ExternalProviderModal({
                 />
                 <button
                   type="button"
-                  className="btn btn--ghost input-addon-btn"
+                  className="mml-btn mml-btn--ghost mml-btn--sm"
                   onClick={() => setShowKey(!showKey)}
                   aria-label={showKey ? "Hide API key" : "Show API key"}
                 >
-                  <span>{showKey ? "Hide" : "Show"}</span>
+                  {showKey ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
           )}
 
-          <div className="form-row">
-            <div className="form-group" style={{ flex: 1 }}>
-              <label className="label" htmlFor="prov-transport">Image Transport Format</label>
-              <select
-                id="prov-transport"
-                className="form-input"
-                value={form.imageTransport}
-                onChange={(e) => handleChange("imageTransport", e.target.value as ImageTransport)}
-              >
-                <option value="multipart">Multipart Form-Data (Recommended)</option>
-                <option value="base64_json">Base64 Data URI in JSON</option>
-                <option value="binary">Raw Binary Image Stream</option>
-              </select>
-            </div>
-
-            <div className="form-group" style={{ flex: 1 }}>
-              <label className="label" htmlFor="prov-imgfield">Image Field Name</label>
-              <input
-                id="prov-imgfield"
-                className="form-input"
-                type="text"
-                placeholder="file or image"
-                value={form.imageField}
-                onChange={(e) => handleChange("imageField", e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group" style={{ flex: 1 }}>
-              <label className="label" htmlFor="prov-model">Model ID (Optional)</label>
-              <input
-                id="prov-model"
-                className="form-input"
-                type="text"
-                placeholder="e.g. bitmind-v1"
-                value={form.modelId}
-                onChange={(e) => handleChange("modelId", e.target.value)}
-              />
-            </div>
-
-            <div className="form-group" style={{ flex: 1 }}>
-              <label className="label" htmlFor="prov-modelfield">Model Field Name (in body/headers)</label>
-              <input
-                id="prov-modelfield"
-                className="form-input"
-                type="text"
-                placeholder="model or X-Model-ID"
-                value={form.modelField}
-                onChange={(e) => handleChange("modelField", e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Advanced Response Mapping Accordion */}
-          <div className="accordion-section">
+          <div>
             <button
               type="button"
               className="accordion-toggle"
               onClick={() => setAdvancedOpen(!advancedOpen)}
               aria-expanded={advancedOpen}
             >
-              <span>{advancedOpen ? "▼" : "▶"} Advanced Response Mapping & Headers</span>
+              <ChevronDownIcon
+                width={16}
+                height={16}
+                style={{
+                  transform: advancedOpen ? "rotate(180deg)" : "rotate(0deg)",
+                  transition: "transform var(--t-fast) var(--ease)",
+                }}
+              />
+              <span>Payload Format, Model &amp; Response Mapping</span>
             </button>
 
             {advancedOpen && (
               <div className="accordion-content">
                 <div className="form-row">
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="path-isai">Boolean AI Path (JSON)</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="prov-transport">
+                      Image Transport Format
+                    </label>
+                    <select
+                      id="prov-transport"
+                      className="form-input"
+                      value={form.imageTransport}
+                      onChange={(e) => handleChange("imageTransport", e.target.value as ImageTransport)}
+                    >
+                      <option value="multipart">Multipart Form-Data (Recommended)</option>
+                      <option value="base64_json">Base64 Data URI in JSON</option>
+                      <option value="binary">Raw Binary Image Stream</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="label" htmlFor="prov-imgfield">
+                      Image Field Name
+                    </label>
+                    <input
+                      id="prov-imgfield"
+                      className="form-input"
+                      type="text"
+                      placeholder="file or image"
+                      value={form.imageField}
+                      onChange={(e) => handleChange("imageField", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="label" htmlFor="prov-model">
+                      Model ID (Optional)
+                    </label>
+                    <input
+                      id="prov-model"
+                      className="form-input"
+                      type="text"
+                      placeholder="e.g. bitmind-v1"
+                      value={form.modelId}
+                      onChange={(e) => handleChange("modelId", e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="label" htmlFor="prov-modelfield">
+                      Model Field Name
+                    </label>
+                    <input
+                      id="prov-modelfield"
+                      className="form-input"
+                      type="text"
+                      placeholder="model or X-Model-ID"
+                      value={form.modelField}
+                      onChange={(e) => handleChange("modelField", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="label" htmlFor="path-isai">
+                      Boolean AI Path (JSON)
+                    </label>
                     <input
                       id="path-isai"
                       className="form-input mono"
@@ -297,8 +335,10 @@ export function ExternalProviderModal({
                     />
                   </div>
 
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="path-label">Label Path (JSON)</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="path-label">
+                      Label Path (JSON)
+                    </label>
                     <input
                       id="path-label"
                       className="form-input mono"
@@ -311,8 +351,10 @@ export function ExternalProviderModal({
                 </div>
 
                 <div className="form-row">
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="labels-ai">AI-indicating Labels</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="labels-ai">
+                      AI-indicating Labels
+                    </label>
                     <input
                       id="labels-ai"
                       className="form-input"
@@ -323,8 +365,10 @@ export function ExternalProviderModal({
                     />
                   </div>
 
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="labels-real">Authentic-indicating Labels</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="labels-real">
+                      Authentic-indicating Labels
+                    </label>
                     <input
                       id="labels-real"
                       className="form-input"
@@ -337,8 +381,10 @@ export function ExternalProviderModal({
                 </div>
 
                 <div className="form-row">
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="path-conf">Confidence Path (JSON)</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="path-conf">
+                      Confidence Path (JSON)
+                    </label>
                     <input
                       id="path-conf"
                       className="form-input mono"
@@ -349,8 +395,10 @@ export function ExternalProviderModal({
                     />
                   </div>
 
-                  <div className="form-group" style={{ flex: 1 }}>
-                    <label className="label" htmlFor="path-exp">Explanation Path (JSON)</label>
+                  <div className="form-group">
+                    <label className="label" htmlFor="path-exp">
+                      Explanation Path (JSON)
+                    </label>
                     <input
                       id="path-exp"
                       className="form-input mono"
@@ -363,7 +411,9 @@ export function ExternalProviderModal({
                 </div>
 
                 <div className="form-group">
-                  <label className="label" htmlFor="extra-headers">Additional Request Headers (JSON)</label>
+                  <label className="label" htmlFor="extra-headers">
+                    Additional Request Headers (JSON)
+                  </label>
                   <textarea
                     id="extra-headers"
                     className="form-input mono"
@@ -377,7 +427,7 @@ export function ExternalProviderModal({
             )}
           </div>
 
-          <div className="form-group" style={{ marginTop: 8 }}>
+          <div className="form-group">
             <label className="checkbox-label">
               <input
                 type="checkbox"
@@ -387,7 +437,7 @@ export function ExternalProviderModal({
               <span>Remember configuration in this browser (localStorage)</span>
             </label>
             <span className="form-help">
-              If unchecked, credentials persist only in this session/tab and are cleared when the tab closes.
+              If unchecked, credentials persist only in this session/tab and clear when the tab closes.
             </span>
           </div>
         </div>
@@ -395,30 +445,30 @@ export function ExternalProviderModal({
         <footer className="modal-card__foot">
           <button
             type="button"
-            className="btn btn--ghost"
+            className="mml-btn mml-btn--ghost mml-btn--sm"
             onClick={handleTest}
             disabled={testing || !form.endpoint}
           >
-            <span>{testing ? "Testing..." : "Test Connection"}</span>
+            {testing ? "Testing..." : "Test connection"}
           </button>
 
           {config.endpoint && (
             <button
               type="button"
-              className="link-btn"
+              className="mml-btn mml-btn--ghost mml-btn--sm"
               onClick={handleClear}
-              style={{ color: "var(--fake)", marginLeft: 8 }}
+              style={{ color: "var(--fake)" }}
             >
               Clear credentials
             </button>
           )}
 
-          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            <button type="button" className="btn btn--ghost" onClick={onClose}>
-              <span>Cancel</span>
+          <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
+            <button type="button" className="mml-btn mml-btn--secondary mml-btn--sm" onClick={onClose}>
+              Cancel
             </button>
-            <button type="button" className="btn" onClick={handleSave}>
-              <span>Save Configuration</span>
+            <button type="button" className="mml-btn mml-btn--primary mml-btn--sm" onClick={handleSave}>
+              Save configuration
             </button>
           </div>
         </footer>

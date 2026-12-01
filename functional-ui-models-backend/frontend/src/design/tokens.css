@@ -45,14 +45,14 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Layout & spacing */
-  --container-max: 1380px;
-  --gutter: clamp(20px, 5vw, 96px);
-  --section-py: clamp(96px, 12vw, 180px);
-  --header-height: 86px;
+  --container-max: 1320px;
+  --gutter: clamp(20px, 4.5vw, 72px);
+  --section-py: clamp(64px, 7vw, 108px);
+  --header-height: 72px;
 
   /* Radii */
   --radius-sharp: 2px;
-  --radius-card: 28px;
+  --radius-card: 24px;
   --radius-input: 14px;
   --radius-thumb: 4px;
   --radius-pill: 9999px;

@@ -3,8 +3,9 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LockIcon } from "../../../../components/Icons";
+import { ToolSubnav } from "../../../../components/ui";
 import type { AppView } from "../../../../utils/app-navigation";
-import { buildUrlForView } from "../../../../utils/app-navigation";
 import type { HexViewerLaunchContext } from "../types/hex-viewer.types";
 import { useHexViewer } from "../hooks/useHexViewer";
 import { formatOffsetHex } from "../utils/hex-format";
@@ -26,14 +27,6 @@ export interface HexViewerPageProps {
   launchContext?: HexViewerLaunchContext | null;
   onNavigate?: (view: AppView) => void;
 }
-
-const HEX_NAV_LINKS: ReadonlyArray<{ view: AppView; href: string; label: string }> = [
-  { view: "main", href: "#analyse", label: "← Back to Deepfake Analyser" },
-  { view: "duplicate", href: "#duplicate-detection", label: "Duplicate Image Detector" },
-  { view: "sha256", href: "#sha256-generator", label: "SHA-256 Generator" },
-  { view: "exif", href: "#exif-viewer", label: "Image Metadata & EXIF Viewer" },
-  { view: "signature", href: "#file-signature-analyzer", label: "File Signature Analyzer" },
-];
 
 export function HexViewerPage({
   launchContext = null,
@@ -116,44 +109,24 @@ export function HexViewerPage({
   };
 
   return (
-    <div className="hex-page" id="hex-viewer">
-      <div className="hex-container">
-        <nav className="hex-nav-bar" aria-label="Forensic utilities navigation">
-          {HEX_NAV_LINKS.map((item) => (
-            <a
-              key={item.view}
-              href={item.href}
-              className="hex-back-link"
-              onClick={(e) => {
-                e.preventDefault();
-                if (onNavigate) {
-                  onNavigate(item.view);
-                } else {
-                  window.history.pushState({ view: item.view }, "", buildUrlForView(item.view, window.location));
-                  window.dispatchEvent(new PopStateEvent("popstate"));
-                }
-              }}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+    <div className="utility-page hex-page" id="hex-viewer">
+      <div className="container hex-container">
+        <ToolSubnav current="hex" onNavigate={onNavigate} />
 
-        <header className="hex-header">
-          <div className="hex-tag">Forensic Utilities · Raw Binary Inspection</div>
-          <h1 className="hex-title">Hexadecimal File Viewer</h1>
-          <p className="hex-desc">
-            Inspect raw file bytes in synchronized hexadecimal and ASCII columns with bounded range reads, offset
-            navigation, byte-sequence search, and signature highlighting.
+        <header className="utility-header">
+          <p className="mml-eyebrow">Forensic Utilities · Raw Binary Inspection</p>
+          <h1 className="mml-heading-utility">Hexadecimal File Viewer.</h1>
+          <p className="mml-lede">
+            Browse synchronized hexadecimal and ASCII byte windows with offset search and signature highlighting.
           </p>
 
-          <div className="hex-privacy-notice" role="note">
-            <span aria-hidden="true">🛡️</span>
-            <div>
-              <strong>100% Client-Side Read-Only Inspection:</strong> Bytes are read on demand in bounded windows via{" "}
-              <span className="hex-mono">File.slice()</span> inside your browser. Files are never uploaded, executed,
-              modified, or persisted.
-            </div>
+          <div className="utility-privacy" role="note">
+            <LockIcon width={16} height={16} />
+            <span>
+              <strong>Runs entirely in your browser.</strong> Reads bounded windows via{" "}
+              <span className="hex-mono">File.slice()</span> —{" "}
+              <strong>files never leave this device and are never modified or executed.</strong>
+            </span>
           </div>
         </header>
 
