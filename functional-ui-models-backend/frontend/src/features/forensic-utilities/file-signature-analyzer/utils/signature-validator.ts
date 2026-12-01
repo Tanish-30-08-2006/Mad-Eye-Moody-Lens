@@ -254,6 +254,93 @@ export function validateRiffStructure(
   return findings;
 }
 
+interface ParsedZipLocalEntry {
+  name: string;
+  compressionMethod: number;
+  flags: number;
+  compressedSize: number;
+  dataOffset: number;
+  dataEnd: number;
+}
+
+const MAX_PARSED_ZIP_ENTRIES = 64;
+const ZIP64_SENTINEL_U32 = 0xffffffff;
+
+function isZipLocalFileHeader(bytes: Uint8Array, offset: number): boolean {
+  return (
+    offset >= 0 &&
+    offset + 4 <= bytes.length &&
+    bytes[offset] === 0x50 &&
+    bytes[offset + 1] === 0x4b &&
+    bytes[offset + 2] === 0x03 &&
+    bytes[offset + 3] === 0x04
+  );
+}
+
+/**
+ * Walks sequential ZIP Local File Headers strictly within the bounded header slice.
+ * Never scans compressed or arbitrary payload bytes to guess entry names.
+ */
+function parseSequentialZipLocalEntries(
+  header: Uint8Array,
+  boundedAvailable: number
+): { entries: ParsedZipLocalEntry[]; stoppedEarlyReason: string | null } {
+  const entries: ParsedZipLocalEntry[] = [];
+  let offset = 0;
+  let stoppedEarlyReason: string | null = null;
+
+  while (entries.length < MAX_PARSED_ZIP_ENTRIES && offset + 30 <= boundedAvailable) {
+    if (!isZipLocalFileHeader(header, offset)) {
+      break;
+    }
+
+    const flags = readUint16LE(header, offset + 6) ?? 0;
+    const compressionMethod = readUint16LE(header, offset + 8) ?? 0;
+    const compressedSize = readUint32LE(header, offset + 18) ?? 0;
+    const fileNameLen = readUint16LE(header, offset + 26) ?? 0;
+    const extraLen = readUint16LE(header, offset + 28) ?? 0;
+    const dataOffset = offset + 30 + fileNameLen + extraLen;
+
+    if (dataOffset > boundedAvailable) {
+      stoppedEarlyReason = "Subsequent ZIP Local File Header extends beyond inspected bounds.";
+      break;
+    }
+
+    const name = fileNameLen > 0 ? readAscii(header, offset + 30, fileNameLen) : "";
+    const usesDataDescriptor = (flags & 0x08) !== 0;
+    const isZip64Size = compressedSize === ZIP64_SENTINEL_U32;
+    const dataEnd =
+      usesDataDescriptor || isZip64Size
+        ? dataOffset
+        : Math.min(boundedAvailable, dataOffset + compressedSize);
+
+    entries.push({
+      name,
+      compressionMethod,
+      flags,
+      compressedSize,
+      dataOffset,
+      dataEnd,
+    });
+
+    if (usesDataDescriptor || isZip64Size) {
+      stoppedEarlyReason = "Entry uses data descriptor or ZIP64 size; stopped sequential header traversal.";
+      break;
+    }
+
+    const nextOffset = dataOffset + compressedSize;
+    if (nextOffset <= dataOffset && compressedSize > 0) {
+      break;
+    }
+    if (nextOffset > boundedAvailable) {
+      break;
+    }
+    offset = nextOffset;
+  }
+
+  return { entries, stoppedEarlyReason };
+}
+
 export function validateZipContainer(header: Uint8Array, fileSize: number): {
   findings: StructuralFinding[];
   subtypeHints: string[];
@@ -261,56 +348,99 @@ export function validateZipContainer(header: Uint8Array, fileSize: number): {
   const findings: StructuralFinding[] = [];
   const subtypeHints: string[] = [];
 
-  if (header.length < 30 || fileSize < 22) {
+  if (header.length < 30 || fileSize < 30) {
     findings.push({
       check: "ZIP Local File Header",
       severity: "warning",
-      detail: "File is shorter than a minimum ZIP record.",
+      detail: `File or inspected header is shorter than a complete 30-byte ZIP Local File Header (inspected ${header.length} of ${fileSize} bytes).`,
     });
     return { findings, subtypeHints };
   }
 
   const fileNameLen = readUint16LE(header, 26) ?? 0;
   const extraLen = readUint16LE(header, 28) ?? 0;
+  const lfhEnd = 30 + fileNameLen + extraLen;
+  const boundedAvailable = Math.min(header.length, fileSize);
+
+  if (lfhEnd > boundedAvailable) {
+    findings.push({
+      check: "ZIP Local File Header",
+      severity: "warning",
+      detail: `First ZIP Local File Header requires ${lfhEnd} bytes (30-byte header + ${fileNameLen}-byte filename + ${extraLen}-byte extra field), exceeding available bounds (${header.length} inspected bytes, ${fileSize} file bytes).`,
+    });
+    return { findings, subtypeHints };
+  }
+
   const firstEntryName =
-    fileNameLen > 0 && 30 + fileNameLen <= header.length
-      ? readAscii(header, 30, Math.min(fileNameLen, 120))
-      : "";
+    fileNameLen > 0 ? readAscii(header, 30, Math.min(fileNameLen, 120)) : "";
 
   findings.push({
     check: "ZIP Local File Header",
     severity: "pass",
     detail: firstEntryName
       ? `First ZIP entry header declares filename '${firstEntryName}' (extra field ${extraLen} bytes).`
-      : `Valid PK\\x03\\x04 Local File Header structure at offset 0.`,
+      : `Complete PK\\x03\\x04 Local File Header verified at offset 0 (extra field ${extraLen} bytes).`,
   });
 
-  // Scan the bounded header slice for well-known container member paths without parsing full ZIP central directory
-  const asciiSlice = readAscii(header, 0, Math.min(header.length, 4096));
-  if (asciiSlice.includes("word/")) subtypeHints.push("DOCX (OOXML Word)");
-  if (asciiSlice.includes("xl/")) subtypeHints.push("XLSX (OOXML Excel)");
-  if (asciiSlice.includes("ppt/")) subtypeHints.push("PPTX (OOXML PowerPoint)");
-  if (asciiSlice.includes("[Content_Types].xml") && subtypeHints.length === 0) {
+  // Identify container subtypes strictly from parsed sequential LFH entry names (plus stored first-entry mimetype)
+  const { entries } = parseSequentialZipLocalEntries(header, boundedAvailable);
+  const firstEntry = entries[0];
+  if (
+    firstEntry &&
+    firstEntry.name === "mimetype" &&
+    firstEntry.compressionMethod === 0 &&
+    firstEntry.compressedSize > 0 &&
+    firstEntry.compressedSize <= 256 &&
+    firstEntry.dataOffset + firstEntry.compressedSize <= boundedAvailable
+  ) {
+    const mimePayload = readAscii(header, firstEntry.dataOffset, firstEntry.compressedSize).trim();
+    if (mimePayload === "application/epub+zip") {
+      subtypeHints.push("EPUB eBook");
+    } else if (mimePayload.startsWith("application/vnd.oasis.opendocument.")) {
+      subtypeHints.push("OpenDocument (ODF)");
+    }
+  }
+
+  if (entries.some((entry) => entry.name.startsWith("word/"))) {
+    subtypeHints.push("DOCX (OOXML Word)");
+  }
+  if (entries.some((entry) => entry.name.startsWith("xl/"))) {
+    subtypeHints.push("XLSX (OOXML Excel)");
+  }
+  if (entries.some((entry) => entry.name.startsWith("ppt/"))) {
+    subtypeHints.push("PPTX (OOXML PowerPoint)");
+  }
+  if (
+    subtypeHints.length === 0 &&
+    entries.some((entry) => entry.name === "[Content_Types].xml")
+  ) {
     subtypeHints.push("OOXML Container");
   }
-  if (asciiSlice.includes("META-INF/MANIFEST.MF")) subtypeHints.push("JAR / Java Archive");
-  if (asciiSlice.includes("AndroidManifest.xml") || asciiSlice.includes("classes.dex")) {
+  if (
+    entries.some(
+      (entry) => entry.name === "AndroidManifest.xml" || entry.name === "classes.dex"
+    )
+  ) {
     subtypeHints.push("APK (Android Package)");
+  } else if (entries.some((entry) => entry.name === "META-INF/MANIFEST.MF")) {
+    subtypeHints.push("JAR / Java Archive");
   }
-  if (asciiSlice.includes("mimetypeapplication/epub+zip")) subtypeHints.push("EPUB eBook");
-  if (asciiSlice.includes("mimetypeapplication/vnd.oasis.opendocument")) subtypeHints.push("OpenDocument (ODF)");
 
   if (subtypeHints.length > 0) {
+    const inspectedNames = entries
+      .slice(0, 6)
+      .map((entry) => entry.name || "(unnamed)")
+      .join(", ");
     findings.push({
-      check: "Container Entry Hint",
+      check: "Container Entry Identification",
       severity: "info",
-      detail: `Header entries suggest container subtype: ${subtypeHints.join(", ")}. Full central directory verification is not performed.`,
+      detail: `Parsed ZIP Local File Header entries (${inspectedNames}) match container subtype: ${subtypeHints.join(", ")}. Full central directory verification is not performed.`,
     });
   } else {
     findings.push({
       check: "Container Subtype Scope",
       severity: "info",
-      detail: "ZIP signature alone does not distinguish standard ZIP archives from OOXML/ODF/JAR/APK containers without full directory inspection.",
+      detail: `Parsed ${entries.length} sequential Local File Header ${entries.length === 1 ? "entry" : "entries"} without container-specific manifest entries; full central directory inspection is required to distinguish all ZIP-based containers.`,
     });
   }
 

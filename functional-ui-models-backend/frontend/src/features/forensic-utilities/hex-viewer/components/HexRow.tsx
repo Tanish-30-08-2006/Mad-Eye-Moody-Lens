@@ -12,6 +12,7 @@ import type {
 import { byteToAsciiChar, isPrintableAscii } from "../utils/ascii-format";
 import { rangeContainsOffset } from "../utils/byte-range";
 import { formatByteHex, formatOffsetHex } from "../utils/hex-format";
+import { getHexArrowTargetOffset } from "../utils/keyboard-navigation";
 
 interface HexRowProps {
   rowOffset: number;
@@ -72,18 +73,10 @@ export const HexRow = React.memo(function HexRow({
   }
 
   const handleKeyDown = (event: React.KeyboardEvent, byteOffset: number) => {
-    if (event.key === "ArrowRight") {
+    const targetOffset = getHexArrowTargetOffset(event.key, byteOffset, bytesPerRow);
+    if (targetOffset !== null) {
       event.preventDefault();
-      onKeyNavigateByte(byteOffset + 1, event.shiftKey);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      onKeyNavigateByte(byteOffset - 1, event.shiftKey);
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      onKeyNavigateByte(byteOffset + bytesPerRow, event.shiftKey);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      onKeyNavigateByte(byteOffset - bytesPerRow, event.shiftKey);
+      onKeyNavigateByte(targetOffset, event.shiftKey);
     }
   };
 
@@ -107,6 +100,9 @@ export const HexRow = React.memo(function HexRow({
               }
               const byteVal = rowBytes[colIdx];
               const absOffset = rowOffset + colIdx;
+              const isSelected = Boolean(
+                selection && absOffset >= selection.start && absOffset <= selection.end
+              );
               const highlightCls = getHighlightClass(
                 absOffset,
                 selection,
@@ -120,6 +116,8 @@ export const HexRow = React.memo(function HexRow({
                 <button
                   key={colIdx}
                   type="button"
+                  data-hex-offset={absOffset}
+                  aria-selected={isSelected}
                   className={`hex-byte-cell ${highlightCls}`}
                   onClick={(e) => onSelectByte(absOffset, e.shiftKey)}
                   onKeyDown={(e) => handleKeyDown(e, absOffset)}

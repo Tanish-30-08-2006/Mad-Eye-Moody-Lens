@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useScrolled } from "../hooks/useReveal";
 import type { BackendState } from "../hooks/useModels";
 import type { UserProfile } from "../api/auth";
+import type { AppView } from "../utils/app-navigation";
 
 export function GridBackground() {
   return (
@@ -40,10 +41,12 @@ export function Nav({
   state,
   user,
   onOpenStakeholderModal,
+  onNavigate,
 }: {
   state: BackendState;
   user?: UserProfile;
   onOpenStakeholderModal?: () => void;
+  onNavigate?: (view: AppView) => void;
 }) {
   const scrolled = useScrolled();
   const [utilitiesOpen, setUtilitiesOpen] = useState(false);
@@ -99,27 +102,72 @@ export function Nav({
               {utilitiesOpen && (
                 <ul className="nav__dropdown-menu">
                   <li className="nav__dropdown-item">
-                    <a href="#duplicate-detection" onClick={() => setUtilitiesOpen(false)}>
+                    <a
+                      href="#duplicate-detection"
+                      onClick={(e) => {
+                        setUtilitiesOpen(false);
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate("duplicate");
+                        }
+                      }}
+                    >
                       Duplicate Image Detector
                     </a>
                   </li>
                   <li className="nav__dropdown-item">
-                    <a href="#sha256-generator" onClick={() => setUtilitiesOpen(false)}>
+                    <a
+                      href="#sha256-generator"
+                      onClick={(e) => {
+                        setUtilitiesOpen(false);
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate("sha256");
+                        }
+                      }}
+                    >
                       SHA-256 Generator &amp; Comparator
                     </a>
                   </li>
                   <li className="nav__dropdown-item">
-                    <a href="#exif-viewer" onClick={() => setUtilitiesOpen(false)}>
+                    <a
+                      href="#exif-viewer"
+                      onClick={(e) => {
+                        setUtilitiesOpen(false);
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate("exif");
+                        }
+                      }}
+                    >
                       Image Metadata &amp; EXIF Viewer
                     </a>
                   </li>
                   <li className="nav__dropdown-item">
-                    <a href="#file-signature-analyzer" onClick={() => setUtilitiesOpen(false)}>
+                    <a
+                      href="#file-signature-analyzer"
+                      onClick={(e) => {
+                        setUtilitiesOpen(false);
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate("signature");
+                        }
+                      }}
+                    >
                       File Signature Analyzer
                     </a>
                   </li>
                   <li className="nav__dropdown-item">
-                    <a href="#hex-viewer" onClick={() => setUtilitiesOpen(false)}>
+                    <a
+                      href="#hex-viewer"
+                      onClick={(e) => {
+                        setUtilitiesOpen(false);
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate("hex");
+                        }
+                      }}
+                    >
                       Hex Viewer
                     </a>
                   </li>

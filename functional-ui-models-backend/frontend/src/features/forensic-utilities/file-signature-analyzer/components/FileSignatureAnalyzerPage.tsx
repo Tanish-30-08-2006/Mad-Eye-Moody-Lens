@@ -3,6 +3,8 @@
  */
 
 import { useRef, useState } from "react";
+import type { AppView } from "../../../../utils/app-navigation";
+import { buildUrlForView } from "../../../../utils/app-navigation";
 import type {
   FileSignatureAnalysisResult,
   HexViewerNavigationRequest,
@@ -18,30 +20,20 @@ import { SignatureWarnings } from "./SignatureWarnings";
 import "../FileSignatureAnalyzer.css";
 
 export interface FileSignatureAnalyzerPageProps {
-  onNavigateHome?: () => void;
-  onNavigateDuplicate?: () => void;
-  onNavigateSha256?: () => void;
-  onNavigateExif?: () => void;
-  onNavigateHexViewer?: () => void;
+  onNavigate?: (view: AppView) => void;
   onOpenInHexViewer?: (request: HexViewerNavigationRequest) => void;
 }
 
-function navigateViaHash(hash: string, path: string, handler?: () => void) {
-  if (handler) {
-    handler();
-    return;
-  }
-  window.location.hash = hash;
-  window.history.pushState(null, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-}
+const SIGNATURE_NAV_LINKS: ReadonlyArray<{ view: AppView; href: string; label: string }> = [
+  { view: "main", href: "#analyse", label: "← Back to Deepfake Analyser" },
+  { view: "duplicate", href: "#duplicate-detection", label: "Duplicate Image Detector" },
+  { view: "sha256", href: "#sha256-generator", label: "SHA-256 Generator" },
+  { view: "exif", href: "#exif-viewer", label: "Image Metadata & EXIF Viewer" },
+  { view: "hex", href: "#hex-viewer", label: "Hex Viewer" },
+];
 
 export function FileSignatureAnalyzerPage({
-  onNavigateHome,
-  onNavigateDuplicate,
-  onNavigateSha256,
-  onNavigateExif,
-  onNavigateHexViewer,
+  onNavigate,
   onOpenInHexViewer,
 }: FileSignatureAnalyzerPageProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -84,56 +76,24 @@ export function FileSignatureAnalyzerPage({
     <div className="sig-page" id="file-signature-analyzer">
       <div className="sig-container">
         <nav className="sig-nav-bar" aria-label="Forensic utilities navigation">
-          <a
-            href="#analyse"
-            className="sig-nav-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("", "/", onNavigateHome);
-            }}
-          >
-            ← Back to Deepfake Analyser
-          </a>
-          <a
-            href="#duplicate-detection"
-            className="sig-nav-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#duplicate-detection", "/duplicate-detection", onNavigateDuplicate);
-            }}
-          >
-            Duplicate Image Detector
-          </a>
-          <a
-            href="#sha256-generator"
-            className="sig-nav-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#sha256-generator", "/sha256-generator", onNavigateSha256);
-            }}
-          >
-            SHA-256 Generator
-          </a>
-          <a
-            href="#exif-viewer"
-            className="sig-nav-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#exif-viewer", "/exif-viewer", onNavigateExif);
-            }}
-          >
-            Image Metadata &amp; EXIF Viewer
-          </a>
-          <a
-            href="#hex-viewer"
-            className="sig-nav-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#hex-viewer", "/hex-viewer", onNavigateHexViewer);
-            }}
-          >
-            Hex Viewer
-          </a>
+          {SIGNATURE_NAV_LINKS.map((item) => (
+            <a
+              key={item.view}
+              href={item.href}
+              className="sig-nav-link"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onNavigate) {
+                  onNavigate(item.view);
+                } else {
+                  window.history.pushState({ view: item.view }, "", buildUrlForView(item.view, window.location));
+                  window.dispatchEvent(new PopStateEvent("popstate"));
+                }
+              }}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
 
         <header className="sig-header">

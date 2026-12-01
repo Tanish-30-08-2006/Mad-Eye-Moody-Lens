@@ -2,10 +2,16 @@
  * Main container component for the Hexadecimal File Viewer forensic utility.
  */
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { AppView } from "../../../../utils/app-navigation";
+import { buildUrlForView } from "../../../../utils/app-navigation";
 import type { HexViewerLaunchContext } from "../types/hex-viewer.types";
 import { useHexViewer } from "../hooks/useHexViewer";
 import { formatOffsetHex } from "../utils/hex-format";
+import {
+  focusHexByteCell,
+  planHexKeyboardNavigation,
+} from "../utils/keyboard-navigation";
 import { HexEmptyState } from "./HexEmptyState";
 import { HexErrorState } from "./HexErrorState";
 import { HexFileUpload } from "./HexFileUpload";
@@ -18,108 +24,119 @@ import "../HexViewer.css";
 
 export interface HexViewerPageProps {
   launchContext?: HexViewerLaunchContext | null;
-  onNavigateHome?: () => void;
-  onNavigateDuplicate?: () => void;
-  onNavigateSha256?: () => void;
-  onNavigateExif?: () => void;
-  onNavigateSignature?: () => void;
+  onNavigate?: (view: AppView) => void;
 }
 
-function navigateViaHash(hash: string, path: string, handler?: () => void) {
-  if (handler) {
-    handler();
-    return;
-  }
-  window.location.hash = hash;
-  window.history.pushState(null, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-}
+const HEX_NAV_LINKS: ReadonlyArray<{ view: AppView; href: string; label: string }> = [
+  { view: "main", href: "#analyse", label: "← Back to Deepfake Analyser" },
+  { view: "duplicate", href: "#duplicate-detection", label: "Duplicate Image Detector" },
+  { view: "sha256", href: "#sha256-generator", label: "SHA-256 Generator" },
+  { view: "exif", href: "#exif-viewer", label: "Image Metadata & EXIF Viewer" },
+  { view: "signature", href: "#file-signature-analyzer", label: "File Signature Analyzer" },
+];
 
 export function HexViewerPage({
   launchContext = null,
-  onNavigateHome,
-  onNavigateDuplicate,
-  onNavigateSha256,
-  onNavigateExif,
-  onNavigateSignature,
+  onNavigate,
 }: HexViewerPageProps) {
   const viewer = useHexViewer();
-  const { loadFile } = viewer;
+  const { clearFile, loadFile } = viewer;
+  const gridContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastLaunchRef = useRef<HexViewerLaunchContext | null>(null);
+  const navSeqRef = useRef(0);
+  const [pendingFocus, setPendingFocus] = useState<{ offset: number; seq: number } | null>(null);
 
-  // Apply external handoff when opened from File Signature Analyzer
+  // Apply external handoff when opened from File Signature Analyzer, and clear stale launch state if cleared
   useEffect(() => {
     if (launchContext?.file) {
-      void loadFile(launchContext.file, launchContext.signatureHighlight);
+      if (lastLaunchRef.current !== launchContext) {
+        lastLaunchRef.current = launchContext;
+        navSeqRef.current++;
+        setPendingFocus(null);
+        void loadFile(launchContext.file, launchContext.signatureHighlight);
+      }
+    } else if (lastLaunchRef.current !== null) {
+      lastLaunchRef.current = null;
+      navSeqRef.current++;
+      setPendingFocus(null);
+      clearFile();
     }
-  }, [launchContext, loadFile]);
+  }, [clearFile, launchContext, loadFile]);
 
-  const handleKeyNavigateByte = (targetOffset: number, extend: boolean) => {
-    if (!viewer.file || viewer.file.size === 0) return;
-    if (targetOffset < 0 || targetOffset >= viewer.file.size) return;
-    if (
-      targetOffset < viewer.windowOffset ||
-      targetOffset >= viewer.windowOffset + viewer.windowBytes.length
-    ) {
-      void viewer.goToOffset(targetOffset).then(() => viewer.selectByte(targetOffset, extend));
+  // Synchronize actual DOM keyboard focus after selection/window updates commit
+  useLayoutEffect(() => {
+    if (!pendingFocus || !viewer.file || viewer.isLoading) return;
+    if (viewer.error) {
+      setPendingFocus(null);
       return;
     }
-    void viewer.selectByte(targetOffset, extend);
+    const inLoadedWindow =
+      pendingFocus.offset >= viewer.windowOffset &&
+      pendingFocus.offset < viewer.windowOffset + viewer.windowBytes.length;
+    if (!inLoadedWindow) return;
+
+    focusHexByteCell(gridContainerRef.current, pendingFocus.offset);
+    setPendingFocus((curr) => (curr && curr.seq === pendingFocus.seq ? null : curr));
+  }, [
+    pendingFocus,
+    viewer.error,
+    viewer.file,
+    viewer.isLoading,
+    viewer.windowBytes,
+    viewer.windowOffset,
+  ]);
+
+  const handleClearViewer = () => {
+    navSeqRef.current++;
+    setPendingFocus(null);
+    viewer.clearFile();
+  };
+
+  const handleKeyNavigateByte = (targetOffset: number, extend: boolean) => {
+    if (!viewer.file) return;
+    const plan = planHexKeyboardNavigation(
+      targetOffset,
+      viewer.file.size,
+      viewer.windowOffset,
+      viewer.windowBytes.length
+    );
+    if (!plan) return;
+
+    const seq = ++navSeqRef.current;
+    setPendingFocus({ offset: plan.targetOffset, seq });
+
+    if (plan.needsWindowLoad) {
+      void viewer.goToOffset(plan.targetOffset).then(() => {
+        if (navSeqRef.current !== seq) return;
+        void viewer.selectByte(plan.targetOffset, extend);
+      });
+      return;
+    }
+    void viewer.selectByte(plan.targetOffset, extend);
   };
 
   return (
     <div className="hex-page" id="hex-viewer">
       <div className="hex-container">
         <nav className="hex-nav-bar" aria-label="Forensic utilities navigation">
-          <a
-            href="#analyse"
-            className="hex-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("", "/", onNavigateHome);
-            }}
-          >
-            ← Back to Deepfake Analyser
-          </a>
-          <a
-            href="#duplicate-detection"
-            className="hex-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#duplicate-detection", "/duplicate-detection", onNavigateDuplicate);
-            }}
-          >
-            Duplicate Image Detector
-          </a>
-          <a
-            href="#sha256-generator"
-            className="hex-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#sha256-generator", "/sha256-generator", onNavigateSha256);
-            }}
-          >
-            SHA-256 Generator
-          </a>
-          <a
-            href="#exif-viewer"
-            className="hex-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#exif-viewer", "/exif-viewer", onNavigateExif);
-            }}
-          >
-            Image Metadata &amp; EXIF Viewer
-          </a>
-          <a
-            href="#file-signature-analyzer"
-            className="hex-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateViaHash("#file-signature-analyzer", "/file-signature-analyzer", onNavigateSignature);
-            }}
-          >
-            File Signature Analyzer
-          </a>
+          {HEX_NAV_LINKS.map((item) => (
+            <a
+              key={item.view}
+              href={item.href}
+              className="hex-back-link"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onNavigate) {
+                  onNavigate(item.view);
+                } else {
+                  window.history.pushState({ view: item.view }, "", buildUrlForView(item.view, window.location));
+                  window.dispatchEvent(new PopStateEvent("popstate"));
+                }
+              }}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
 
         <header className="hex-header">
@@ -141,13 +158,17 @@ export function HexViewerPage({
         </header>
 
         <HexFileUpload
-          onFileSelected={(file) => void viewer.loadFile(file, null)}
+          onFileSelected={(file) => {
+            navSeqRef.current++;
+            setPendingFocus(null);
+            void viewer.loadFile(file, null);
+          }}
           disabled={viewer.isLoading}
           hasFile={Boolean(viewer.file)}
-          onClear={viewer.clearFile}
+          onClear={handleClearViewer}
         />
 
-        {viewer.error && <HexErrorState error={viewer.error} onClear={viewer.clearFile} />}
+        {viewer.error && <HexErrorState error={viewer.error} onClear={handleClearViewer} />}
 
         {!viewer.file && !viewer.error && <HexEmptyState />}
 
@@ -199,7 +220,7 @@ export function HexViewerPage({
               fileInfo={viewer.fileInfo}
               bytesPerRow={viewer.bytesPerRow}
               onChangeBytesPerRow={(width) => void viewer.setBytesPerRow(width)}
-              onClear={viewer.clearFile}
+              onClear={handleClearViewer}
               hasSignatureHighlight={Boolean(viewer.signatureHighlight)}
               onJumpToSignature={() => void viewer.jumpToHighlight()}
             />
@@ -236,6 +257,7 @@ export function HexViewerPage({
             />
 
             <HexGrid
+              gridContainerRef={gridContainerRef}
               windowOffset={viewer.windowOffset}
               windowBytes={viewer.windowBytes}
               fileSize={viewer.file.size}
@@ -245,7 +267,11 @@ export function HexViewerPage({
               searchMatches={viewer.searchMatches}
               activeMatchIndex={viewer.activeMatchIndex}
               isLoading={viewer.isLoading}
-              onSelectByte={(offset, extend) => void viewer.selectByte(offset, extend)}
+              onSelectByte={(offset, extend) => {
+                navSeqRef.current++;
+                setPendingFocus(null);
+                void viewer.selectByte(offset, extend);
+              }}
               onKeyNavigateByte={handleKeyNavigateByte}
             />
 

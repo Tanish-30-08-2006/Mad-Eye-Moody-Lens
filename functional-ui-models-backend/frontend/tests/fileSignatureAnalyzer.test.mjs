@@ -8,6 +8,7 @@ import {
   parseFileExtension,
   sanitizeFileName,
 } from "../src/features/forensic-utilities/file-signature-analyzer/utils/extension-matcher.ts";
+import { validateZipContainer } from "../src/features/forensic-utilities/file-signature-analyzer/utils/signature-validator.ts";
 
 function makeMockFile(name, bytes, type = "", reportedSize = null) {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -320,4 +321,102 @@ test("Distinguishes EBML WebM vs MKV and handles conservative JSON/XML and doubl
     highlightLength: 2,
     detectedFormat: "Windows PE / MZ Executable",
   });
+});
+
+function buildZipLfhEntry(name, payload = new Uint8Array(0), { flags = 0, method = 0, extraLen = 0 } = {}) {
+  const nameBytes = new TextEncoder().encode(name);
+  const total = 30 + nameBytes.length + extraLen + payload.length;
+  const buf = new Uint8Array(total);
+  const view = new DataView(buf.buffer);
+  buf.set([0x50, 0x4b, 0x03, 0x04], 0);
+  view.setUint16(6, flags, true);
+  view.setUint16(8, method, true);
+  view.setUint32(18, payload.length, true);
+  view.setUint32(22, payload.length, true);
+  view.setUint16(26, nameBytes.length, true);
+  view.setUint16(28, extraLen, true);
+  buf.set(nameBytes, 30);
+  buf.set(payload, 30 + nameBytes.length + extraLen);
+  return buf;
+}
+
+test("ZIP validation rejects truncated header, filename, and extra fields without passing structural check", () => {
+  // 1. Shorter than 30-byte LFH
+  const tiny = new Uint8Array(24);
+  tiny.set([0x50, 0x4b, 0x03, 0x04], 0);
+  const tinyRes = validateZipContainer(tiny, 24);
+  assert.equal(tinyRes.subtypeHints.length, 0);
+  assert.ok(tinyRes.findings.some((f) => f.check === "ZIP Local File Header" && f.severity === "warning"));
+  assert.equal(tinyRes.findings.some((f) => f.severity === "pass"), false);
+
+  // 2. Truncated filename (declares 25 bytes, total buffer only 40 bytes -> needs 55)
+  const truncName = new Uint8Array(40);
+  truncName.set([0x50, 0x4b, 0x03, 0x04], 0);
+  new DataView(truncName.buffer).setUint16(26, 25, true);
+  const truncNameRes = validateZipContainer(truncName, 40);
+  assert.equal(truncNameRes.subtypeHints.length, 0);
+  assert.ok(truncNameRes.findings.some((f) => f.check === "ZIP Local File Header" && f.severity === "warning"));
+  assert.equal(truncNameRes.findings.some((f) => f.severity === "pass"), false);
+
+  // 3. Truncated extra field (filename fits, but extraLen=32 exceeds available/fileSize)
+  const truncExtra = new Uint8Array(48);
+  truncExtra.set([0x50, 0x4b, 0x03, 0x04], 0);
+  const extraView = new DataView(truncExtra.buffer);
+  extraView.setUint16(26, 9, true); // "notes.txt" fits (30+9=39 <= 48)
+  extraView.setUint16(28, 32, true); // total LFH = 71 > 48
+  truncExtra.set(new TextEncoder().encode("notes.txt"), 30);
+  const truncExtraRes = validateZipContainer(truncExtra, 48);
+  assert.equal(truncExtraRes.subtypeHints.length, 0);
+  assert.ok(truncExtraRes.findings.some((f) => f.check === "ZIP Local File Header" && f.severity === "warning"));
+  assert.equal(truncExtraRes.findings.some((f) => f.severity === "pass"), false);
+});
+
+test("ZIP validation ignores arbitrary container-like strings inside body payload", async () => {
+  // Ordinary ZIP entry "notes.txt" whose payload mentions OOXML/APK/EPUB paths
+  const body = new TextEncoder().encode(
+    "This plain note mentions word/document.xml xl/workbook.xml AndroidManifest.xml META-INF/MANIFEST.MF mimetypeapplication/epub+zip"
+  );
+  const ordinaryZip = buildZipLfhEntry("notes.txt", body);
+
+  const zipCheck = validateZipContainer(ordinaryZip, ordinaryZip.length);
+  assert.equal(zipCheck.subtypeHints.length, 0);
+  assert.ok(zipCheck.findings.some((f) => f.check === "ZIP Local File Header" && f.severity === "pass"));
+  assert.ok(zipCheck.findings.some((f) => f.check === "Container Subtype Scope"));
+
+  // Disguised as .docx -> should NOT claim DOCX from body strings
+  const res = await analyzeFileSignature(makeMockFile("fake.docx", ordinaryZip));
+  assert.equal(res.detectedFormatId, "zip");
+  assert.equal(res.containerCandidates.some((c) => c === "DOCX (OOXML Word)"), false);
+});
+
+test("ZIP validation identifies OOXML and EPUB subtypes from parsed sequential LFH entries", () => {
+  // Multi-entry DOCX: [Content_Types].xml followed by word/document.xml
+  const e1 = buildZipLfhEntry("[Content_Types].xml", new TextEncoder().encode("<Types/>"));
+  const e2 = buildZipLfhEntry("word/document.xml", new TextEncoder().encode("<w:document/>"));
+  const docxBytes = new Uint8Array(e1.length + e2.length);
+  docxBytes.set(e1, 0);
+  docxBytes.set(e2, e1.length);
+
+  const docxCheck = validateZipContainer(docxBytes, docxBytes.length);
+  assert.deepEqual(docxCheck.subtypeHints, ["DOCX (OOXML Word)"]);
+  assert.ok(docxCheck.findings.some((f) => f.check === "Container Entry Identification"));
+
+  // Multi-entry EPUB: uncompressed first entry "mimetype" with exact "application/epub+zip"
+  const epubMime = buildZipLfhEntry("mimetype", new TextEncoder().encode("application/epub+zip"));
+  const epubContainer = buildZipLfhEntry("META-INF/container.xml", new TextEncoder().encode("<container/>"));
+  const epubBytes = new Uint8Array(epubMime.length + epubContainer.length);
+  epubBytes.set(epubMime, 0);
+  epubBytes.set(epubContainer, epubMime.length);
+
+  const epubCheck = validateZipContainer(epubBytes, epubBytes.length);
+  assert.deepEqual(epubCheck.subtypeHints, ["EPUB eBook"]);
+
+  // Entry with bit-3 data descriptor flag stops traversal cleanly without scanning trailing payload
+  const streamEntry = buildZipLfhEntry(
+    "notes.txt",
+    new TextEncoder().encode("PK\x03\x04word/document.xml"),
+    { flags: 0x08 }
+  );
+  const streamCheck = validateZipContainer(streamEntry, streamEntry.length);
+  assert.deepEqual(streamCheck.subtypeHints, []);
 });

@@ -31,6 +31,11 @@ import {
   validateHexFile,
 } from "../src/features/forensic-utilities/hex-viewer/services/hex-reader.service.ts";
 import {
+  focusHexByteCell,
+  getHexArrowTargetOffset,
+  planHexKeyboardNavigation,
+} from "../src/features/forensic-utilities/hex-viewer/utils/keyboard-navigation.ts";
+import {
   MAX_SEARCH_QUERY_BYTES,
   parseAsciiSearchQuery,
   parseHexSearchQuery,
@@ -263,4 +268,102 @@ test("Integration: File Signature Analyzer hands off offset, length, and format 
   assert.equal(rangeContainsOffset(257, navReq.highlightOffset, navReq.highlightLength), true);
   assert.equal(rangeContainsOffset(261, navReq.highlightOffset, navReq.highlightLength), true);
   assert.equal(rangeContainsOffset(262, navReq.highlightOffset, navReq.highlightLength), false);
+});
+
+test("Hex keyboard navigation resolves arrow targets, row boundaries, file limits, and window boundaries", () => {
+  // Direction deltas
+  assert.equal(getHexArrowTargetOffset("ArrowRight", 15, 16), 16); // row wrap forward
+  assert.equal(getHexArrowTargetOffset("ArrowLeft", 16, 16), 15); // row wrap backward
+  assert.equal(getHexArrowTargetOffset("ArrowDown", 3, 16), 19);
+  assert.equal(getHexArrowTargetOffset("ArrowUp", 19, 16), 3);
+  assert.equal(getHexArrowTargetOffset("Enter", 3, 16), null);
+
+  // File start / end / incomplete last row bounds
+  assert.equal(planHexKeyboardNavigation(-1, 50, 0, 50), null);
+  assert.equal(planHexKeyboardNavigation(50, 50, 0, 50), null);
+  assert.equal(planHexKeyboardNavigation(3 + 16, 18, 0, 18), null);
+
+  // Loaded-window boundaries (fileSize=10000, window [0..4095])
+  assert.deepEqual(planHexKeyboardNavigation(4095, 10000, 0, 4096), {
+    targetOffset: 4095,
+    needsWindowLoad: false,
+  });
+  assert.deepEqual(planHexKeyboardNavigation(4096, 10000, 0, 4096), {
+    targetOffset: 4096,
+    needsWindowLoad: true,
+  });
+
+  // Backward across window boundary (window [4096..8191])
+  assert.deepEqual(planHexKeyboardNavigation(4095, 10000, 4096, 4096), {
+    targetOffset: 4095,
+    needsWindowLoad: true,
+  });
+});
+
+test("Hex keyboard focus moves with repeated navigation, Shift+Arrow selection, and post-window load", () => {
+  function makeMockGridContainer(startOffset, length) {
+    const tracker = { activeOffset: startOffset };
+    const buttons = new Map();
+    for (let i = startOffset; i < startOffset + length; i++) {
+      buttons.set(`button[data-hex-offset="${i}"]`, {
+        focus() {
+          tracker.activeOffset = i;
+        },
+      });
+    }
+    return {
+      tracker,
+      querySelector(selector) {
+        return buttons.get(selector) ?? null;
+      },
+    };
+  }
+
+  // Repeated ArrowRight + Shift+Arrow extension within window [0..63]
+  const win1 = makeMockGridContainer(0, 64);
+  const fileSize = 128;
+  let anchor = 5;
+  let selection = normalizeSelectionRange(anchor, 5, fileSize);
+
+  // Step 1: plain ArrowRight (5 -> 6) resets anchor and focuses 6
+  win1.tracker.activeOffset = 5;
+  const right1 = getHexArrowTargetOffset("ArrowRight", win1.tracker.activeOffset, 16);
+  const plan1 = planHexKeyboardNavigation(right1, fileSize, 0, 64);
+  assert.equal(plan1.needsWindowLoad, false);
+  anchor = plan1.targetOffset;
+  selection = normalizeSelectionRange(anchor, plan1.targetOffset, fileSize);
+  assert.equal(focusHexByteCell(win1, plan1.targetOffset), true);
+  assert.equal(win1.tracker.activeOffset, 6);
+  assert.deepEqual(selection, { start: 6, end: 6 });
+
+  // Step 2: repeated Shift+ArrowRight from focused cell 6 -> 7 -> 8 extends range 6..8
+  for (const expectedEnd of [7, 8]) {
+    const next = getHexArrowTargetOffset("ArrowRight", win1.tracker.activeOffset, 16);
+    const plan = planHexKeyboardNavigation(next, fileSize, 0, 64);
+    selection = normalizeSelectionRange(anchor, plan.targetOffset, fileSize);
+    assert.equal(focusHexByteCell(win1, plan.targetOffset), true);
+    assert.equal(win1.tracker.activeOffset, expectedEnd);
+    assert.deepEqual(selection, { start: 6, end: expectedEnd });
+  }
+
+  // Step 3: Shift+ArrowDown from row 0 col 8 -> offset 24 moves focus to 24 and extends 6..24
+  const downTarget = getHexArrowTargetOffset("ArrowDown", win1.tracker.activeOffset, 16);
+  const downPlan = planHexKeyboardNavigation(downTarget, fileSize, 0, 64);
+  selection = normalizeSelectionRange(anchor, downPlan.targetOffset, fileSize);
+  assert.equal(focusHexByteCell(win1, downPlan.targetOffset), true);
+  assert.equal(win1.tracker.activeOffset, 24);
+  assert.deepEqual(selection, { start: 6, end: 24 });
+
+  // Step 4: Navigate past loaded-window end (byte 63 -> ArrowRight -> byte 64)
+  win1.tracker.activeOffset = 63;
+  const crossTarget = getHexArrowTargetOffset("ArrowRight", win1.tracker.activeOffset, 16);
+  const crossPlan = planHexKeyboardNavigation(crossTarget, fileSize, 0, 64);
+  assert.deepEqual(crossPlan, { targetOffset: 64, needsWindowLoad: true });
+  // Before new window mounts, button[data-hex-offset="64"] is not yet in DOM
+  assert.equal(focusHexByteCell(win1, crossPlan.targetOffset), false);
+
+  // After window [64..127] loads & renders, pending focus moves to byte 64
+  const win2 = makeMockGridContainer(64, 64);
+  assert.equal(focusHexByteCell(win2, crossPlan.targetOffset), true);
+  assert.equal(win2.tracker.activeOffset, 64);
 });

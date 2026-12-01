@@ -3,6 +3,7 @@
  */
 
 import { useMemo } from "react";
+import type { RefObject } from "react";
 import type {
   BytesPerRow,
   HexSearchMatch,
@@ -24,6 +25,7 @@ interface HexGridProps {
   isLoading: boolean;
   onSelectByte: (offset: number, extend: boolean) => void;
   onKeyNavigateByte: (offset: number, extend: boolean) => void;
+  gridContainerRef?: RefObject<HTMLDivElement>;
 }
 
 export function HexGrid({
@@ -38,6 +40,7 @@ export function HexGrid({
   isLoading,
   onSelectByte,
   onKeyNavigateByte,
+  gridContainerRef,
 }: HexGridProps) {
   const offsetDigits = Math.max(8, Math.max(0, fileSize - 1).toString(16).length);
 
@@ -92,7 +95,7 @@ export function HexGrid({
         </div>
       )}
 
-      <div className="hex-grid-scroll">
+      <div ref={gridContainerRef} className="hex-grid-scroll">
         <table className="hex-grid-table">
           <thead>
             <tr className="hex-grid-header">
