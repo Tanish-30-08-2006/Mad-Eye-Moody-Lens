@@ -30,9 +30,15 @@ import {
   callZeroTrueAudioApi,
 } from "./zerotrue-client.js";
 import * as MoodyLens from "../providers/moodylens-client.js";
+import "../providers/audio-provider-engine.js";
+import { isProfileSelection, resolveCustomProfile } from "../providers/profile-registry.js";
 
 // Deep-analysis engines: local WebSocket model, ZeroTrue cloud, or the team's Mad-Eye Moody Lens server.
 export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens"];
+
+export function isValidAudioEngineMode(mode) {
+  return AUDIO_ENGINE_MODES.includes(mode) || mode === "custom" || isProfileSelection(mode);
+}
 
 const WS_URL_DEFAULT = "ws://127.0.0.1:8765";
 const OFFSCREEN_URL  = "frontend/audio/offscreen.html";
@@ -410,9 +416,10 @@ export async function stopMonitoring() {
 }
 
 export async function getStatus() {
-  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey"]);
+  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
+  const mode = cfg.audioEngineMode || "auto";
   // Proactively ensure WebSocket is connected to local model service if using auto or local
-  if (cfg.audioEngineMode !== "zerotrue") {
+  if (mode === "auto" || mode === "local") {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
     }
@@ -424,10 +431,24 @@ export async function getStatus() {
       }
     }
   }
+  const activeCustom = (isProfileSelection(mode) || mode === "custom")
+    ? resolveCustomProfile(cfg, "audio", mode)
+    : null;
+  let customAudioUsable = false;
+  if (activeCustom && activeCustom.enabled !== false) {
+    try {
+      const origin = `${new URL(activeCustom.endpoint).origin}/*`;
+      customAudioUsable = await chrome.permissions.contains({ origins: [origin] });
+    } catch {}
+  }
   return buildStatusPayload({
-    audioEngineMode: cfg.audioEngineMode || "auto",
+    audioEngineMode: mode,
     zeroTrueConfigured: Boolean(cfg.zeroTrueApiKey),
     moodyLensConfigured: await MoodyLens.serverIsUsable(await MoodyLens.getServerConfig()),
+    customAudioConfigured: Boolean(activeCustom && activeCustom.enabled !== false),
+    customAudioUsable,
+    customAudioName: activeCustom ? (activeCustom.name || activeCustom.providerName) : null,
+    customAudioProviderName: activeCustom ? activeCustom.providerName : null,
   });
 }
 
@@ -568,8 +589,106 @@ export async function handlePlaybackCaptureFinished(data) {
   }
 }
 
+async function blobToDataUri(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${blob.type || "audio/wav"};base64,${btoa(binary)}`;
+}
+
+export async function callCustomAudioProvider(wavBlob, rawProfile, durNum) {
+  const config = globalThis.AudioProviderEngine.validateCustomConfig(rawProfile);
+  const endpointUrl = new URL(config.endpoint);
+  const originPattern = `${endpointUrl.origin}/*`;
+  const granted = await chrome.permissions.contains({ origins: [originPattern] });
+  if (!granted) {
+    throw new Error(`API host permission is missing for ${endpointUrl.origin}. Save the audio model in Settings and grant access.`);
+  }
+
+  const headers = new Headers(JSON.parse(config.additionalHeaders || "{}"));
+  if (config.authType === "bearer" && config.apiKey?.trim()) {
+    headers.set("Authorization", `Bearer ${config.apiKey.trim()}`);
+  } else if (config.authType === "header" && config.apiKey?.trim()) {
+    headers.set(config.authHeaderName.trim(), config.apiKey.trim());
+  }
+
+  const modelId = String(config.modelId || "").trim();
+  let body;
+  if (config.audioTransport === "base64_json") {
+    const payload = { [config.audioField]: await blobToDataUri(wavBlob) };
+    if (modelId && config.modelField) payload[config.modelField] = modelId;
+    headers.set("Content-Type", "application/json");
+    body = JSON.stringify(payload);
+  } else if (config.audioTransport === "multipart") {
+    const form = new FormData();
+    form.append(config.audioField, wavBlob, "audio.wav");
+    if (modelId && config.modelField) form.append(config.modelField, modelId);
+    body = form;
+  } else if (config.audioTransport === "binary") {
+    headers.set("Content-Type", wavBlob.type || "audio/wav");
+    if (modelId && config.modelHeaderName) headers.set(config.modelHeaderName, modelId);
+    body = wavBlob;
+  } else {
+    throw new Error(`Unsupported audio transport '${config.audioTransport}' for captured/uploaded audio bytes.`);
+  }
+
+  const startedAt = Date.now();
+  let response;
+  try {
+    response = await fetch(config.endpoint, {
+      method: "POST",
+      headers,
+      body,
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch (err) {
+    const errName = err?.name || "";
+    const msg = err?.message || String(err);
+    if (errName === "TimeoutError" || errName === "AbortError" || /abort|timeout|timed out/i.test(msg)) {
+      throw new Error(`External audio model '${config.name}' timed out after 45 seconds.`);
+    }
+    throw new Error(`Could not reach '${config.name}' (${config.providerName}). Check endpoint availability or CORS settings.`);
+  }
+
+  const elapsedMs = Date.now() - startedAt;
+  const rawText = await response.text();
+  let rawJson = null;
+  try {
+    rawJson = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    if (!response.ok) {
+      throw new Error(`${config.name} returned HTTP ${response.status}.`);
+    }
+    throw new Error(`The external audio model '${config.name}' returned invalid JSON.`);
+  }
+
+  if (!response.ok) {
+    const errMsg = rawJson?.error?.message || rawJson?.error || rawJson?.message || rawJson?.detail || `HTTP ${response.status}`;
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`Authentication failed (${response.status}) with '${config.name}'. Check your API key.`);
+    }
+    if (response.status === 429) {
+      throw new Error(`Rate limit exceeded (${response.status}) on '${config.name}'. Try again shortly.`);
+    }
+    throw new Error(`${config.name} returned an error: ${String(errMsg).slice(0, 180)}`);
+  }
+
+  const normalized = globalThis.AudioProviderEngine.normalizeCustomResponse(rawJson, { ...config, id: rawProfile.id });
+  return globalThis.AudioProviderEngine.toAudioReport(normalized, durNum, elapsedMs, {
+    id: rawProfile.id,
+    name: config.name,
+    providerName: config.providerName,
+  });
+}
+
 // ---------------------------------------------------------------------------
-// Deep Forensic Analysis API (Local GPU Model or ZeroTrue Online Cloud API)
+// Deep Forensic Analysis API (Local GPU Model, ZeroTrue, Moody Lens, or Custom Audio Profile)
 // ---------------------------------------------------------------------------
 export async function triggerDeepAnalysis(params = 30) {
   let pcm_b64, sample_rate, duration_sec;
@@ -601,10 +720,36 @@ export async function triggerDeepAnalysis(params = 30) {
     duration_sec = bufferResponse.duration_sec;
   }
 
-  // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens server)
-  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey"]);
-  const mode = cfg.audioEngineMode || "auto"; // "auto", "local", "zerotrue", "moodylens"
+  // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens vs Custom Audio Profile)
+  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
+  const mode = (typeof params === "object" && params?.provider) ? params.provider : (cfg.audioEngineMode || "auto");
   const ztKey = String(cfg.zeroTrueApiKey || "").trim();
+
+  if (isProfileSelection(mode) || mode === "custom") {
+    const profile = resolveCustomProfile(cfg, "audio", mode);
+    if (!profile || profile.enabled === false) {
+      throw new Error("The selected custom audio model is missing or disabled. Configure it in Provider Settings.");
+    }
+    const float32Data = base64ToFloat32Array(pcm_b64);
+    const rate = sample_rate || 16000;
+    const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / rate).toFixed(2));
+    console.info(`[audio-manager] Dispatching ${durNum}s audio to custom audio model '${profile.name}'...`);
+    const wavBlob = pcmToWavBlob(float32Data, rate);
+    const report = await callCustomAudioProvider(wavBlob, profile, durNum);
+    if (profile.id) {
+      try {
+        const stored = await chrome.storage.local.get({ audioProfiles: [] });
+        const list = Array.isArray(stored.audioProfiles) ? [...stored.audioProfiles] : [];
+        const idx = list.findIndex(p => p.id === profile.id);
+        if (idx >= 0 && !list[idx].verified) {
+          list[idx] = { ...list[idx], verified: true, verifiedAt: Date.now() };
+          await chrome.storage.local.set({ audioProfiles: list });
+        }
+      } catch {}
+    }
+    await handleDeepAnalysisResult(report, historySource);
+    return report;
+  }
 
   const isLocalReady = Boolean(_ws && _ws.readyState === WebSocket.OPEN && _wsAuthOk);
   // auto: local model if connected, else ZeroTrue if a key is saved, else the team's server if configured.
@@ -622,6 +767,9 @@ export async function triggerDeepAnalysis(params = 30) {
     console.info(`[audio-manager] Dispatching ${durNum}s audio to the Mad-Eye Moody Lens server...`);
     const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg);
     const report = MoodyLens.toAudioReport(result, durNum);
+    try {
+      await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
+    } catch {}
     await handleDeepAnalysisResult(report, historySource);
     return report;
   }

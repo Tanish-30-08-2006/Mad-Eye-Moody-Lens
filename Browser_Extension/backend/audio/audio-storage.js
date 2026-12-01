@@ -83,6 +83,8 @@ export const AudioStorage = {
       isAI,
       confidence,
       model: report.model_name || report.source || report.engine || "Audio analysis",
+      ...(report.providerName ? { providerName: report.providerName } : {}),
+      ...(report.profileId ? { profileId: report.profileId } : {}),
       fileName: source.fileName || "",
       audioSource: source.audioSource || "",
       sourceUrl,
