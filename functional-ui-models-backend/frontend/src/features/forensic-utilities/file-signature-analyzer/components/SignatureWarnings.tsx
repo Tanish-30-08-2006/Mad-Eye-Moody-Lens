@@ -2,6 +2,8 @@
  * Displays forensic warnings and explicit format-identification limitations.
  */
 
+import { Disclosure } from "../../../../components/ui";
+
 interface SignatureWarningsProps {
   warnings: string[];
   limitations: string[];
@@ -9,9 +11,9 @@ interface SignatureWarningsProps {
 
 export function SignatureWarnings({ warnings, limitations }: SignatureWarningsProps) {
   return (
-    <section className="sig-warnings-grid" aria-label="Warnings and forensic limitations">
+    <section style={{ display: "grid", gap: 16 }} aria-label="Warnings and forensic limitations">
       {warnings.length > 0 && (
-        <div className="sig-warn-panel">
+        <div className="sig-warn-panel" role="status">
           <h3 className="sig-panel-heading">Inspection Observations &amp; Warnings</h3>
           <ul className="sig-bullet-list">
             {warnings.map((warning) => (
@@ -21,14 +23,17 @@ export function SignatureWarnings({ warnings, limitations }: SignatureWarningsPr
         </div>
       )}
 
-      <div className="sig-limit-panel">
-        <h3 className="sig-panel-heading">Forensic Scope &amp; Limitations</h3>
+      <Disclosure
+        box
+        summary="Forensic scope & format limitations"
+        meta={`${limitations.length} notes`}
+      >
         <ul className="sig-bullet-list">
           {limitations.map((limitation) => (
             <li key={limitation}>{limitation}</li>
           ))}
         </ul>
-      </div>
+      </Disclosure>
     </section>
   );
 }

@@ -2,6 +2,8 @@
  * Forensic metadata limitations and investigative guidance card.
  */
 
+import { Disclosure } from "../../../../components/ui";
+
 interface MetadataWarningsProps {
   warnings: string[];
   limitations: string[];
@@ -11,7 +13,7 @@ export function MetadataWarnings({ warnings, limitations }: MetadataWarningsProp
   return (
     <div className="exif-warnings-wrap">
       {warnings.length > 0 && (
-        <div className="exif-warning-banner">
+        <div className="exif-warning-banner" role="status">
           <h4 className="exif-warning-title">Parsing Notes &amp; Observations</h4>
           <ul className="exif-warning-list">
             {warnings.map((w) => (
@@ -21,14 +23,17 @@ export function MetadataWarnings({ warnings, limitations }: MetadataWarningsProp
         </div>
       )}
 
-      <div className="exif-limitations-box">
-        <h4 className="exif-limitations-title">Forensic Metadata Limitations</h4>
+      <Disclosure
+        box
+        summary="Metadata scope & forensic limitations"
+        meta={`${limitations.length} notes`}
+      >
         <ul className="exif-limitations-list">
           {limitations.map((lim) => (
             <li key={lim}>{lim}</li>
           ))}
         </ul>
-      </div>
+      </Disclosure>
     </div>
   );
 }

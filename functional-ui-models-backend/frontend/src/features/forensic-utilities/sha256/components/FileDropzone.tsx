@@ -13,7 +13,7 @@ export function FileDropzone({
   disabled = false,
   multiple = true,
   title = "Drop files here or click to browse",
-  subtitle = "Supports all file types (images, videos, documents, binaries, empty files). Raw byte processing.",
+  subtitle = "All file types supported · computed locally without upload",
 }: FileDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);

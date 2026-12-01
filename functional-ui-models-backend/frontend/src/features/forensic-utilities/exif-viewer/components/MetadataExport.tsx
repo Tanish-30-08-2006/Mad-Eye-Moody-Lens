@@ -54,26 +54,26 @@ export function MetadataExport({ metadata }: MetadataExportProps) {
         {metadata.gps.hasGps && (
           <button
             type="button"
-            className="bonsai-btn-secondary"
+            className="mml-btn mml-btn--secondary mml-btn--sm"
             onClick={handleCopyGps}
             title="Copy GPS coordinates"
           >
-            {copiedGps ? "✓ Coordinates Copied" : "Copy GPS Coordinates"}
+            {copiedGps ? "Coordinates Copied" : "Copy GPS Coordinates"}
           </button>
         )}
 
         <button
           type="button"
-          className="bonsai-btn-secondary"
+          className="mml-btn mml-btn--secondary mml-btn--sm"
           onClick={handleCopyJson}
           title="Copy formatted metadata JSON to clipboard"
         >
-          {copiedJson ? "✓ JSON Copied" : "Copy JSON"}
+          {copiedJson ? "JSON Copied" : "Copy JSON"}
         </button>
 
         <button
           type="button"
-          className="bonsai-btn-primary"
+          className="mml-btn mml-btn--primary mml-btn--sm"
           onClick={handleDownloadJson}
           title="Download complete forensic metadata report as JSON"
         >

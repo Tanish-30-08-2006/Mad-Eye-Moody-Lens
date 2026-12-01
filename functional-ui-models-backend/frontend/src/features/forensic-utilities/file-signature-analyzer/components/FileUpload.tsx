@@ -77,10 +77,10 @@ export function FileUpload({
       </div>
 
       <h2 className="sig-upload-title">
-        {selectedFileName ? "Drop another file to replace inspection" : "Drop any file here to inspect its binary signature"}
+        {selectedFileName ? "Drop another file to replace inspection" : "Drop any file to inspect its binary header"}
       </h2>
       <p className="sig-upload-subtitle">
-        Accepts any extension. Inspects only bounded header/tail bytes locally in your browser without uploading the file.
+        Accepts any file type or extension · reads bounded header and tail slices locally.
       </p>
 
       <div className="sig-upload-actions">
@@ -105,10 +105,10 @@ export function FileUpload({
       </div>
 
       <div className="sig-format-chips" aria-label="Example supported signatures">
-        <span className="sig-format-chip">Images (PNG, JPEG, WebP, AVIF, TIFF)</span>
-        <span className="sig-format-chip">Documents &amp; Containers (PDF, ZIP, OLE2, TAR)</span>
-        <span className="sig-format-chip">Audio &amp; Video (MP4, MOV, MKV, WAV, FLAC, MP3)</span>
-        <span className="sig-format-chip">Binaries (PE, ELF)</span>
+        <span className="sig-format-chip">Images</span>
+        <span className="sig-format-chip">Documents &amp; Archives</span>
+        <span className="sig-format-chip">Audio &amp; Video</span>
+        <span className="sig-format-chip">Binaries</span>
       </div>
     </div>
   );

@@ -25,7 +25,7 @@ export function GpsMapLink({ gps }: GpsMapLinkProps) {
     <div className="exif-map-card">
       <div className="exif-map-header">
         <div className="exif-map-pin-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
           </svg>
@@ -48,11 +48,11 @@ export function GpsMapLink({ gps }: GpsMapLinkProps) {
 
         <button
           type="button"
-          className="bonsai-btn-secondary"
+          className="mml-btn mml-btn--secondary mml-btn--sm"
           onClick={handleCopy}
           title="Copy decimal coordinates to clipboard"
         >
-          {copied ? "✓ Copied" : "Copy Coordinates"}
+          {copied ? "Copied" : "Copy Coordinates"}
         </button>
       </div>
 
@@ -61,7 +61,7 @@ export function GpsMapLink({ gps }: GpsMapLinkProps) {
           href={gps.openStreetMapUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="bonsai-btn-primary"
+          className="mml-btn mml-btn--primary mml-btn--sm"
         >
           View on OpenStreetMap ↗
         </a>
@@ -69,7 +69,7 @@ export function GpsMapLink({ gps }: GpsMapLinkProps) {
           href={gps.googleMapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="bonsai-btn-secondary"
+          className="mml-btn mml-btn--secondary mml-btn--sm"
         >
           View on Google Maps ↗
         </a>

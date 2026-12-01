@@ -1,3 +1,4 @@
+export { Disclosure } from "./Disclosure";
 export { Dropzone } from "./Dropzone";
 export { Row } from "./Row";
 export { SectionHeader } from "./SectionHeader";

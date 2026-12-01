@@ -3,6 +3,7 @@
  * and optional Hex Viewer handoff control.
  */
 
+import { Disclosure } from "../../../../components/ui";
 import type {
   FileSignatureAnalysisResult,
   HexViewerNavigationRequest,
@@ -95,21 +96,27 @@ export function SignatureDetails({ file, result, onOpenInHexViewer }: SignatureD
         </div>
       </div>
 
-      <h3 className="sig-panel-heading">Lightweight Structural Checks</h3>
-      {result.structuralFindings.length > 0 ? (
-        <ul className="sig-findings-list">
-          {result.structuralFindings.map((finding) => (
-            <li key={`${finding.check}:${finding.detail}`} className={findingItemClass(finding.severity)}>
-              <strong>{finding.check}</strong>
-              <span>{finding.detail}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="sig-card-subtitle">
-          No format-specific structural markers were extracted beyond the header signature inspection.
-        </p>
-      )}
+      <Disclosure
+        box
+        summary="Lightweight structural checks"
+        meta={result.structuralFindings.length > 0 ? `${result.structuralFindings.length} checks` : "None"}
+        defaultOpen={result.structuralFindings.some((f) => f.severity === "error" || f.severity === "warning")}
+      >
+        {result.structuralFindings.length > 0 ? (
+          <ul className="sig-findings-list">
+            {result.structuralFindings.map((finding) => (
+              <li key={`${finding.check}:${finding.detail}`} className={findingItemClass(finding.severity)}>
+                <strong>{finding.check}</strong>
+                <span>{finding.detail}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="sig-card-subtitle">
+            No format-specific structural markers were extracted beyond the header signature inspection.
+          </p>
+        )}
+      </Disclosure>
     </section>
   );
 }

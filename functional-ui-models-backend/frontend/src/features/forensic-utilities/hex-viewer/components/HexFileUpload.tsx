@@ -76,10 +76,10 @@ export function HexFileUpload({
       </div>
 
       <h2 className="hex-upload-title">
-        {hasFile ? "Drop another file to replace hex view" : "Drop any file here to inspect raw hexadecimal bytes"}
+        {hasFile ? "Drop another file to replace view" : "Drop any file to inspect raw bytes"}
       </h2>
       <p className="hex-upload-subtitle">
-        Supports images, videos, audio, documents, archives, executables, and unknown extensions. Reads bounded slices locally.
+        Any extension supported · reads bounded 4 KB slices in read-only mode.
       </p>
 
       <div className="hex-upload-actions">

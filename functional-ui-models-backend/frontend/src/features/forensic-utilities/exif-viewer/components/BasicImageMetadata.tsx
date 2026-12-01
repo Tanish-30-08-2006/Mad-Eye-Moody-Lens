@@ -49,7 +49,7 @@ export function BasicImageMetadata({ info }: BasicImageMetadataProps) {
                 {row.copyable && (
                   <button
                     type="button"
-                    className="bonsai-btn-link exif-copy-btn"
+                    className="exif-copy-btn"
                     onClick={() => handleCopy(row.label, row.value)}
                     title={`Copy ${row.label}`}
                   >

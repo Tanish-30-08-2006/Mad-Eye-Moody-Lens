@@ -3,22 +3,23 @@
  * and detected binary signature.
  */
 
+import { VerdictBadge, type VerdictBand } from "../../../../components/ui";
 import type { ComparisonAlignment, FileSignatureAnalysisResult } from "../types/signature.types";
 
 interface ExtensionComparisonProps {
   result: FileSignatureAnalysisResult;
 }
 
-function alignmentBadgeClass(alignment: ComparisonAlignment): string {
+function alignmentBand(alignment: ComparisonAlignment): VerdictBand {
   switch (alignment) {
     case "Match":
-      return "sig-status-badge sig-status-badge--match";
+      return "likely_real";
     case "Mismatch":
-      return "sig-status-badge sig-status-badge--mismatch";
+      return "likely_fake";
     case "Compatible Container":
-      return "sig-status-badge sig-status-badge--warn";
+      return "uncertain";
     default:
-      return "sig-status-badge sig-status-badge--neutral";
+      return "neutral";
   }
 }
 
@@ -33,7 +34,7 @@ export function ExtensionComparison({ result }: ExtensionComparisonProps) {
             Extension, MIME &amp; Binary Signature Comparison
           </h2>
           <p className="sig-card-subtitle">
-            Cross-checks user-supplied filename metadata against actual binary header evidence.
+            Cross-checks filename metadata against observed binary header evidence.
           </p>
         </div>
       </div>
@@ -57,9 +58,7 @@ export function ExtensionComparison({ result }: ExtensionComparisonProps) {
                 {fileInfo.extension ? `.${fileInfo.extension}` : "(none)"}
               </td>
               <td>
-                <span className={alignmentBadgeClass(comparison.extensionStatus)}>
-                  {comparison.extensionStatus}
-                </span>
+                <VerdictBadge band={alignmentBand(comparison.extensionStatus)} label={comparison.extensionStatus} />
               </td>
               <td>{comparison.extensionDetail}</td>
             </tr>
@@ -71,9 +70,7 @@ export function ExtensionComparison({ result }: ExtensionComparisonProps) {
                 {fileInfo.browserMimeType || "(not reported)"}
               </td>
               <td>
-                <span className={alignmentBadgeClass(comparison.mimeStatus)}>
-                  {comparison.mimeStatus}
-                </span>
+                <VerdictBadge band={alignmentBand(comparison.mimeStatus)} label={comparison.mimeStatus} />
               </td>
               <td>{comparison.mimeDetail}</td>
             </tr>
@@ -83,9 +80,7 @@ export function ExtensionComparison({ result }: ExtensionComparisonProps) {
               </td>
               <td className="sig-mono">{comparison.signatureSummary}</td>
               <td>
-                <span className="sig-status-badge sig-status-badge--neutral">
-                  {result.evidenceLevel}
-                </span>
+                <VerdictBadge band="neutral" label={result.evidenceLevel} />
               </td>
               <td>{result.evidenceBasis}</td>
             </tr>
@@ -94,7 +89,12 @@ export function ExtensionComparison({ result }: ExtensionComparisonProps) {
       </div>
 
       <div className="sig-explanation-box" role="note">
-        <strong>Assessment Summary:</strong> {comparison.explanation}
+        <strong>
+          {comparison.extensionStatus === "Mismatch" || comparison.mimeStatus === "Mismatch"
+            ? "Potential format mismatch: "
+            : "Assessment summary: "}
+        </strong>
+        {comparison.explanation}
       </div>
     </section>
   );

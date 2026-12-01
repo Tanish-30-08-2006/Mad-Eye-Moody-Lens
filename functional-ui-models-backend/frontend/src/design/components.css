@@ -8,12 +8,12 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 18px;
+  margin: 0 0 12px;
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -34,8 +34,8 @@
 .mml-section-head {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  margin-bottom: clamp(40px, 6vw, 72px);
+  gap: 14px;
+  margin-bottom: clamp(28px, 4vw, 48px);
 }
 
 /* Buttons */
@@ -136,9 +136,9 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
   align-items: center;
-  gap: 24px 40px;
+  gap: 20px 36px;
   width: 100%;
-  padding: clamp(28px, 4vw, 52px) clamp(12px, 2vw, 24px);
+  padding: clamp(22px, 3vw, 36px) clamp(12px, 1.8vw, 20px);
   border: 0;
   border-bottom: 1px solid var(--hairline);
   background: transparent;
@@ -154,7 +154,7 @@
 .mml-row__left {
   display: flex;
   align-items: flex-start;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -165,7 +165,7 @@
   flex-shrink: 0;
   width: 24px;
   height: 24px;
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--blue);
   transition: color var(--t-base) var(--ease);
 }
@@ -174,8 +174,8 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(1.375rem, 2.2vw, 2rem);
-  line-height: 1.15;
+  font-size: clamp(1.25rem, 1.6vw, 1.5625rem);
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
@@ -255,12 +255,12 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   background-color: var(--field-bg);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
-  padding: clamp(24px, 4vw, 44px);
+  padding: clamp(22px, 3vw, 34px) clamp(20px, 3vw, 32px);
   cursor: pointer;
   transition:
     border-color var(--t-fast) var(--ease),
@@ -440,9 +440,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 22px;
-  padding: 18px 0;
-  margin-bottom: clamp(24px, 4vw, 40px);
+  gap: 8px 20px;
+  padding: 12px 0;
+  margin-bottom: clamp(18px, 2.5vw, 28px);
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -534,6 +534,90 @@
   border-left-color: var(--uncertain);
   color: var(--uncertain);
   background-color: var(--uncertain-bg);
+}
+
+/* Progressive disclosure (Level 3 supporting technical details) */
+.mml-disclosure {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mml-disclosure--box {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  background-color: var(--paper);
+}
+
+.mml-disclosure__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 2px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.mml-disclosure--box .mml-disclosure__summary {
+  padding: 12px 14px;
+}
+
+.mml-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.mml-disclosure__summary:hover {
+  color: var(--blue);
+}
+
+.mml-disclosure__summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.mml-disclosure__label {
+  font-weight: 600;
+}
+
+.mml-disclosure__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.mml-disclosure__meta {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.mml-disclosure__chevron {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.mml-disclosure[open] .mml-disclosure__chevron {
+  transform: rotate(180deg);
+}
+
+.mml-disclosure__body {
+  padding: 0 2px 14px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+.mml-disclosure--box .mml-disclosure__body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 12px;
 }
 
 /* Responsive collapse below 768px */

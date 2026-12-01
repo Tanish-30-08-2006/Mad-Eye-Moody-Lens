@@ -22,45 +22,46 @@
 .mml-heading-hero {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(3rem, 8.5vw, 8.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  font-size: clamp(2.5rem, 5.4vw, 5.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
 .mml-heading-section {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(2.25rem, 5vw, 4.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.875rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
 }
 
 .mml-heading-utility {
   margin: 0;
+  max-width: 24ch;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(2.5rem, 6vw, 5rem);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  font-size: clamp(2rem, 4.1vw, 4.125rem);
+  line-height: 1.06;
+  letter-spacing: -0.028em;
   color: var(--ink);
 }
 
 .mml-lede {
   margin: 0;
-  max-width: 60ch;
+  max-width: 58ch;
   font-family: var(--font-sans);
-  font-size: clamp(1.0625rem, 1.25vw, 1.125rem);
-  line-height: 1.65;
+  font-size: clamp(1rem, 1.15vw, 1.125rem);
+  line-height: 1.6;
   color: var(--ink-soft);
 }
 
 .mml-lede strong,
 .mml-lede .mml-lede-emphasis {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .mml-mono {
