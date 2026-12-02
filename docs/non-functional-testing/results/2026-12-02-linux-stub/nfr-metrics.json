@@ -1,0 +1,148 @@
+{
+  "environment": {
+    "cpu_count": 2,
+    "detector_backend": "stub",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python": "3.13.18"
+  },
+  "generated_at": "2026-12-02T23:08:46+0530",
+  "metrics": {
+    "NFR-ERR-01 error cases checked": {
+      "400 duplicate batch too small": 400,
+      "404 unknown analysis": 404,
+      "404 unknown job": 404,
+      "404 unknown route": 404,
+      "405 wrong method": 405,
+      "413 too large": 413,
+      "415 wrong type": 415,
+      "422 empty file": 422,
+      "429 rate limited": 429,
+      "503 queue full": 503
+    },
+    "NFR-MAINT-03 settings documented in .env.example": {
+      "documented": 36,
+      "settings": 71,
+      "undocumented": [
+        "aggregation_weights",
+        "audio_window_s",
+        "broker_url",
+        "face_margin",
+        "face_max",
+        "face_model_url",
+        "fast_soft_time_limit_s",
+        "fast_time_limit_s",
+        "heartbeat_interval_s",
+        "heartbeat_ttl_s",
+        "max_audio_s",
+        "max_image_pixels",
+        "max_video_height",
+        "max_video_s",
+        "otel_endpoint",
+        "rate_limit_enabled",
+        "rl_fast_per_min",
+        "rl_fast_per_min_key",
+        "rl_poll_per_min",
+        "rl_poll_per_min_key",
+        "rl_video_per_10min",
+        "rl_video_per_10min_key",
+        "s3_access_key",
+        "s3_bucket",
+        "s3_endpoint_url",
+        "s3_region",
+        "s3_secret_key",
+        "tmp_dir",
+        "video_check_audio",
+        "video_flag_threshold",
+        "video_frames",
+        "video_soft_time_limit_s",
+        "video_time_limit_s",
+        "worker_metrics_port",
+        "worker_queues"
+      ]
+    },
+    "NFR-PERF-01 GET /health": {
+      "max_ms": 9.1,
+      "mean_ms": 4.65,
+      "n": 200,
+      "p50_ms": 4.37,
+      "p95_ms": 6.22
+    },
+    "NFR-PERF-02 GET /models": {
+      "max_ms": 16.17,
+      "mean_ms": 5.57,
+      "n": 100,
+      "p50_ms": 5.43,
+      "p95_ms": 7.02
+    },
+    "NFR-PERF-02 GET /ready": {
+      "max_ms": 9.53,
+      "mean_ms": 5.38,
+      "n": 100,
+      "p50_ms": 5.23,
+      "p95_ms": 6.53
+    },
+    "NFR-PERF-03 POST /analyze/image (512x512 PNG, stub)": {
+      "max_ms": 33.33,
+      "mean_ms": 30.4,
+      "n": 30,
+      "p50_ms": 30.22,
+      "p95_ms": 32.44
+    },
+    "NFR-PERF-04 POST /analyze/audio (30 s WAV, stub)": {
+      "max_ms": 95.94,
+      "mean_ms": 79.24,
+      "n": 15,
+      "p50_ms": 74.09,
+      "p95_ms": 95.39
+    },
+    "NFR-PERF-05 POST /analyze/image (9.7 MB PNG, stub)": {
+      "bytes": 9735654,
+      "elapsed_ms": 141.03,
+      "status": 200
+    },
+    "NFR-PERF-06 413 for 12 MB image": {
+      "bytes": 12019114,
+      "elapsed_ms": 41.62
+    },
+    "NFR-PERF-07 GET /jobs/{id} (queued job)": {
+      "max_ms": 17.31,
+      "mean_ms": 6.59,
+      "n": 100,
+      "p50_ms": 6.09,
+      "p95_ms": 9.87
+    },
+    "NFR-REL-01 sequential image analyses": {
+      "http_200": 100,
+      "requests": 100
+    },
+    "NFR-REL-10 sequential video jobs": {
+      "done": 5,
+      "jobs": 5
+    },
+    "NFR-REL-11 concurrent /ready probes": {
+      "requests": 200,
+      "spurious_503": 82,
+      "storage_false": 82
+    },
+    "NFR-RES-01 API import footprint": {
+      "heavy": [],
+      "modules": 1186,
+      "rss_mb": 251.4
+    },
+    "NFR-RES-02 heap growth over 60 image analyses": {
+      "growth_kb": 50.0,
+      "peak_kb": 2207.2
+    },
+    "NFR-RES-03 open fds before/after 100 uploads": {
+      "after": 13,
+      "before": 13
+    },
+    "NFR-SCAL-01 concurrent status requests": {
+      "requests": 160,
+      "threads": 16,
+      "unexpected_status": 0
+    }
+  }
+}

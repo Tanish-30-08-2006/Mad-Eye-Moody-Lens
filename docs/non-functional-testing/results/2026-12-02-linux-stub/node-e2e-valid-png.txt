@@ -1,0 +1,14 @@
+✔ server check: ready + models (47.76912ms)
+[audio-manager] Dispatching 5s audio to the Mad-Eye Moody Lens server...
+✔ image through the service worker (ANALYZE_IMAGE, provider moodylens) (54.988291ms)
+✔ audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/audio) (93.133542ms)
+✔ video job: 202 + polling (2090.346432ms)
+✔ API errors come back as the server's plain-language message (10.894093ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2360.517462
