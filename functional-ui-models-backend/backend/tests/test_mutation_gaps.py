@@ -142,7 +142,7 @@ def test_deep_validation_stream_and_pixel_boundaries(monkeypatch, tmp_path):
         monkeypatch.setattr(settings, duration_setting, 120)
         monkeypatch.setattr(settings, "max_video_height", 100)
         info = SimpleNamespace(has_audio=True, has_video=True, duration_s=120, height=100)
-        monkeypatch.setattr(uploads, "probe", lambda path: info)
+        monkeypatch.setattr(uploads, "probe", lambda path, info=info: info)
         uploads.deep_validate("unused", kind)
         info.duration_s = None
         uploads.deep_validate("unused", kind)
