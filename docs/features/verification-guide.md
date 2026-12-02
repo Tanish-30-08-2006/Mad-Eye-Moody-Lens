@@ -29,13 +29,14 @@ Run on a MacBook Air (Apple silicon, macOS) with the full stack (`dev.sh`) and t
 | **Browser checklist W1–W8 (section 3.1)** | all pass. W8: the only console errors come from a Chrome extension's message channel; the web app has no extension-messaging code |
 | **API checks and EQA (sections 3.2, 3.9)** | 39 classes run, all as expected: [`docs/eqa-analysis/platform-features-eqa.md`](../eqa-analysis/platform-features-eqa.md) |
 | **Optional models (3.3)** | AASIST and SyncNet weights fetched and checksum-verified; with upstream's `AASIST.conf` and `example.avi` in place, `test_aasist.py` + `test_lip_sync.py`: 27 passed, 0 skipped. In the app: a second speech score (AASIST) and lip-sync evidence ("offset +120 ms", matching upstream) |
+| **Measured accuracy, speech (3.7)** | ASVspoof 2019 LA eval, 500 real + 500 spoofed clips: wav2vec2 AUC 0.816, EER 21.4 %, misses 61 % of fakes with 0 false alarms; AASIST AUC 0.999, EER 1.2 % (its training domain); both together EER 0.9 %. [`docs/benchmarks/2026-12-03-audio/report.md`](../benchmarks/2026-12-03-audio/report.md); the audio model card is regenerated from it |
 | **Load test (3.8)** | 50 users × 90 s, two scenarios, 0 failures: [`docs/benchmarks/2026-12-03-load/report.md`](../benchmarks/2026-12-03-load/report.md) |
 | **Docker images (3.4)** | both backend images build and pass `/api/v1/health` in CI (`backend-image-verify`); the full compose stack was not started locally (8 GB free disk) |
 | **Windows (3.6)** | CI job `backend-windows` on `windows-latest`: 71 passed, 9 skipped (ffmpeg is not installed on that runner). Its first run found three Windows bugs, now fixed: peak memory read as 0, `check_parity` reading files in the Windows default encoding, and a path test that assumed `/` |
 
 **Not verified:**
 - **Hosted deployment (3.5):** the Vercel preview of this pull request deployed successfully, but it is protected by the team's Vercel login, so its headers could not be read from outside. Someone with access to the team's Vercel and Render accounts must do 3.5.
-- **Measured accuracy (3.7):** needs a labelled dataset on disk; none is in the repository.
+- **Measured accuracy (3.7), image and face models:** they need labelled image and face datasets on disk. The speech models are measured: see the next row.
 
 ## 3. Manual test procedures (to repeat on another machine)
 

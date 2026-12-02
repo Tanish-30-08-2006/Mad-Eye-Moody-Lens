@@ -38,8 +38,19 @@ export const MEASURED: Record<RegistryKey, MeasuredCard> = {
   },
   "audio": {
     "card": "docs/model-cards/melodymachine--deepfake-audio-detection-v2.md",
-    "benchmark": null,
+    "benchmark": {
+      "dataset": "ASVspoof 2019 LA eval (500 bona fide + 500 spoof, seed 314)",
+      "date": "2026-12-02",
+      "n": 1000,
+      "auc": 0.816062,
+      "eer": 0.21399999999999997,
+      "uncertainRate": 0.008,
+      "falseAlarmRate": 0.0,
+      "missRate": 0.612
+    },
     "robustnessTested": false,
-    "weaknesses": []
+    "weaknesses": [
+      "Called 61 % of fake files “likely real” on ASVspoof 2019 LA eval (500 bona fide + 500 spoof, seed 314)."
+    ]
   }
 };

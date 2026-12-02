@@ -14,7 +14,7 @@
 | Task string | `synthetic_speech` |
 | Input | 16 kHz mono, scored in 4-second windows |
 | Licence | Apache-2.0 |
-| Benchmarked revision | not benchmarked yet |
+| Benchmarked revision | `unpinned` |
 | Live revision | `GET /api/v1/models` (pinned in `.env`, CLAUDE.md "Changing a model") |
 
 ## Intended use
@@ -29,8 +29,20 @@ Real vs synthetic speech (see model card)
 
 ## Evaluation (C1)
 
-Not benchmarked yet. Run `python -m bench --target audio ...` and commit the output to
-`docs/benchmarks/<date>/`; until then the only numbers are the publisher's.
+Latest run: **ASVspoof 2019 LA eval (500 bona fide + 500 spoof, seed 314)**, 2026-12-02, adapter `folder`, 1000 files (500 real, 500 fake). Report: [audio.html](../benchmarks/2026-12-03-audio/audio.html).
+
+| ROC-AUC | EER | TPR @ 1 % FPR | TPR @ 5 % FPR | uncertain | false alarms | misses | latency p50 | peak RSS |
+|---|---|---|---|---|---|---|---|---|
+| 0.816 | 21.4 % | 42.8 % | 75.6 % | 0.8 % | 0.0 % | 61.2 % | 0.11 s | 690 MB |
+
+Bands: ≤ 0.35 likely_real, ≥ 0.65 likely_fake.
+
+Calibration (C2, measured only): expected calibration error 0.309.
+
+### Data sheet
+
+- Dataset: ASVspoof 2019 LA eval (500 bona fide + 500 spoof, seed 314) via adapter `folder`.
+- Terms: whatever the source dataset's licence says; this adapter adds none.
 
 ## Robustness (C3)
 
@@ -40,7 +52,9 @@ Not measured yet (`python -m bench --target audio --perturb default ...`).
 
 **Stated** (models.ts): Music, heavy noise and clips under 0.5 s are unreliable or rejected; new voice-cloning systems may evade it.
 
-**Measured:** none above the thresholds yet (no benchmark run).
+**Measured** (thresholds in `scripts/model_cards.py`):
+
+- Called 61 % of fake files “likely real” on ASVspoof 2019 LA eval (500 bona fide + 500 spoof, seed 314).
 
 ## Ethical considerations
 
