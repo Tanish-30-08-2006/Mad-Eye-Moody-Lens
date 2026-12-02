@@ -185,7 +185,7 @@
 
               <div id="audioFileDropzone" class="dropzone compact-dropzone" tabindex="0">
                 <strong>Drop or choose audio file</strong>
-                <span>WAV, MP3, M4A, WebM, OGG, FLAC &middot; offline speech scan</span>
+                <span>WAV, MP3, M4A, WebM, OGG, FLAC &middot; up to 25 MB and 10 minutes</span>
                 <input id="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg,.flac" />
               </div>
 
@@ -205,11 +205,19 @@
 
                 <div class="audio-report-metrics tabular">
                   <div class="metric-cell">
-                    <span>Confidence</span>
+                    <span>Recording score</span>
                     <strong id="reportConfidence" class="metric-val">—</strong>
                   </div>
                   <div class="metric-cell">
-                    <span>CM Score</span>
+                    <span>Provider confidence</span>
+                    <strong id="reportProviderConfidence" class="metric-val">—</strong>
+                  </div>
+                  <div class="metric-cell">
+                    <span>Max. window score</span>
+                    <strong id="reportPeakScore" class="metric-val">—</strong>
+                  </div>
+                  <div class="metric-cell">
+                    <span id="reportCmLabel">Reported CM</span>
                     <strong id="reportCmScore" class="metric-val">—</strong>
                   </div>
                   <div class="metric-cell">
@@ -229,8 +237,8 @@
                 </div>
 
                 <div class="audio-report-footer">
-                  <span id="reportModelInfo" class="mono">wav2vec 2.0 + AASIST</span>
-                  <span id="reportEngineBadge" class="mono">Local Engine</span>
+                  <span id="reportModelInfo" class="mono"></span>
+                  <span id="reportEngineBadge" class="mono"></span>
                 </div>
               </div>
             </div>

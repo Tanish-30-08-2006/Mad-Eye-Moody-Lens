@@ -2154,8 +2154,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "AUDIO_TRIGGER_DEEP_ANALYSIS") {
-    triggerDeepAnalysis(message.payload || message.durationSec || 30)
-      .then(report => sendResponse({ ok: true, report }))
+    if (message.payload?.clientAnalysisId && !isExtensionPage(sender)) {
+      sendResponse({ ok: false, error: "This action is available only inside the extension." });
+      return false;
+    }
+    const context = {};
+    triggerDeepAnalysis(message.payload || message.durationSec || 30, context)
+      .then(report => sendResponse({ ok: true, report, ...context }))
       .catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }

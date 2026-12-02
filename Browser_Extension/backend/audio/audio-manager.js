@@ -571,7 +571,7 @@ export async function handlePlaybackCaptureFinished(data) {
 // ---------------------------------------------------------------------------
 // Deep Forensic Analysis API (Local GPU Model or ZeroTrue Online Cloud API)
 // ---------------------------------------------------------------------------
-export async function triggerDeepAnalysis(params = 30) {
+export async function triggerDeepAnalysis(params = 30, context = {}) {
   let pcm_b64, sample_rate, duration_sec;
   const historySource = {
     fileName: typeof params?.fileName === "string" ? params.fileName.slice(0, 255) : "",
@@ -579,6 +579,10 @@ export async function triggerDeepAnalysis(params = 30) {
     sourceUrl: params?.audioSource === "Tab capture" ? params.sourceUrl :
       typeof params !== "object" ? _monitoringTab?.url : "",
   };
+  const clientAnalysisId = typeof params?.clientAnalysisId === "string"
+    && /^[0-9a-f-]{36}$/i.test(params.clientAnalysisId) ? params.clientAnalysisId : undefined;
+  const source = { ...historySource, clientAnalysisId };
+  context.clientAnalysisId = clientAnalysisId;
   if (typeof params === "object" && params?.pcm_b64) {
     // Direct audio file payload (from tab playback capture or file drop)
     pcm_b64 = params.pcm_b64;
@@ -622,7 +626,8 @@ export async function triggerDeepAnalysis(params = 30) {
     console.info(`[audio-manager] Dispatching ${durNum}s audio to the Mad-Eye Moody Lens server...`);
     const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg);
     const report = MoodyLens.toAudioReport(result, durNum);
-    await handleDeepAnalysisResult(report, historySource);
+    if (clientAnalysisId) context.serverRevision = serverCfg.updatedAt;
+    await handleDeepAnalysisResult(report, source);
     return report;
   }
 
@@ -656,7 +661,7 @@ export async function triggerDeepAnalysis(params = 30) {
     const timelineMeta = ztRes.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
       ? { category: "POSSIBLE_SYNTHETIC_SPEECH", verdict: "Synthetic Speech" }
       : ztRes.overall_verdict === "CLEAN_SPEECH"
-        ? { category: "LIKELY_NATURAL", verdict: "Verified Genuine" }
+        ? { category: "LIKELY_NATURAL", verdict: "Likely real" }
         : isNoSpeech
           ? { category: "NO_SPEECH", verdict: "No Speech" }
           : isFailed
@@ -699,7 +704,6 @@ export async function triggerDeepAnalysis(params = 30) {
       ],
       flagged_incidents: isSynthetic ? [
         {
-          timestamp_range: `00:00.0 - 00:${String(Math.round(durNum)).padStart(2, "0")}.0`,
           description:     ztRes.signals?.length > 0
             ? ztRes.signals.map(s => s.description || s.category).filter(Boolean).join("; ") || `ZeroTrue classified audio as AI-generated (${probSummary})`
             : `ZeroTrue classified audio as AI-generated (${probSummary})`,
@@ -709,7 +713,7 @@ export async function triggerDeepAnalysis(params = 30) {
       ] : [],
     };
 
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, source);
     return report;
   }
 
@@ -730,7 +734,7 @@ export async function triggerDeepAnalysis(params = 30) {
       reject(new Error("Deep forensic analysis timed out after 90 seconds."));
     }, 90000);
 
-    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource });
+    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource: source });
   });
 
   _ws.send(JSON.stringify({
@@ -748,6 +752,7 @@ export async function triggerDeepAnalysis(params = 30) {
 async function handleDeepAnalysisResult(msg, historySource = {}) {
   const reqId = msg.requestId;
   const pending = reqId && _pendingDeepAnalysisResolvers.get(reqId);
+  if (reqId && !pending) return;
   if (pending) {
     const { reject, timer } = pending;
     clearTimeout(timer);
@@ -774,6 +779,7 @@ async function handleDeepAnalysisResult(msg, historySource = {}) {
   chrome.runtime.sendMessage({
     type:   "AUDIO_DEEP_ANALYSIS_COMPLETE",
     report: msg,
+    clientAnalysisId: (pending?.historySource || historySource).clientAnalysisId,
   }).catch(() => {});
 
   // If synthetic speech incidents were found, record incident in session

@@ -249,23 +249,25 @@ function clock(sec) {
 }
 
 /** Log-odds of genuine vs spoof: the sign convention of anti-spoofing CM scores (positive = genuine). */
-function cmScore(p) {
+export function cmScore(p) {
   const q = Math.min(Math.max(p, 1e-4), 1 - 1e-4);
   return Number(Math.max(-5, Math.min(5, Math.log((1 - q) / q))).toFixed(2));
 }
 
 function windowCategory(p) {
-  if (p >= BAND_HIGH) return ["POSSIBLE_SYNTHETIC_SPEECH", "Synthetic Speech"];
-  if (p <= BAND_LOW) return ["LIKELY_NATURAL", "Verified Genuine"];
+  if (p >= BAND_HIGH) return ["POSSIBLE_SYNTHETIC_SPEECH", "Likely synthetic"];
+  if (p <= BAND_LOW) return ["LIKELY_NATURAL", "Likely real"];
   return ["UNCERTAIN", "Uncertain"];
 }
 
 /** AnalysisResult (audio) -> the deep forensic report shape used by the side panel. */
 export function toAudioReport(result, durationSec) {
-  const segments = result.segments || [];
-  const timeline = segments.map((s, i) => {
+  const segments = Array.isArray(result.segments) ? result.segments : [];
+  const timeline = segments.flatMap((s, i) => {
+    if (!s || !Number.isFinite(s.start) || !Number.isFinite(s.end) || s.start < 0 || s.end <= s.start
+      || !Number.isFinite(s.fake_probability) || s.fake_probability < 0 || s.fake_probability > 1) return [];
     const [category, verdict] = windowCategory(s.fake_probability);
-    return {
+    return [{
       window_index: i,
       start_sec: s.start,
       end_sec: s.end,
@@ -276,7 +278,7 @@ export function toAudioReport(result, durationSec) {
       p_spoof: s.fake_probability,
       p_bonafide: 1 - s.fake_probability,
       cm_score: cmScore(s.fake_probability),
-    };
+    }];
   });
   const flagged = timeline.filter(w => w.category === "POSSIBLE_SYNTHETIC_SPEECH");
   const overall = {
@@ -287,7 +289,7 @@ export function toAudioReport(result, durationSec) {
     source: PROVIDER_NAME,
     duration_sec: result.details?.duration_s ?? durationSec,
     overall_verdict: overall,
-    verdict_label: { likely_fake: "Synthetic Speech Detected", likely_real: "Verified Genuine Speech" }[result.verdict]
+    verdict_label: { likely_fake: "Likely synthetic", likely_real: "Likely real" }[result.verdict]
       || "Inconclusive",
     incidents_count: flagged.length,
     analyzed_windows: timeline.length,
@@ -299,7 +301,7 @@ export function toAudioReport(result, durationSec) {
     timeline,
     flagged_incidents: flagged.map(w => ({
       timestamp_range: w.timestamp_range,
-      description: `Synthetic speech probability ${(w.p_spoof * 100).toFixed(1)}% in this 4-second window`,
+      description: `Synthetic speech score ${(w.p_spoof * 100).toFixed(1)}% in this window`,
       max_spoof: w.p_spoof,
       min_cm: w.cm_score,
     })),

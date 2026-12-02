@@ -752,6 +752,8 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 // ─────────────────────────────────────────────────────────────────────────────
 
 function clearAudioReport() {
+  currentAudioUpload?.controller.abort();
+  currentAudioUpload = null;
   const reportCard = $("audioReportCard");
   const banner = $("audioForensicStatusBanner");
   if (reportCard) reportCard.style.display = "none";
@@ -763,11 +765,23 @@ function clearAudioReport() {
   }
 }
 
+let currentAudioUpload = null;
+window.addEventListener("pagehide", clearAudioReport);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !currentAudioUpload || currentAudioUpload.pcm) return;
+  const audioSettings = ["audioEngineMode", "zeroTrueApiKey", "moodyLensUpdatedAt", "audioServerUrl", "audioServerToken"];
+  if (audioSettings.some(key => Object.hasOwn(changes, key))) {
+    clearAudioReport();
+    showPlaybackCaptureError("Audio provider settings changed. Select the file again to analyze it.");
+  }
+});
+
 function showPlaybackCaptureUI(visible) {
   const box = $("playbackLiveBox");
   if (!box) return;
+  const enteringCapture = visible && box.style.display !== "block";
   box.style.display = visible ? "block" : "none";
-  if (visible) {
+  if (enteringCapture) {
     switchTab("subPaneAudio");
     clearAudioReport();
     const pill = $("audioForensicPill");
@@ -796,298 +810,97 @@ function showPlaybackCaptureError(msg) {
   }
 }
 
-function renderCompleteAudioReport(rep) {
-  if (!rep) return;
+const audioVerdictStyles = {
+  "Likely synthetic": ["bad", "!"],
+  "Likely real": ["good", "✓"],
+  "Inconclusive": ["warn", "?"],
+  "No speech": ["muted", "—"],
+  "Analysis unavailable": ["bad", "×"],
+};
+
+async function renderCompleteAudioReport(rep, upload = null) {
+  const { audioReportView, formatAudioScore, SAMPLE_RATE } = await import("./audio/audio-report.mjs");
+  if (upload !== currentAudioUpload) return;
+  const view = audioReportView(rep, upload?.pcm);
+  const [tone, icon] = audioVerdictStyles[view.label];
   switchTab("subPaneAudio");
   showPlaybackCaptureUI(false);
-  const banner = $("audioForensicStatusBanner");
-  if (banner) banner.style.display = "none";
+  $("audioForensicStatusBanner").style.display = "none";
+  $("audioForensicPill").textContent = view.label;
+  $("audioForensicPill").className = "pill " + tone;
+  $("reportVerdictBanner").className = "verdict-banner verdict-banner--" + tone;
+  $("reportVerdictIcon").textContent = icon;
+  $("reportVerdictTitle").textContent = view.label;
+  $("reportVerdictTitle").className = "verdict-title tone-" + tone;
+  $("reportVerdictSub").textContent = "Recording verdict supplied by " + view.provider;
+  $("reportConfidence").textContent = formatAudioScore(view.score);
+  $("reportProviderConfidence").textContent = formatAudioScore(view.confidence);
+  $("reportPeakScore").textContent = formatAudioScore(view.peak);
+  $("reportCmLabel").textContent = view.derivedCm ? "Min. derived CM" : "Reported CM";
+  $("reportCmScore").textContent = view.cm === null ? "Unavailable" : view.cm.toFixed(2);
+  $("reportDuration").textContent = view.duration === null ? "Unavailable" : view.duration + " s";
+  $("reportLatency").textContent = view.latency === null ? "Unavailable" : view.latency + " ms";
+  $("reportExplanationText").textContent = "Detector scores estimate synthetic speech. " + view.temporalNote;
+  $("reportModelInfo").textContent = view.model;
+  $("reportEngineBadge").textContent = view.provider;
 
-  const pill = $("audioForensicPill");
-  const reportCard = $("audioReportCard");
-  if (!reportCard) return;
-
-  const isFailed = rep.status === "error"
-    || rep.overall_verdict === "ANALYSIS_FAILED"
-    || rep.verdict === "analysis_failed";
-  const isFake = !isFailed && (
-    rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
-    || rep.verdict === "likely_ai"
-    || (rep.incidents_count > 0
-      && rep.overall_verdict !== "CLEAN_SPEECH"
-      && rep.overall_verdict !== "NO_SPEECH"
-      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
-      && rep.overall_verdict !== "UNCERTAIN")
-  );
-  const isNoSpeech = !isFailed && !isFake && (
-    rep.overall_verdict === "NO_SPEECH"
-    || rep.verdict === "no_speech"
-    || (rep.analyzed_windows === 0
-      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
-      && rep.overall_verdict !== "UNCERTAIN"
-      && rep.verdict !== "uncertain"
-      && rep.verdict !== "inconclusive")
-  );
-  const isGenuine = !isFailed && !isFake && !isNoSpeech && (rep.overall_verdict === "CLEAN_SPEECH" || rep.verdict === "likely_human");
-  const isInconclusive = !isFailed && !isFake && !isNoSpeech && !isGenuine;
-
-  let maxSpoof = null;
-  let minCm = null;
-  let sumCm = 0;
-  let activeCmCount = 0;
-  let activeCount = 0;
-  if (Array.isArray(rep.timeline)) {
-    for (const w of rep.timeline) {
-      if (w.is_speech) {
-        activeCount++;
-        if (typeof w.p_spoof === "number" && Number.isFinite(w.p_spoof)) {
-          if (maxSpoof === null || w.p_spoof > maxSpoof) maxSpoof = w.p_spoof;
-        }
-        if (typeof w.cm_score === "number" && Number.isFinite(w.cm_score)) {
-          if (minCm === null || w.cm_score < minCm) minCm = w.cm_score;
-          sumCm += w.cm_score;
-          activeCmCount++;
-        }
-      }
-    }
+  const incidents = $("reportIncidentsList");
+  incidents.replaceChildren();
+  incidents.style.display = view.suspicious.length ? "block" : "none";
+  for (const window of view.suspicious) {
+    const line = document.createElement("p");
+    line.textContent = (window.start / SAMPLE_RATE).toFixed(2) + "–"
+      + (window.end / SAMPLE_RATE).toFixed(2) + " s · " + formatAudioScore(window.score);
+    incidents.append(line);
   }
-  const avgCm = activeCmCount > 0 ? sumCm / activeCmCount : null;
-  const topLevelCm = typeof rep.cm_score === "number" && Number.isFinite(rep.cm_score) ? rep.cm_score : null;
-  const effectiveMinCm = minCm !== null ? minCm : topLevelCm;
-  const effectiveAvgCm = avgCm !== null ? avgCm : topLevelCm;
-
-  const verdictBanner = $("reportVerdictBanner");
-  const verdictIcon   = $("reportVerdictIcon");
-  const verdictTitle  = $("reportVerdictTitle");
-  const verdictSub    = $("reportVerdictSub");
-  const confEl        = $("reportConfidence");
-  const cmEl          = $("reportCmScore");
-  const durEl         = $("reportDuration");
-  const latEl         = $("reportLatency");
-  const expEl         = $("reportExplanationText");
-  const incListEl     = $("reportIncidentsList");
-  const modelInfoEl   = $("reportModelInfo");
-
-  const isZeroTrue = rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue");
-
-  if (isFailed) {
-    pill.textContent = "Analysis Failed";
-    pill.className = "pill bad";
-    verdictBanner.className = "verdict-banner verdict-banner--bad";
-    verdictIcon.textContent = "×";
-    verdictTitle.textContent = "AUDIO ANALYSIS FAILED";
-    verdictTitle.className = "verdict-title tone-bad";
-    verdictSub.textContent = rep.verdict_label || "The analysis provider could not complete audio evaluation";
-
-    confEl.textContent = "Unavailable";
-    confEl.className = "metric-val tone-muted";
-    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.className = "metric-val tone-muted";
-    expEl.replaceChildren(document.createTextNode("Audio analysis did not complete successfully. Verify your provider configuration and try scanning again."));
-    incListEl.style.display = "none";
-    incListEl.replaceChildren();
-  } else if (isFake) {
-    pill.textContent = "Synthetic Voice";
-    pill.className = "pill bad";
-    verdictBanner.className = "verdict-banner verdict-banner--bad";
-    verdictIcon.textContent = "!";
-    verdictTitle.textContent = "SYNTHETIC / AI-GENERATED AUDIO";
-    verdictTitle.className = "verdict-title tone-bad";
-    verdictSub.textContent = rep.incidents_count > 0
-      ? `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`
-      : "Provider detected synthetic speech patterns";
-
-    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
-      ? rep.confidence
-      : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
-        ? rep.ai_probability
-        : (maxSpoof !== null ? maxSpoof : null));
-    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Synthetic` : "Unavailable";
-    confEl.className = "metric-val tone-bad";
-
-    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.className = effectiveMinCm !== null ? "metric-val tone-bad" : "metric-val tone-muted";
-
-    expEl.replaceChildren();
-    if (isZeroTrue) {
-      const pfx = document.createTextNode("ZeroTrue Online API detected ");
-      const st = document.createElement("strong");
-      st.textContent = "AI-generated voice patterns";
-      const sfx = document.createTextNode(". Acoustic phase continuity and spectral signatures indicate synthetic speech generation.");
-      expEl.append(pfx, st, sfx);
-    } else {
-      const pfx = document.createTextNode("Local wav2vec 2.0 XLSR-300M + AASIST neural model detected ");
-      const st = document.createElement("strong");
-      st.textContent = "synthetic speech markers";
-      const sfx = document.createTextNode(". Anomalous spectral phase signatures drove the countermeasure (CM) score negative.");
-      expEl.append(pfx, st, sfx);
-    }
-
-    if (Array.isArray(rep.flagged_incidents) && rep.flagged_incidents.length > 0) {
-      incListEl.style.display = "block";
-      incListEl.replaceChildren();
-      const header = document.createElement("div");
-      header.className = "incidents-heading";
-      header.textContent = "Flagged Suspicious Passages:";
-      const ul = document.createElement("ul");
-      ul.className = "incidents-list";
-      for (const inc of rep.flagged_incidents) {
-        const li = document.createElement("li");
-        const strong = document.createElement("strong");
-        strong.textContent = `[${inc.timestamp_range || "00:00"}] `;
-        li.append(strong, document.createTextNode(String(inc.description || "")));
-        ul.append(li);
-      }
-      incListEl.append(header, ul);
-    } else {
-      incListEl.style.display = "none";
-      incListEl.replaceChildren();
-    }
-  } else if (isNoSpeech) {
-    pill.textContent = "Low Audio";
-    pill.className = "pill muted";
-    verdictBanner.className = "verdict-banner verdict-banner--muted";
-    verdictIcon.textContent = "—";
-    verdictTitle.textContent = "NO ACTIVE SPEECH DETECTED";
-    verdictTitle.className = "verdict-title tone-muted";
-    verdictSub.textContent = "Audio contained silence, noise, or sound without detectable human speech";
-
-    confEl.textContent = "Unavailable";
-    confEl.className = "metric-val tone-muted";
-    cmEl.textContent = "N/A";
-    cmEl.className = "metric-val tone-muted";
-    expEl.replaceChildren(document.createTextNode("Audio did not contain sufficient voice energy for anti-spoofing feature extraction."));
-    incListEl.style.display = "none";
-    incListEl.replaceChildren();
-  } else if (isInconclusive) {
-    pill.textContent = "Inconclusive";
-    pill.className = "pill warn";
-    verdictBanner.className = "verdict-banner verdict-banner--warn";
-    verdictIcon.textContent = "?";
-    verdictTitle.textContent = "INCONCLUSIVE AUDIO VERDICT";
-    verdictTitle.className = "verdict-title tone-warn";
-    verdictSub.textContent = "Audio signals were ambiguous or confidence was insufficient for classification";
-
-    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
-      ? rep.confidence
-      : null;
-    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% (Uncertain)` : "Unavailable";
-    confEl.className = "metric-val tone-warn";
-    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.className = effectiveMinCm !== null ? "metric-val tone-warn" : "metric-val tone-muted";
-    expEl.replaceChildren(document.createTextNode("The detection engine could not reach a high-confidence determination. Recommend manual inspection or gathering additional audio."));
-    incListEl.style.display = "none";
-    incListEl.replaceChildren();
-  } else {
-    // Verified Genuine
-    pill.textContent = "Verified Genuine";
-    pill.className = "pill good";
-    verdictBanner.className = "verdict-banner verdict-banner--good";
-    verdictIcon.textContent = "✓";
-    verdictTitle.textContent = "VERIFIED GENUINE AUDIO";
-    verdictTitle.className = "verdict-title tone-good";
-    verdictSub.textContent = rep.analyzed_windows > 1
-      ? `All ${rep.analyzed_windows} speech segments verified as authentic human voice`
-      : "Speech evaluated as authentic human voice";
-
-    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
-      ? rep.confidence
-      : (typeof rep.human_probability === "number" && Number.isFinite(rep.human_probability)
-        ? rep.human_probability
-        : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
-          ? (1 - rep.ai_probability)
-          : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null)));
-    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Authentic` : "Unavailable";
-    confEl.className = "metric-val tone-good";
-
-    cmEl.textContent = effectiveAvgCm !== null
-      ? (effectiveAvgCm >= 0 ? `+${effectiveAvgCm.toFixed(2)}` : effectiveAvgCm.toFixed(2))
-      : "N/A";
-    cmEl.className = effectiveAvgCm !== null ? "metric-val tone-good" : "metric-val tone-muted";
-
-    expEl.replaceChildren();
-    if (isZeroTrue) {
-      const pfx = document.createTextNode("ZeroTrue Online API verified this audio as ");
-      const st = document.createElement("strong");
-      st.textContent = "authentic human speech";
-      const sfx = document.createTextNode(". Organic acoustic distribution confirmed.");
-      expEl.append(pfx, st, sfx);
-    } else {
-      const pfx = document.createTextNode("Acoustic feature analysis passed verification criteria. Vocal tract resonance and spectro-temporal phase graphs show organic human speech patterns.");
-      expEl.append(pfx);
-    }
-    incListEl.style.display = "none";
-    incListEl.replaceChildren();
-  }
-
-  durEl.textContent = `${rep.duration_sec ?? 0}s`;
-  latEl.textContent = `${rep.processing_time_ms || 0} ms`;
-  if (modelInfoEl && rep.model_name) modelInfoEl.textContent = rep.model_name;
-
-  const engineBadge = $("reportEngineBadge");
-  if (engineBadge) {
-    engineBadge.textContent = isZeroTrue ? "ZeroTrue Cloud API" : "Local Engine (CUDA)";
-  }
-
-  reportCard.style.display = "block";
+  $("audioReportCard").style.display = "block";
 }
 
 async function processSharedAudioFile(file) {
   if (!file) return;
-  const validExts = [".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac", ".aac"];
-  const name = file.name.toLowerCase();
-  if (!file.type.startsWith("audio/") && !validExts.some(ext => name.endsWith(ext))) {
-    showPlaybackCaptureError("Selected file is not an audio file (.wav, .mp3, .m4a, .webm).");
-    return;
-  }
-
   clearAudioReport();
+  showPlaybackCaptureUI(false);
+  const upload = { id: crypto.randomUUID(), controller: new AbortController() };
+  currentAudioUpload = upload;
+  const { signal } = upload.controller;
   const pill = $("audioForensicPill");
   const banner = $("audioForensicStatusBanner");
-  if (pill) {
-    pill.textContent = "● ANALYZING";
-    pill.className = "pill good";
-  }
-  if (banner) {
-    banner.style.display = "block";
-    banner.className = "playback-status-banner status-banner--info";
-    banner.replaceChildren();
-    const strong = document.createElement("strong");
-    strong.textContent = `Analyzing "${file.name}"…`;
-    const br = document.createElement("br");
-    const span = document.createElement("span");
-    span.textContent = "Decoding stream and extracting acoustic embeddings…";
-    banner.append(strong, br, span);
-  }
+  pill.textContent = "Analyzing";
+  pill.className = "pill muted";
+  banner.style.display = "block";
+  banner.className = "playback-status-banner status-banner--info";
+  banner.textContent = "Decoding and analyzing the selected audio…";
 
   try {
-    const arrayBuffer = await file.arrayBuffer();
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-    const pcm = audioBuffer.getChannelData(0);
-
-    let binary = "";
-    const bytes = new Uint8Array(pcm.buffer);
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i += 8192) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, len)));
-    }
-    const pcm_b64 = btoa(binary);
-    const durSec = Number((pcm.length / 16000).toFixed(2));
-    const rep = await send({
+    const { decodeAudioFile, encodeAudioPcm } = await import("./audio/audio-file.mjs");
+    const { SAMPLE_RATE } = await import("./audio/audio-report.mjs");
+    const pcm = await decodeAudioFile(file, signal);
+    signal.throwIfAborted();
+    const response = await send({
       type: "AUDIO_TRIGGER_DEEP_ANALYSIS",
-      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec, fileName: file.name }
+      payload: {
+        clientAnalysisId: upload.id, pcm_b64: encodeAudioPcm(pcm), sample_rate: SAMPLE_RATE,
+        duration_sec: pcm.length / SAMPLE_RATE, fileName: file.name,
+      },
     });
-
-    if (rep?.ok && rep.report) renderCompleteAudioReport(rep.report);
-    else throw new Error(rep?.error || "Audio analysis returned empty result.");
-  } catch (err) {
-    showPlaybackCaptureError(err.message);
+    if (signal.aborted) return;
+    if (!response?.ok) throw new Error(response?.error || "Audio analysis returned no result.");
+    if (response.clientAnalysisId !== upload.id || !response.report) {
+      throw new Error("The audio report could not be matched to this file.");
+    }
+    upload.pcm = pcm;
+    upload.serverRevision = response.serverRevision;
+    await renderCompleteAudioReport(response.report, upload);
+  } catch (error) {
+    if (!signal.aborted) showPlaybackCaptureError(error.message);
   }
 }
 
 $("audioFileInput")?.addEventListener("change", () => {
-  if ($("audioFileInput").files?.length) processSharedAudioFile($("audioFileInput").files[0]);
+  const input = $("audioFileInput");
+  const file = input.files?.[0];
+  input.value = "";
+  if (file) processSharedAudioFile(file);
 });
 
 const audioDropzone = $("audioFileDropzone");
@@ -1104,11 +917,12 @@ if (audioDropzone) {
 $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
   const btn = $("btnStartPlaybackCapture");
   btn.disabled = true;
+  clearAudioReport();
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (currentAudioUpload) return;
     if (!tab?.id) throw new Error("Could not find active tab.");
 
-    clearAudioReport();
     if ($("playbackProgressBar")) $("playbackProgressBar").style.width = "0%";
     if ($("playbackTimerText")) $("playbackTimerText").textContent = "0.0s / 30s";
     if ($("playbackSpeechIndicator")) {
@@ -1120,7 +934,7 @@ $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
     const res = await send({ type: "AUDIO_START_PLAYBACK_CAPTURE", tabId: tab.id, maxDurationSec: 30 });
     if (!res || !res.ok) throw new Error(res?.error || "Could not start capture.");
   } catch (err) {
-    showPlaybackCaptureError(err.message);
+    if (!currentAudioUpload) showPlaybackCaptureError(err.message);
   } finally {
     btn.disabled = false;
   }
@@ -1133,7 +947,7 @@ $("btnStopAndAnalyzePlayback")?.addEventListener("click", async () => {
   try {
     await send({ type: "AUDIO_STOP_PLAYBACK_CAPTURE", reason: "manual_stop" });
   } catch (err) {
-    showPlaybackCaptureError(err.message);
+    if (!currentAudioUpload) showPlaybackCaptureError(err.message);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1141,6 +955,7 @@ $("btnStopAndAnalyzePlayback")?.addEventListener("click", async () => {
 
 // Runtime message listener for playback progress and analysis events
 chrome.runtime.onMessage.addListener(msg => {
+  if (currentAudioUpload) return;
   if (msg.type === "PLAYBACK_AUDIO_STARTED") {
     clearAudioReport();
     showPlaybackCaptureUI(true);
@@ -1177,13 +992,15 @@ chrome.runtime.onMessage.addListener(msg => {
       banner.className = "playback-status-banner status-banner--info";
       banner.replaceChildren();
       const strong = document.createElement("strong");
-      strong.textContent = "Executing GPU neural analysis (wav2vec 2.0 + AASIST)…";
+      strong.textContent = "Analyzing captured audio…";
       banner.append(strong);
     }
   }
 
-  if (msg.type === "AUDIO_DEEP_ANALYSIS_COMPLETE" && msg.report) {
-    renderCompleteAudioReport(msg.report);
+  if (msg.type === "AUDIO_DEEP_ANALYSIS_COMPLETE" && !msg.clientAnalysisId && msg.report) {
+    renderCompleteAudioReport(msg.report).catch(error => {
+      if (!currentAudioUpload) showPlaybackCaptureError(error.message);
+    });
   }
 
   if (msg.type === "PLAYBACK_CAPTURE_CANCELLED") {
