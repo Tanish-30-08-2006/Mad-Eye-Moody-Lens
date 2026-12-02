@@ -1,0 +1,6 @@
+# D1 ONNX Runtime + int8 (docs/features/04-performance.md). Workers only: the API never imports them.
+# onnxruntime runs the exported models (MML_ONNX_MODELS); optimum exports and quantises them
+# (python -m scripts.export_onnx). Both MIT. Versions as tested on the laptop (torch 2.15,
+# transformers 4.57): pip resolved them without changing either.
+onnxruntime==1.32.0
+optimum[onnxruntime]==2.1.0
