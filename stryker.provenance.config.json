@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "tap",
+  "coverageAnalysis": "off",
+  "plugins": [
+    "@stryker-mutator/tap-runner"
+  ],
+  "reporters": [
+    "clear-text",
+    "json",
+    "html"
+  ],
+  "concurrency": 4,
+  "timeoutMS": 3000,
+  "timeoutFactor": 2,
+  "mutator": {
+    "excludedMutations": [
+      "StringLiteral"
+    ]
+  },
+  "cleanTempDir": true,
+  "files": [
+    "Browser_Extension/**/*",
+    "functional-ui-models-backend/frontend/**/*",
+    "!**/node_modules/**/*",
+    "!**/reports/**/*",
+    "!**/.stryker-tmp/**/*"
+  ],
+  "mutate": [
+    "Browser_Extension/frontend/provenance/provenance-core.js"
+  ],
+  "tap": {
+    "testFiles": [
+      "Browser_Extension/backend/tests/provenance-*.test.mjs"
+    ]
+  },
+  "jsonReporter": {
+    "fileName": "reports/provenance/mutation.json"
+  },
+  "htmlReporter": {
+    "fileName": "reports/provenance/mutation.html"
+  },
+  "disableTypeChecks": false
+}

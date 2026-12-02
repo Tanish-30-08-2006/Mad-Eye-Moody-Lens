@@ -1,0 +1,20 @@
+Linux 6.18.64 x86_64
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+Python 3.12.14
+v24.22.3
+npm 11.19.1
+@stryker-mutator/core 10.1.1
+@stryker-mutator/tap-runner 10.1.1
+mutmut 3.9.0
+pytest 9.2.0
+fork True
+torch installed False

@@ -1,0 +1,11 @@
+mutants/
+.stryker-tmp/
+reports/
+node_modules
+.venv/
+.venv-mutation/
+__pycache__/
+.pytest_cache/
+*.bak
+*.backup
+*~
