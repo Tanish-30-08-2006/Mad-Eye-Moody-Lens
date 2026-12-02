@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
+import {
+  analyzeAudio,
+  analyzeBitMindImage,
+  analyzeBitMindVideo,
+  analyzeImage,
+  analyzeZeroTrueAudio,
+  AnalysisResult,
+  MediaType,
+  startVideoJob,
+} from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
 import { Footer, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
@@ -38,6 +47,7 @@ import { useHistory } from "./hooks/useHistory";
 import { useJobPolling } from "./hooks/useJobPolling";
 import { useModels } from "./hooks/useModels";
 import { callExternalProvider, ExternalAnalysisResult } from "./services/externalProvider";
+import { submitBitMindMedia } from "./services/bitmind";
 import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
 
 export default function App() {
@@ -269,6 +279,33 @@ export default function App() {
     }
   };
 
+  const submitBitMind = async (mediaType: MediaType, file: File, rawKey: string) => {
+    if (phase.stage !== "idle" || externalBusy) return;
+    setError(null);
+    setResult(null);
+    setExternalResult(null);
+    setFileName(file.name);
+    setResultFile(file);
+    setPhase({ stage: "uploading", fraction: 0 });
+    try {
+      const normalized = await submitBitMindMedia(
+        mediaType,
+        file,
+        rawKey,
+        { image: analyzeBitMindImage, video: analyzeBitMindVideo },
+        (fraction) => {
+          setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
+        }
+      );
+      setExternalResult(normalized);
+      setPhase({ stage: "idle" });
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase({ stage: "idle" });
+    }
+  };
+
   const openSettings = (invitation?: string) => {
     setInvitationMessage(invitation || null);
     setModalOpen(true);
@@ -357,6 +394,8 @@ export default function App() {
                 backendState={state}
                 onSubmit={submit}
                 onZeroTrueSubmit={submitZeroTrueAudio}
+                onBitMindSubmit={submitBitMind}
+                onClearError={() => setError(null)}
                 externalConfig={externalProvider.config}
                 isExternalConfigured={externalProvider.isConfigured}
                 onExternalSubmit={submitExternal}
@@ -369,7 +408,7 @@ export default function App() {
                     <ExternalResultCard
                       result={externalResult}
                       fileName={fileName}
-                      onAnalyseNative={() => resultFile && submit("image", resultFile)}
+                      onAnalyseNative={() => resultFile && submit(externalResult.mediaType ?? "image", resultFile)}
                     />
                   )}
                 </div>

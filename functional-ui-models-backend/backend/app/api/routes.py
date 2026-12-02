@@ -34,7 +34,7 @@ from app.schemas import (
     JobStatus,
     ModelInfo,
 )
-from app.services import dispatch, duplicate_detector, heartbeat, jobs, results, zerotrue_audio
+from app.services import bitmind, dispatch, duplicate_detector, heartbeat, jobs, results, zerotrue_audio
 
 router = APIRouter(prefix="/api/v1")
 
@@ -109,18 +109,53 @@ async def analyze_audio(request: Request, file: UploadFile = File(...)) -> Analy
     return await _analyse_sync(request, file, "audio")
 
 
+def _validate_provider_key(raw_key: str, provider: str) -> str:
+    key = raw_key.strip()
+    if not key or len(key) > 512 or "\n" in key or "\r" in key:
+        raise AnalysisError(f"Enter a valid {provider} API key.", 422)
+    return key
+
+
+@router.post("/analyze/image/bitmind", tags=["analysis"], responses=ERRORS)
+async def analyze_image_bitmind(
+    request: Request, file: UploadFile = File(...), x_bitmind_key: str = Header(default="")
+) -> dict:
+    """Send a user-selected image and per-request key to BitMind Oracle."""
+    key = _validate_provider_key(x_bitmind_key, "BitMind")
+    await run_in_threadpool(check_rate_limit, request, "fast")
+    saved = await save_upload(file, "image")
+    try:
+        return await run_in_threadpool(bitmind.analyze_image, saved, key)
+    finally:
+        if os.path.exists(saved.path):
+            os.remove(saved.path)
+
+
 @router.post("/analyze/audio/zerotrue", tags=["analysis"], responses=ERRORS)
 async def analyze_audio_zerotrue(
     request: Request, file: UploadFile = File(...), x_zerotrue_key: str = Header(default="")
 ) -> dict:
     """Send a user-selected audio file and per-request key to ZeroTrue."""
-    key = x_zerotrue_key.strip()
-    if not key or len(key) > 512 or "\n" in key or "\r" in key:
-        raise AnalysisError("Enter a valid ZeroTrue API key.", 422)
+    key = _validate_provider_key(x_zerotrue_key, "ZeroTrue")
     await run_in_threadpool(check_rate_limit, request, "fast")
     saved = await save_upload(file, "audio")
     try:
         return await run_in_threadpool(zerotrue_audio.analyze, saved, key)
+    finally:
+        if os.path.exists(saved.path):
+            os.remove(saved.path)
+
+
+@router.post("/analyze/video/bitmind", tags=["analysis"], responses=ERRORS)
+async def analyze_video_bitmind(
+    request: Request, file: UploadFile = File(...), x_bitmind_key: str = Header(default="")
+) -> dict:
+    """Send a user-selected video and per-request key to BitMind Oracle."""
+    key = _validate_provider_key(x_bitmind_key, "BitMind")
+    await run_in_threadpool(check_rate_limit, request, "video")
+    saved = await save_upload(file, "video")
+    try:
+        return await run_in_threadpool(bitmind.analyze_video, saved, key)
     finally:
         if os.path.exists(saved.path):
             os.remove(saved.path)

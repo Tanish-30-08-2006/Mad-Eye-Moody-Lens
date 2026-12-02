@@ -10,6 +10,8 @@
  * - If the remote endpoint does not permit browser CORS, a friendly, actionable error is shown.
  */
 
+import type { MediaType } from "../api/client.ts";
+
 export type AuthType = "none" | "bearer" | "header";
 export type ImageTransport = "multipart" | "base64_json" | "binary" | "url_json";
 export type ExternalVerdict = "likely_ai" | "likely_not_ai" | "uncertain" | "inconclusive";
@@ -41,6 +43,7 @@ export interface ExternalProviderConfig {
 export interface ExternalAnalysisResult {
   providerName: string;
   endpoint: string;
+  mediaType?: MediaType;
   model: string;
   isAI: boolean | null;
   verdict: ExternalVerdict;

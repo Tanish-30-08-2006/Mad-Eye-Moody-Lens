@@ -20,8 +20,8 @@ const VERDICT_DETAILS: Record<
   likely_not_ai: {
     band: "likely_real",
     short: "LIKELY REAL",
-    title: "Likely authentic image",
-    description: "The external AI model detected photographic sensor patterns consistent with camera-captured media.",
+    title: "Likely authentic media",
+    description: "The external AI model detected natural patterns consistent with authentic camera-captured media.",
   },
   uncertain: {
     band: "uncertain",

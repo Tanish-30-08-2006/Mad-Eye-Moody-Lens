@@ -225,6 +225,8 @@ type Progress = (fraction: number) => void;
 
 export const analyzeImage = (f: File, p?: Progress) =>
   upload<AnalysisResult>("/api/v1/analyze/image", f, p);
+export const analyzeBitMindImage = (f: File, apiKey: string, p?: Progress) =>
+  upload<unknown>("/api/v1/analyze/image/bitmind", f, p, { "X-BitMind-Key": apiKey });
 export const analyzeAudio = (f: File, p?: Progress) =>
   upload<AnalysisResult>("/api/v1/analyze/audio", f, p);
 export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress) =>
@@ -232,6 +234,8 @@ export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress) =>
 /** 202 Accepted — poll getJob() until status is done or failed. */
 export const startVideoJob = (f: File, p?: Progress) =>
   upload<JobStatus>("/api/v1/analyze/video", f, p);
+export const analyzeBitMindVideo = (f: File, apiKey: string, p?: Progress) =>
+  upload<unknown>("/api/v1/analyze/video/bitmind", f, p, { "X-BitMind-Key": apiKey });
 
 export const getJob = (id: string) => getJson<JobStatus>(`/api/v1/jobs/${encodeURIComponent(id)}`);
 export const getAnalysis = (id: string) =>
