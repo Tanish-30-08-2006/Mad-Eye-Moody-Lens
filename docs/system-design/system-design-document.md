@@ -2,213 +2,241 @@
 
 **Project:** Mad-Eye Moody Lens  
 **Course:** DA-IICT IT314 Software Engineering  
-**Version:** 2.1 (Engineering Submission)  
-**Date:** November 2026  
+**Version:** 2.2 (Engineering Submission)  
+**Date:** December 2026  
 **Authors:** Student Engineering Team  
 
 ---
 
 ## 1. Introduction and Project Purpose
 
-Mad-Eye Moody Lens is an automated digital forensics web platform developed for the DA-IICT IT314 Software Engineering course. The system helps users evaluate whether an uploaded image, audio clip, or video appears authentic or synthetically generated and manipulated by AI.
+Mad-Eye Moody Lens is a digital forensics platform that helps users examine digital media and identify possible signs of AI generation, manipulation, or file-level inconsistency.
 
-With the widespread availability of generative diffusion models, facial manipulation tools, and synthetic speech synthesis, verifying media authenticity has become a practical challenge. Our goal was to build a multi-modal verification tool under realistic student engineering constraints:
+The application brings media analysis and file-inspection utilities together in one place.
 
-* **Pretrained Models Only:** We do not train custom neural networks. We integrate established, open-source pretrained models (Swin Transformer, EfficientNet-B0, and Wav2Vec2) behind uniform software interfaces. Model outputs provide probabilistic forensic indicators rather than absolute proof of authenticity.
-* **CPU-Centric Execution:** The system is designed to run in standard CPU environments without requiring dedicated GPU infrastructure.
-* **Temporary Media Handling:** Uploaded media files are stored in a temporary upload directory while being processed. The persistent database does not store raw media bytes; it records analytical results (verdicts, probabilities, model identification, timestamps, and task-specific score breakdowns) and job tracking records.
-* **Zero-Login Public Access:** The core application operates on the current main branch as an open utility without mandatory user accounts, registration, or sign-in barriers.
+### Design Goals
+
+- **Accessible:** Make file examination straightforward for users.
+- **Modular:** Keep major features organized by responsibility.
+- **Privacy-conscious:** Process suitable forensic utilities directly in the browser.
+- **Practical:** Use background processing for analysis tasks that take longer.
+- **Understandable:** Present results in a clear form that users can review.
 
 ---
 
 ## 2. System Overview and Main Features
 
-The system combines server-side model inference with browser-local forensic utilities across three primary media types:
+The platform has two main groups of features.
 
-```
-+-----------------------------------------------------------------------------------+
-|                              MAD-EYE MOODY LENS                                   |
-+-----------------------------------------------------------------------------------+
-|  1. Image Analysis       |  2. Audio Analysis       |  3. Video Analysis          |
-|  - Synthetic image check |  - Sliding audio windows |  - Sampled frame analysis   |
-|  - Face manipulation     |  - Speech model scoring  |  - Face & audio inspection  |
-|  - Grad-CAM heatmap      |  - Segment timeline      |  - Asynchronous background  |
-+--------------------------+--------------------------+-----------------------------+
-|  4. Batch Duplicate      |  5. SHA-256 Utility      |  6. EXIF Metadata Viewer    |
-|  - Exact SHA-256 matches |  - Web Crypto API        |  - Browser-local parsing    |
-|  - Visual pHash matches  |  - Side-by-side compare  |  - GPS coordinate mapping   |
-|  - Downloadable PDF      |  - Manifest verification |  - Map link generation      |
-+-----------------------------------------------------------------------------------+
-```
+### 2.1 Media Analysis
 
-### 2.1 Media Analysis Pipeline
-
-* **AI-Generated Image Detection:** Evaluates synthetic diffusion patterns across the entire image using a Swin Transformer model (`Organika/sdxl-detector`).
-* **Face Manipulation Detection:** Detects facial bounding boxes using OpenCV Haar cascades and evaluates each face crop for manipulation boundaries using an EfficientNet-B0 convolutional network (`Xicor9/efficientnet-b0-ffpp-c23`).
-* **Synthetic Speech Detection:** Converts audio to 16 kHz mono WAV, splits it into sliding windows, and scores each segment using a Wav2Vec2 audio model (`MelodyMachine/Deepfake-audio-detection-V2`).
-* **Video Deepfake Detection:** Samples evenly spaced frames across the video, checks detected faces for manipulation, evaluates the extracted audio track, and aggregates the results across the timeline.
-* **Grad-CAM Explainability:** Highlights spatial regions that contributed to a face manipulation detection by generating attention coordinates and bounding boxes. The client uses these coordinates to draw an attention heatmap overlay on the original image in the browser.
+- **Image Analysis:** Examines images for signs of AI generation or facial manipulation and can highlight suspicious regions.
+- **Audio Analysis:** Examines speech recordings for signs of synthetic or manipulated audio.
+- **Video Analysis:** Examines selected video frames and the audio track, then combines the findings.
 
 ### 2.2 Forensic Utilities
 
-* **Batch Duplicate Image Detector:** Accepts batches of up to 20 images. It separates files into exact duplicates (matched by SHA-256 hash), visually similar images (matched by perceptual hash with Hamming distance $\le 10$), and unique images. Users can download a structured forensic PDF report generated directly in the browser.
-* **SHA-256 Generator & Comparator:** Runs entirely client-side using the browser's native Web Crypto API. It supports single-file hashing, side-by-side hash comparison, and export/verification of a JSON manifest containing file names, sizes, and SHA-256 hashes to verify file integrity against a trusted manifest.
-* **Image Metadata & EXIF Viewer:** Reads camera settings, software metadata, and GPS tags client-side using a browser parser. It converts GPS coordinates to decimal values, generates OpenStreetMap links, and exports structured JSON without sending files to the server. (It does not generate a PDF report).
-
-### 2.3 Client Interfaces
-
-* **Web Application:** Single Page Application (SPA) built with React 18, TypeScript, and Vite.
-* **Chrome Extension:** An in-browser extension allowing users to inspect images and video URLs directly on web pages or submit files through a side panel, routing requests to supported detection endpoints.
-* **Telegram Bot:** A lightweight messaging bot that accepts forwarded photos, audio clips, and videos, submits the media to the backend API, and replies with the formatted verdict.
+- **Duplicate Image Detector:** Finds exact and visually similar images in a selected group. The interface is part of the web app, but the comparison itself is performed by the backend in memory.
+- **SHA-256 Generator and Comparator:** Generates file hashes and compares them to help check file integrity. Processing is performed in the browser.
+- **EXIF Metadata Viewer:** Displays available image metadata, such as camera settings and location information. Metadata extraction is performed in the browser.
+- **File Signature Analyzer:** Examines file signatures to identify likely file types and possible extension mismatches in the browser.
+- **Hex Viewer:** Displays file contents as hexadecimal values and readable text for inspection in the browser.
 
 ---
 
-## 3. Architecture and Design Approach
+## 3. Overall System Architecture
 
-Rather than building a complex set of microservices, we structured the project as a modular monolith with background workers. This keeps deployment simple and runs reliably on standard CPU hardware.
+The project uses a **modular monolithic architecture**. Its features are separated into functional areas, but they operate as parts of one application rather than as many independently deployed services.
 
-* **Frontend:** Provides an accessible user interface. It handles file selection, displays analysis results and timelines, renders Grad-CAM heatmaps on an HTML5 canvas, and runs the client-side forensic utilities.
-* **Backend API:** Acts as the central web server. It handles incoming requests, validates uploaded media, enforces rate limits, coordinates task execution, and returns standardized JSON responses.
-* **Background Processing:** Deep learning inference on CPU is computationally intensive. We use background Celery workers coordinated by Redis to process media analysis tasks outside the HTTP request cycle:
-  * Single images and audio clips are processed with a brief synchronous wait before returning an immediate result.
-  * Multi-frame video jobs are processed asynchronously; the API immediately returns a job identifier, and the frontend polls for live progress.
-* **Persistence and Storage:** We use a relational database (PostgreSQL in production, SQLite during testing) to store analysis verdicts, timestamps, and job tracking records. Ephemeral uploaded files are held on disk while being analyzed.
-* **Client-Side Processing:** For SHA-256 fingerprinting, EXIF extraction, and visual heatmap rendering, processing takes place directly in the user's browser. This saves server resources and avoids transmitting private metadata to the server.
+The system follows a client–server approach for media analysis. The browser-based forensic utilities perform suitable inspection tasks locally, without sending the selected file to the backend.
+
+### 3.1 High-Level System Workflow
+
+The following diagram shows how the main users, application components, processing services, and storage work together.
+
+```mermaid
+flowchart TD
+    U[User] --> C[React Web Application]
+    U --> E[Chrome Extension]
+    U --> T[Telegram Bot]
+
+    C --> G[Application Entry / Backend]
+    E --> G
+    T --> G
+
+    G --> F{Requested Feature}
+
+    F --> IA[Image Analysis]
+    F --> AA[Audio Analysis]
+    F --> VA[Video Analysis]
+    F --> IA[Image Analysis]
+    F --> AA[Audio Analysis]
+    F --> VA[Video Analysis]
+    F --> DD[Duplicate Image Detection]
+
+    IA --> Q[Redis Task Queue]
+    AA --> Q
+    VA --> Q
+
+    Q --> W[Background Processing Workers]
+    W --> ML[Media Analysis and Detection Models]
+    W --> R[Analysis Results]
+
+    DD --> DC[Backend In-Memory Comparison]
+    DC --> DR[Duplicate Comparison Results]
+
+    G --> DB[(PostgreSQL Database)]
+    W --> DB
+    W --> S[(Temporary File Storage)]
+    R --> G
+    DR --> G
+    G --> C
+
+    C --> B[Browser-Based Forensic Utilities]
+    B --> FU[SHA-256, EXIF, File Signature and Hex Viewer]
+    FU --> OUT[Results Displayed in Browser]
+```
+
+**How the workflow operates:**
+
+1. The user accesses the platform through the web application or a supported client.
+2. Media-analysis requests are received by the backend and directed to the relevant feature.
+3. Tasks that require longer processing are placed in a queue managed by Redis.
+4. Background workers perform the required analysis and produce results.
+5. Duplicate Image Detector requests follow a separate backend path. The API compares the submitted images in memory and returns the comparison results; this operation is not shown as a Redis/Celery background task.
+6. The backend and workers use the configured database for relevant job and result information. Temporary file storage holds media used by the background analysis workflow.
+7. Results are returned to the client and displayed to the user.
+8. SHA-256, EXIF, File Signature Analyzer, and Hex Viewer perform their file inspection in the browser. The selected files for these tools do not need to follow the backend media-analysis workflow.
+
+*Note: The diagram presents the overall workflow at a conceptual level. It does not show individual API routes, function names, or internal processing steps.*
+
+### 3.2 Main Technology Stack
+
+| Area | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS | Builds the web interface and user interactions. |
+| **Backend** | Python, FastAPI | Receives requests and coordinates application features. |
+| **Background Tasks** | Celery | Runs analysis tasks outside the main request flow. |
+| **Task Queue** | Redis | Helps manage background tasks and their state. |
+| **Database** | PostgreSQL (Neon-hosted deployment) | Stores job information and analysis results. |
+| **Machine Learning** | PyTorch, Hugging Face Transformers | Supports image, audio, and video analysis. |
+| **Media Processing** | OpenCV, Pillow, Librosa, FFmpeg | Supports image, video, and audio handling. |
+| **Additional Clients** | Chrome Extension, Telegram Bot | Provide alternative ways to access analysis features. |
+
+The repository configuration in the supplied ZIP uses PostgreSQL by default for the Docker deployment, supports SQLite for local/testing configurations, and uses local temporary file storage by default (with an optional S3-compatible storage backend). The ZIP does not identify Neon as the configured database provider. If the deployed project uses Neon, it can be named as the hosted PostgreSQL provider in the final deployment-specific version; otherwise, describe it simply as PostgreSQL.
 
 ---
 
-## 4. Subsystem Responsibilities
+## 4. Software Layers
+
+The system can be understood as four logical layers. Each layer has a distinct responsibility and works with the layer below it.
+
+```mermaid
+flowchart TD
+    P["Presentation Layer<br/>React Web App • Chrome Extension • Telegram Bot"]
+    A["Application Layer<br/>Feature Coordination • Request Handling"]
+    D["Domain and Processing Layer<br/>Media Analysis • Forensic Utilities"]
+    I["Infrastructure Layer<br/>Redis • Neon / PostgreSQL • File Storage"]
+
+    P --> A
+    A --> D
+    D --> I
+```
+
+### Layer Responsibilities
+
+- **Presentation Layer**
+  - Provides the interfaces through which users access the system.
+  - Handles file selection and displays progress and results.
+
+- **Application Layer**
+  - Coordinates the requested feature.
+  - Connects the user interface with the required processing services.
+
+- **Domain and Processing Layer**
+  - Contains the main media-analysis and forensic operations.
+  - Produces the results for each feature.
+
+- **Infrastructure Layer**
+  - Provides shared support for task management, data storage, and temporary files.
+  - Includes Redis and the PostgreSQL database.
+
+These are logical layers, not separate applications or deployment units.
+
+---
+
+## 5. Subsystem Responsibilities
 
 | Subsystem | Main Responsibility |
 | :--- | :--- |
-| **Web Frontend** | User interface, file upload handling, verdict visualization, Grad-CAM canvas overlay, and browser-local utilities. |
-| **API Gateway** | Request routing, upload stream validation, rate limiting, and standardized JSON error responses. |
-| **Media Analysis** | Media preprocessing (face extraction, audio slicing), model inference, score normalization, and Grad-CAM coordinate generation. |
-| **Task Management** | Background task queuing, job progress tracking, worker heartbeats, and retention cleanup. |
-| **Forensic Utilities** | Client-side cryptographic hashing, EXIF metadata extraction, batch duplicate comparison, and duplicate report PDF creation. |
-| **Persistence** | Storing analysis summaries, job tracking states, model version records, and scheduling retention cleanup. |
-| **Client Integrations** | Chrome extension for in-page media screening and Telegram bot for messaging-based submissions. |
-| **Deployment & CI** | Container setup, cloud deployment, and automated linting, type checks, and contract parity validation. |
+| **User Interfaces** | Accepts user input, supports file selection, and displays results. |
+| **Backend** | Receives requests and coordinates the required feature. |
+| **Media Analysis** | Handles image, audio, and video analysis. |
+| **Task Management** | Manages longer-running background work. |
+| **Forensic Utilities** | Provides duplicate detection through the backend, plus browser-based hash comparison, metadata inspection, file signature analysis, and hex viewing. |
+| **Database and Storage** | Keeps relevant job and result information and temporarily holds files during processing. |
+| **Client Integrations** | Provides access through the Chrome extension and Telegram bot. |
 
 ---
 
-## 5. Main Software Layers
+## 6. Design Principles
 
-We organize the software into five logical responsibility boundaries to keep the codebase structured. These represent logical groupings of responsibilities within the repository rather than strictly enforced runtime barriers:
+### 6.1 High Cohesion
 
-```
-[ Presentation Layer ]        -->  React Components, Chrome Extension UI, Telegram Bot
-         |
-         v
-[ API / Interface Layer ]     -->  FastAPI Routes, Pydantic Schemas, Rate Limiting
-         |
-         v
-[ Application Services ]      -->  Pipelines, Verdict Calculation, Job Management, Duplicate Detector
-         |
-         v
-[ Domain / Detector Layer ]   -->  Detector Base Class, Model Wrappers, Face/Audio Preprocessing
-         |
-         v
-[ Infrastructure Layer ]      -->  PostgreSQL / SQLite, Redis, Celery Workers, Ephemeral Disk
-```
+- Each subsystem focuses on a related set of responsibilities.
+- Media analysis and forensic utilities are organized as distinct functional areas.
+- Related operations are kept together.
 
-### Video Analysis Workflow
+### 6.2 Low Coupling
 
-Because video analysis requires evaluating multiple frames and an audio track on CPU, it is processed asynchronously. The diagram below illustrates how an asynchronous video request moves through the system:
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as User Browser
-    participant API as FastAPI Web Server
-    participant Redis as Redis Broker & Cache
-    participant Worker as Celery Worker
-    participant DB as Database (PostgreSQL)
-
-    User->>API: Upload video for analysis
-    API->>API: Validate file size & format
-    API->>DB: Create initial Job record (status = queued)
-    API->>Redis: Enqueue video task & initialize status
-    API-->>User: Return HTTP 202 Accepted with job ID
-
-    Worker->>Redis: Pick up task from queue
-    Worker->>DB: Mark Job status = running
-    Worker->>Redis: Update live status = running
-    Worker->>Worker: Sample frames & evaluate faces
-    Worker->>Redis: Update live progress & stage
-    Worker->>Worker: Score audio track
-    Worker->>DB: Save Analysis record & mark Job done
-    Worker->>Redis: Update live status = done, progress = 1.0
-    Worker->>Worker: Clean up temporary upload file
-
-    loop Polling status
-        User->>API: Poll job status by ID
-        API->>DB: Query Job record
-        API->>Redis: Read live progress & stage
-        API-->>User: Return current progress & status (attaches result when done)
-    end
-```
-
----
-
-## 6. Cohesion, Coupling, and Information Hiding
-
-### 6.1 Cohesion
-Cohesion refers to how closely related the responsibilities within a single module are:
-* **Model Wrappers:** Each detector wrapper focuses strictly on loading its specific model and running inference (such as face manipulation inference and its Grad-CAM gradients). It does not handle HTTP requests, multipart streaming, or database persistence.
-* **Upload Validation:** File streaming, size limits, and format verification are isolated in a dedicated validation module rather than scattered across endpoint handlers.
-* **Independent Forensic Utilities:** Browser utilities (such as the SHA-256 tool and EXIF viewer) operate as self-contained frontend modules that handle files locally without depending on server-side deep learning models.
-
-### 6.2 Coupling
-Coupling measures how strongly different software modules depend on one another:
-* **API and Worker Decoupling:** The web API process delegates heavy model inference to background worker processes via task queues. This prevents long-running model execution and memory spikes from degrading API responsiveness.
-* **Common Detector Interface:** Model pipelines interact with detectors through an abstract base class. This allows deterministic mock stubs to replace real models during automated testing and CI without changing pipeline logic.
-* **Contract Parity:** The frontend and backend share matching Pydantic schemas and TypeScript interfaces. An automated script in CI verifies that schemas match, preventing unintended interface breaks.
+- The user interface does not need to know the internal details of media processing.
+- Background workers handle longer tasks separately from the initial user request.
+- Browser-based utilities can perform suitable inspections without depending on the server-side analysis workflow.
 
 ### 6.3 Information Hiding
-Information hiding conceals internal implementation details behind simpler interfaces:
-* **Normalized Probability Scores:** Pretrained models use different output vocabularies and label formats. The detector layer maps these diverse outputs into a consistent probability score between 0.0 and 1.0, concealing model-specific label conventions from the rest of the application.
-* **Client-Rendered Heatmaps:** Instead of generating and storing rendered heatmap image files on the server, the backend returns only bounding box coordinates and an attention grid. The frontend draws the visual heatmap over the local image in the browser, concealing internal model layer activations.
+
+- Each feature presents a clear workflow while keeping its internal processing details separate.
+- Users see the results without needing to understand the underlying implementation.
+- Shared infrastructure provides common support for storage and task management.
 
 ---
 
 ## 7. Basic Data and Object Design
 
-### 7.1 Relational Data Model
+The system works with a few main types of information:
 
-The application stores data in two primary database tables:
+- **Uploaded File:** A file selected for media analysis.
+- **Analysis Result:** The findings produced by an analysis feature.
+- **Job Information:** The status and progress of a task that takes longer to complete.
+- **Forensic Utility Result:** Information produced by tools such as hash comparison, metadata inspection, file signature analysis, and hex viewing.
 
-* **Analyses Table:** Stores final analysis results, including media type (image, audio, or video), the overall verdict (`likely_real`, `uncertain`, or `likely_fake`), composite probability score, individual task score breakdowns, segment timelines, model version metadata, and an expiration timestamp (retained for 7 days by default).
-* **Jobs Table:** Tracks background video jobs, recording status (`queued`, `running`, `done`, or `failed`), progress, processing stage, associated analysis identifier, and error messages if processing fails (retained for 24 hours by default).
+### Object Design Approach
 
-### 7.2 Transient Operational State
+- Related classes and components are grouped according to their responsibilities.
+- Each feature manages its own main operations.
+- Common functionality is shared where appropriate.
+- Clear boundaries help keep communication between components understandable.
 
-Redis is used for temporary operational data:
-* **Worker Heartbeats:** Workers publish periodic heartbeats so the API can check worker availability and report model status without importing machine learning packages.
-* **Live Job State:** Stores fast-changing progress and stage values updated during video processing to support responsive client polling.
-* **Rate Limiting:** Tracks sliding-window request counts using an HMAC hash of the client IP to avoid storing raw IP addresses.
-
-### 7.3 Media Handling and Data Retention
-
-The database does not store raw media bytes, facial crops, audio streams, EXIF metadata, or client IP addresses. Uploaded media files are written to a temporary upload directory while being processed. Stored database records are periodically purged after their retention windows expire.
+Detailed class, object, sequence, and component diagrams are covered separately.
 
 ---
 
 ## 8. Important Design Decisions
 
-| Decision | Chosen Approach | Alternative Considered | Rationale & Trade-off |
-| :--- | :--- | :--- | :--- |
-| **Model Strategy** | Open-source pretrained models only | Train custom neural networks | Training custom deepfake models requires large datasets, compute clusters, and time beyond the semester schedule. Pretrained models provide verified architectures at zero training cost. |
-| **Background Processing** | Celery task queue backed by Redis | In-process background threads | Threads in Python share the same process memory and GIL. Celery isolates heavy inference in worker processes and prevents long tasks from blocking web requests, at the cost of running Redis. |
-| **Client-Side Forensics** | Browser Web Crypto and local parsing | Server-side upload and execution | Calculating SHA-256 and parsing EXIF directly in the browser prevents unnecessary network uploads of large batches and avoids server-side storage of user metadata. |
-| **Separation of API and Inference** | Lightweight API with workers | Monolithic API running models directly | Isolating model execution in workers keeps web server memory usage low and prevents model initialization issues from affecting API availability. |
-| **Deterministic Stub Testing** | Fast mock detector stubs | Requiring real model weights in CI | Deep learning weights are several gigabytes in size. Stub models return predictable scores instantly, allowing unit tests and CI checks to run in seconds without model downloads. |
+| Decision | Approach | Reason |
+| :--- | :--- | :--- |
+| **Overall Architecture** | Modular monolith | Keeps the application organized without unnecessary deployment complexity. |
+| **Media Processing** | Background tasks for longer analysis | Prevents lengthy processing from holding up the initial request. |
+| **Task Management** | Redis with Celery | Supports queuing and execution of background work. |
+| **Forensic Utilities** | Browser-side processing for SHA-256, EXIF, File Signature Analyzer, and Hex Viewer; backend processing for Duplicate Image Detector | Keeps local inspection tasks on the device while using the implemented backend comparison service for batches of images. |
+| **Data Storage** | PostgreSQL database and temporary file storage | Keeps job and result information while supporting file processing. |
+| **Subsystem Structure** | Separate functional areas | Makes the system easier to understand, maintain, and extend. |
 
 ---
 
 ## 9. Current Limitations
 
-1. **No User Accounts or Authentication:** The current main branch does not implement user accounts, registration, or role-based access control. The application operates entirely as an open, public tool where anyone can submit media for analysis.
-2. **Sequential Video Processing on CPU:** Because workers run with single concurrency on CPU, multi-frame video analysis takes noticeable processing time depending on duration and resolution. When multiple users submit videos concurrently, jobs are queued and processed sequentially.
-3. **Grad-CAM Limited to Face Detection:** Spatial attention heatmaps are available only when a human face is detected in an image or video frame. Non-facial AI images (such as synthetic landscapes or architecture) receive an overall model score without a spatial heatmap overlay.
-4. **Ephemeral Cloud Storage:** In our free-tier container cloud deployment, temporary files reside on the container's local disk, which resets when the container restarts. (An S3 storage adapter exists in code but is not active in the default setup).
+- **Analysis Is Indicative:** Automated results provide forensic indicators and should not be treated as absolute proof.
+- **Processing Time:** Video analysis can take longer because it examines multiple frames and the audio track.
+- **Temporary File Handling:** Uploaded media is used during processing and is not intended to be permanent user file storage.
+- **Model Limitations:** Detection quality depends on the models and the quality of the submitted media.
