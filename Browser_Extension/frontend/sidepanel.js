@@ -752,7 +752,10 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 // ─────────────────────────────────────────────────────────────────────────────
 
 function clearAudioReport() {
-  currentAudioUpload?.controller.abort();
+  if (currentAudioUpload) {
+    currentAudioUpload.controller.abort();
+    currentAudioUpload.pcm = null;
+  }
   currentAudioUpload = null;
   $("audioAcousticEvidence").hidden = true;
   $("audioClearFile").hidden = true;
@@ -770,8 +773,9 @@ function clearAudioReport() {
 let currentAudioUpload = null;
 window.addEventListener("pagehide", clearAudioReport);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !currentAudioUpload || currentAudioUpload.pcm) return;
-  const audioSettings = ["audioEngineMode", "zeroTrueApiKey", "moodyLensUpdatedAt", "audioServerUrl", "audioServerToken"];
+  if (area !== "local" || !currentAudioUpload || currentAudioUpload.complete) return;
+  const audioSettings = ["audioEngineMode", "zeroTrueApiKey", "moodyLensUpdatedAt", "moodyLensServerUrl",
+    "moodyLensApiKey", "audioServerUrl", "audioServerToken"];
   if (audioSettings.some(key => Object.hasOwn(changes, key))) {
     clearAudioReport();
     showPlaybackCaptureError("Audio provider settings changed. Select the file again to analyze it.");
@@ -883,13 +887,13 @@ async function processSharedAudioFile(file) {
   try {
     const { decodeAudioFile, encodeAudioPcm } = await import("./audio/audio-file.mjs");
     const { SAMPLE_RATE } = await import("./audio/audio-report.mjs");
-    const pcm = await decodeAudioFile(file, signal);
+    upload.pcm = await decodeAudioFile(file, signal);
     signal.throwIfAborted();
     const response = await send({
       type: "AUDIO_TRIGGER_DEEP_ANALYSIS",
       payload: {
-        clientAnalysisId: upload.id, pcm_b64: encodeAudioPcm(pcm), sample_rate: SAMPLE_RATE,
-        duration_sec: pcm.length / SAMPLE_RATE, fileName: file.name,
+        clientAnalysisId: upload.id, pcm_b64: encodeAudioPcm(upload.pcm), sample_rate: SAMPLE_RATE,
+        duration_sec: upload.pcm.length / SAMPLE_RATE, fileName: file.name,
       },
     });
     if (signal.aborted) return;
@@ -897,11 +901,17 @@ async function processSharedAudioFile(file) {
     if (response.clientAnalysisId !== upload.id || !response.report) {
       throw new Error("The audio report could not be matched to this file.");
     }
-    upload.pcm = pcm;
     upload.serverRevision = response.serverRevision;
     await renderCompleteAudioReport(response.report, upload);
+    upload.complete = true;
   } catch (error) {
-    if (!signal.aborted) showPlaybackCaptureError(error.message);
+    upload.pcm = null;
+    if (!signal.aborted) {
+      upload.controller.abort();
+      $("audioAcousticEvidence").hidden = true;
+      $("audioReportCard").style.display = "none";
+      showPlaybackCaptureError(error.message);
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { before, test } from "node:test";
 
 import { installChromeMock } from "./chrome-mock.mjs";
+import { runFineScan } from "../../frontend/audio/audio-fine-scan.mjs";
 
 const BASE = process.env.MML_E2E_URL;
 const skip = BASE ? false : "set MML_E2E_URL to run against a live API";
@@ -55,6 +56,25 @@ test("audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/aud
   assert.ok(report.timeline.length >= 1);
   assert.ok(["SUSPICIOUS_AUDIO_DETECTED", "CLEAN_SPEECH", "UNCERTAIN"].includes(report.overall_verdict));
   assert.equal(store.lastAudioForensicReport.engine, "moodylens_server");
+});
+
+test("Fine Scan posts complete excerpts to the same live API without writing history", { skip }, async () => {
+  store.audioEngineMode = "moodylens";
+  const sampleRate = 16000;
+  const pcm = Float32Array.from({ length: 5.25 * sampleRate }, (_, i) => 0.1 * Math.sin(2 * Math.PI * 220 * i / sampleRate));
+  const original = await send({ type: "AUDIO_TRIGGER_DEEP_ANALYSIS", payload: {
+    clientAnalysisId: crypto.randomUUID(), pcm_b64: Buffer.from(pcm.buffer).toString("base64"),
+    sample_rate: sampleRate, duration_sec: pcm.length / sampleRate,
+  } });
+  assert.equal(original.ok, true, original.error);
+  const before = structuredClone(store);
+  const result = await runFineScan({ pcm, selection: { start: 0, end: pcm.length },
+    model: original.report.model_name, modelRevision: original.report.model_revision,
+    serverRevision: original.serverRevision, signal: new AbortController().signal });
+  assert.equal(result.status, "finished", result.reason);
+  assert.equal(result.requests, 3);
+  assert.deepEqual(result.windows.map(window => window.status), ["scored", "scored", "scored"]);
+  assert.deepEqual(store, before);
 });
 
 test("video job: 202 + polling", { skip: skip || (!process.env.MML_E2E_VIDEO && "set MML_E2E_VIDEO") }, async () => {

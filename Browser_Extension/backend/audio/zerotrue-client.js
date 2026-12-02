@@ -391,8 +391,8 @@ export function parseZeroTrueResponse(data, latencyMs = 0) {
     : null;
 
   const verdictLabel = res?.verdict || (
-    verdict === "likely_ai" ? "Synthetic Speech Detected"
-    : verdict === "likely_human" ? "Verified Genuine Speech"
+    verdict === "likely_ai" ? "Likely synthetic"
+    : verdict === "likely_human" ? "Likely real"
     : verdict === "no_speech" ? "No Active Speech Detected"
     : "Inconclusive Audio Analysis"
   );

@@ -55,9 +55,9 @@ let _deepAnalysisCounter = 0;
 let _playbackCaptureRunning = false;
 let _playbackSourceUrl = "";
 let _modelMetadata = {
-  modelName:    "SSL Anti-Spoofing (wav2vec 2.0 + AASIST)",
-  modelVersion: "1.0",
-  device:       "cuda",
+  modelName:    "Local audio model",
+  modelVersion: "",
+  device:       "",
   modelReady:   false,
 };
 
@@ -573,16 +573,16 @@ export async function handlePlaybackCaptureFinished(data) {
 // ---------------------------------------------------------------------------
 export async function triggerDeepAnalysis(params = 30, context = {}) {
   let pcm_b64, sample_rate, duration_sec;
+  const clientAnalysisId = typeof params?.clientAnalysisId === "string"
+    && /^[0-9a-f-]{36}$/i.test(params.clientAnalysisId) ? params.clientAnalysisId : undefined;
   const historySource = {
     fileName: typeof params?.fileName === "string" ? params.fileName.slice(0, 255) : "",
     audioSource: params?.audioSource === "Tab capture" || typeof params !== "object" ? "Tab capture" : "",
     sourceUrl: params?.audioSource === "Tab capture" ? params.sourceUrl :
       typeof params !== "object" ? _monitoringTab?.url : "",
+    clientAnalysisId,
   };
-  const clientAnalysisId = typeof params?.clientAnalysisId === "string"
-    && /^[0-9a-f-]{36}$/i.test(params.clientAnalysisId) ? params.clientAnalysisId : undefined;
-  const source = { ...historySource, clientAnalysisId };
-  context.clientAnalysisId = clientAnalysisId;
+  if (clientAnalysisId) context.clientAnalysisId = clientAnalysisId;
   if (typeof params === "object" && params?.pcm_b64) {
     // Direct audio file payload (from tab playback capture or file drop)
     pcm_b64 = params.pcm_b64;
@@ -627,7 +627,7 @@ export async function triggerDeepAnalysis(params = 30, context = {}) {
     const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg);
     const report = MoodyLens.toAudioReport(result, durNum);
     if (clientAnalysisId) context.serverRevision = serverCfg.updatedAt;
-    await handleDeepAnalysisResult(report, source);
+    await handleDeepAnalysisResult(report, historySource);
     return report;
   }
 
@@ -713,7 +713,7 @@ export async function triggerDeepAnalysis(params = 30, context = {}) {
       ] : [],
     };
 
-    await handleDeepAnalysisResult(report, source);
+    await handleDeepAnalysisResult(report, historySource);
     return report;
   }
 
@@ -734,7 +734,7 @@ export async function triggerDeepAnalysis(params = 30, context = {}) {
       reject(new Error("Deep forensic analysis timed out after 90 seconds."));
     }, 90000);
 
-    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource: source });
+    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource });
   });
 
   _ws.send(JSON.stringify({
