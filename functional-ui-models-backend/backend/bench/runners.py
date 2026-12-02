@@ -16,6 +16,7 @@ Targets
 from __future__ import annotations
 
 import platform
+import sys
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -56,22 +57,53 @@ class RunStats:
 
 
 def peak_rss_mb() -> float:
-    """Peak resident set size of this process (ru_maxrss is KB on Linux, bytes on macOS).
+    """Peak resident set size of this process, in MB.
 
-    ``resource`` is Unix-only. On Windows the peak comes from psutil when installed, else 0.0
-    (reported as "not measured"), so the harness and its tests still import and run there.
+    Unix: ``resource`` (ru_maxrss is KB on Linux, bytes on macOS). Windows has no ``resource``
+    module, so the peak working set comes from the Win32 API through ctypes (no extra dependency).
+    0.0 means "not measured" on any other platform.
     """
+    if sys.platform == "win32":
+        return _windows_peak_working_set_mb()
     try:
         import resource  # noqa: PLC0415 - Unix-only module
     except ImportError:
-        try:
-            import psutil  # type: ignore[import-untyped]  # noqa: PLC0415
-        except ImportError:
-            return 0.0
-        mem = psutil.Process().memory_info()
-        return float(getattr(mem, "peak_wset", mem.rss)) / (1024 * 1024)
+        return 0.0
     raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return raw / (1024 * 1024) if platform.system() == "Darwin" else raw / 1024
+
+
+def _windows_peak_working_set_mb() -> float:
+    """PeakWorkingSetSize from GetProcessMemoryInfo (psapi), the Windows counterpart of ru_maxrss."""
+    if sys.platform != "win32":  # also tells type checkers that ctypes.WinDLL exists below
+        return 0.0
+    import ctypes  # noqa: PLC0415
+    from ctypes import wintypes  # noqa: PLC0415
+
+    class Counters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    counters = Counters()
+    counters.cb = ctypes.sizeof(Counters)
+    kernel32 = ctypes.WinDLL("kernel32")
+    psapi = ctypes.WinDLL("psapi")
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+    psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+    if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+        return 0.0
+    return counters.PeakWorkingSetSize / (1024 * 1024)
 
 
 def ordinal(evidence: list[Any]) -> float:

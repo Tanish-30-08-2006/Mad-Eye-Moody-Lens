@@ -64,8 +64,8 @@ def main(frontend_dir: str) -> int:
 
     s = Settings()
     root = pathlib.Path(frontend_dir)
-    models_ts = (root / "src/config/models.ts").read_text()
-    client_ts = (root / "src/api/client.ts").read_text()
+    models_ts = (root / "src/config/models.ts").read_text(encoding="utf-8")
+    client_ts = (root / "src/api/client.ts").read_text(encoding="utf-8")
     errors: list[str] = []
 
     def expect(pattern: str, value: object, what: str) -> None:

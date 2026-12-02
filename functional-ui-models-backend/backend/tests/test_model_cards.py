@@ -42,7 +42,7 @@ def _c1(model: str, target: str, generated: str, auc: float = 0.9, **overall) ->
 
 # ------------------------------------------------------------------ inputs
 def test_parses_the_real_models_ts_and_matches_the_backend():
-    specs = model_cards.parse_models_ts((FRONTEND / "src/config/models.ts").read_text())
+    specs = model_cards.parse_models_ts((FRONTEND / "src/config/models.ts").read_text(encoding="utf-8"))
     s = Settings()
     assert set(specs) == {"image", "face", "audio"}
     assert (specs["image"].id, specs["face"].id, specs["audio"].id) == (s.image_model_id, s.face_model_id, s.audio_model_id)
@@ -67,7 +67,7 @@ def test_latest_run_is_per_model_and_target(tmp_path):
     _run(tmp_path / "2026-11-22" / "old.summary.json", _c1("someone/else", "face", "2026-11-22T10:00:00+00:00"))
     (tmp_path / "2026-11-23").mkdir()
     (tmp_path / "2026-11-23" / "half.summary.json").write_text("{not json")
-    specs = model_cards.parse_models_ts((FRONTEND / "src/config/models.ts").read_text())
+    specs = model_cards.parse_models_ts((FRONTEND / "src/config/models.ts").read_text(encoding="utf-8"))
     path, data = model_cards.latest(model_cards._load_runs(tmp_path, ".summary.json"), specs["face"])
     assert data["overall"]["auc"] == 0.85 and path.parent.name == "2026-11-20"
     assert model_cards.latest([], specs["face"]) is None

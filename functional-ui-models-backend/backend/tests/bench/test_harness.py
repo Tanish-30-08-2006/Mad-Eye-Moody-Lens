@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
+import pathlib
 
 import pytest
 
@@ -56,7 +57,7 @@ def test_asvspoof_protocol(tmp_path):
     )
     samples = list(datasets.asvspoof(str(tmp_path)))
     assert [(s.label, s.group["attack"]) for s in samples] == [(0, "-"), (1, "A11")]
-    assert samples[1].path.endswith("ASVspoof2019_LA_eval/flac/LA_E_2834763.flac")
+    assert pathlib.PurePath(samples[1].path).parts[-3:] == ("ASVspoof2019_LA_eval", "flac", "LA_E_2834763.flac")
 
 
 def test_indicator_target_separates_splices(splice_set, tmp_path):
