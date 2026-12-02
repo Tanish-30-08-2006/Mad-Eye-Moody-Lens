@@ -275,6 +275,30 @@
                     <summary>Read original detector intervals</summary>
                     <ul id="audioWindowList" class="audio-window-list mono"></ul>
                   </details>
+
+                  <section class="audio-fine-scan" aria-labelledby="audioFineScanHeading">
+                    <h4 id="audioFineScanHeading">Fine Scan</h4>
+                    <p class="hint">The same model evaluates overlapping 4-second excerpts, spaced 1 second apart when possible. The final excerpt may start closer to the previous one.</p>
+                    <p id="audioFineScanModel" class="hint mono"></p>
+                    <p id="audioFineScanAvailability" class="hint" role="status"></p>
+                    <div class="audio-actions">
+                      <button id="audioFineScanStart" type="button" class="secondary" disabled>Fine Scan selection</button>
+                      <button id="audioFineScanCancel" type="button" class="text-button" hidden>Cancel scan</button>
+                    </div>
+                    <p id="audioFineScanStatus" class="hint mono" role="status"></p>
+                    <p id="audioFineScanSummary" class="hint mono"></p>
+                    <ol id="audioFineScanResults" class="audio-window-list mono" aria-label="Overlapping Fine Scan excerpts"></ol>
+                    <dialog id="audioFineScanConfirm" aria-labelledby="audioFineScanDialogTitle" aria-describedby="audioFineScanDisclosure">
+                      <form method="dialog">
+                        <h4 id="audioFineScanDialogTitle">Send excerpts for Fine Scan</h4>
+                        <p id="audioFineScanDisclosure"></p>
+                        <div class="audio-actions">
+                          <button value="cancel" class="secondary" autofocus>Cancel</button>
+                          <button value="send" class="primary">Send excerpts</button>
+                        </div>
+                      </form>
+                    </dialog>
+                  </section>
                 </section>
 
                 <div class="audio-report-explanation">

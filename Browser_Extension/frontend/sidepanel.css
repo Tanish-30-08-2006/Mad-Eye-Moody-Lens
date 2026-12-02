@@ -1051,6 +1051,23 @@ input::placeholder {
 
 .audio-report-footer span { overflow-wrap: anywhere; }
 
+.audio-fine-scan {
+  border-top: 1px solid var(--hairline);
+  margin-top: 14px;
+}
+
+.audio-fine-scan dialog {
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sharp);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.audio-fine-scan dialog h4 { margin-top: 0; }
+.audio-fine-scan dialog::backdrop { background: rgb(0 0 0 / 30%); }
+
 .audio-report-explanation {
   display: flex;
   flex-direction: column;

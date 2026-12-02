@@ -74,23 +74,30 @@ export async function serverIsUsable(cfg) {
   catch { return false; }
 }
 
-async function request(cfg, path, { method = "GET", body = null, timeoutMs = SYNC_TIMEOUT_MS } = {}) {
+async function request(cfg, path, { method = "GET", body = null, timeoutMs = SYNC_TIMEOUT_MS, signal } = {}) {
   const base = validateServerUrl(cfg.baseUrl);
   const headers = { "X-Client": "chrome-extension" };
   if (cfg.apiKey) headers["X-API-Key"] = String(cfg.apiKey).trim();
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   let response;
   try {
     response = await fetch(`${base}/api/v1${path}`, {
       method, headers, body, credentials: "omit", redirect: "error", cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: requestSignal,
     });
   } catch (error) {
-    if (error?.name === "TimeoutError") throw new Error("The Mad-Eye Moody Lens server did not answer in time.");
-    throw new Error(`Cannot reach the Mad-Eye Moody Lens server at ${base}. Is it running?`);
+    signal?.throwIfAborted();
+    const failure = new Error(error?.name === "TimeoutError"
+      ? "The Mad-Eye Moody Lens server did not answer in time."
+      : `Cannot reach the Mad-Eye Moody Lens server at ${base}. Is it running?`);
+    failure.retryable = true;
+    throw failure;
   }
   if (response.status === 204) return null;
   let data = null;
   try { data = await response.json(); } catch { data = null; }
+  signal?.throwIfAborted();
   if (!response.ok) {
     // The API's {"error": "..."} messages are plain language and meant to be shown verbatim.
     const message = typeof data?.error === "string" && data.error
@@ -98,6 +105,7 @@ async function request(cfg, path, { method = "GET", body = null, timeoutMs = SYN
       : `Mad-Eye Moody Lens server returned HTTP ${response.status}.`;
     const err = new Error(message.slice(0, 500));
     err.status = response.status;
+    if (response.status === 429 || response.status === 503) err.retryAfter = response.headers.get("Retry-After");
     throw err;
   }
   return data;
@@ -118,10 +126,10 @@ function checkSize(kind, blob) {
 }
 
 /** Image or audio: synchronous AnalysisResult. */
-export async function analyzeBlob(kind, blob, cfg) {
+export async function analyzeBlob(kind, blob, cfg, { signal } = {}) {
   if (kind !== "image" && kind !== "audio") throw new Error(`Unsupported kind: ${kind}`);
   checkSize(kind, blob);
-  return request(cfg, `/analyze/${kind}`, { method: "POST", body: uploadForm(blob, `upload.${kind}`) });
+  return request(cfg, `/analyze/${kind}`, { method: "POST", body: uploadForm(blob, `upload.${kind}`), signal });
 }
 
 /** Video: start the job, poll until done; cancels the job if the budget runs out. */
@@ -262,6 +270,7 @@ function windowCategory(p) {
 
 /** AnalysisResult (audio) -> the deep forensic report shape used by the side panel. */
 export function toAudioReport(result, durationSec) {
+  const model = modelSummary(result);
   const segments = Array.isArray(result.segments) ? result.segments : [];
   const timeline = segments.flatMap((s, i) => {
     if (!s || !Number.isFinite(s.start) || !Number.isFinite(s.end) || s.start < 0 || s.end <= s.start
@@ -294,7 +303,8 @@ export function toAudioReport(result, durationSec) {
     incidents_count: flagged.length,
     analyzed_windows: timeline.length,
     total_windows: timeline.length,
-    model_name: modelSummary(result),
+    model_name: model,
+    model_revision: result.model_versions?.[model],
     engine: "moodylens_server",
     processing_time_ms: result.processing_ms,
     ai_probability: result.fake_probability,

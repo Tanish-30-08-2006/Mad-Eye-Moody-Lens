@@ -1,9 +1,11 @@
 import { pcmToWavBlob } from "../../backend/audio/zerotrue-client.js";
+import { mountAudioFineScan } from "./audio-fine-scan-panel.mjs";
 import { mountAudioPlots } from "./audio-plots.mjs";
 import { SAMPLE_RATE, formatAudioScore } from "./audio-report.mjs";
 import { audioSelection, formatAudioTime, inspectAudioSelection, positionInRange, sampleAtPointer } from "./audio-timeline.mjs";
 
-export function mountAudioWorkbench(root, view, { pcm, controller }) {
+export function mountAudioWorkbench(root, view, upload) {
+  const { pcm, controller } = upload;
   const { signal } = controller;
   const byId = id => root.querySelector("#" + id);
   const player = byId("audioPreviewPlayer");
@@ -22,6 +24,7 @@ export function mountAudioWorkbench(root, view, { pcm, controller }) {
   const inspection = byId("audioPassageInspection");
   let range = full, selected = null, drag = null, playingThrough = null;
   let stopTimer, animationFrame;
+  const fineScan = mountAudioFineScan(root, view, upload, inspectWindow);
 
   function showSelection(selection) {
     root.classList.toggle("has-selection", Boolean(selection && selection.start < range.end && selection.end > range.start));
@@ -97,6 +100,7 @@ export function mountAudioWorkbench(root, view, { pcm, controller }) {
     }
     focus.disabled = play.disabled = clear.disabled = !selected;
     showSelection(selected);
+    fineScan.setSelection(selected);
     if (!selected) {
       inspection.textContent = "Select a passage to inspect its original detector coverage.";
       return;
@@ -112,6 +116,12 @@ export function mountAudioWorkbench(root, view, { pcm, controller }) {
     showPlayhead();
   }
 
+  function inspectWindow(window) {
+    if (window.start < range.start || window.end > range.end) setRange(full);
+    seek(window.start);
+    setSelection({ start: window.start, end: window.end });
+  }
+
   function renderWindowList(container, windows, interactive = false) {
     container.replaceChildren();
     for (const window of windows) {
@@ -123,11 +133,7 @@ export function mountAudioWorkbench(root, view, { pcm, controller }) {
         button.className = "text-button";
         button.textContent = label;
         button.setAttribute("aria-label", "Seek to " + label);
-        button.addEventListener("click", () => {
-          if (window.start < range.start || window.start >= range.end) setRange(full);
-          seek(window.start);
-          setSelection({ start: window.start, end: window.end });
-        }, { signal });
+        button.addEventListener("click", () => inspectWindow(window), { signal });
         item.append(button);
       } else {
         item.textContent = label + " · " + { fake: "Likely synthetic", real: "Likely real", uncertain: "Inconclusive" }[window.band];

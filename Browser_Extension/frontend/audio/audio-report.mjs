@@ -84,6 +84,7 @@ export function audioReportView(report, pcm) {
     provider: official ? PROVIDER_NAME : report.engine === "cloud_zerotrue" ? "ZeroTrue Cloud API"
       : safeText(report.provider_name) || safeText(report.source) || "Audio provider",
     model: safeText(report.model_name) || "Model unavailable",
+    modelRevision: safeText(report.model_revision),
     duration,
     latency: positiveNumber(report.processing_time_ms),
     score: unavailable ? null : scoreOrNull(report.ai_probability),
