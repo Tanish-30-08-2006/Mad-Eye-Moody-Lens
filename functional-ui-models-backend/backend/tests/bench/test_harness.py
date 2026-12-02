@@ -117,3 +117,12 @@ def test_unknown_target_is_a_clear_error():
 
 def test_texture_fixture_is_jpeg_compatible():
     assert jpeg_bytes(texture(64))[:2] == b"\xff\xd8"
+
+
+def test_peak_rss_works_without_the_unix_resource_module(monkeypatch):
+    """Windows has no ``resource`` module: the harness must still import and report a number."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "resource", None)  # makes ``import resource`` raise ImportError
+    value = runners.peak_rss_mb()
+    assert isinstance(value, float) and value >= 0.0

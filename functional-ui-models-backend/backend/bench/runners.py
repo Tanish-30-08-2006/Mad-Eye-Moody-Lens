@@ -16,7 +16,6 @@ Targets
 from __future__ import annotations
 
 import platform
-import resource
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -57,7 +56,20 @@ class RunStats:
 
 
 def peak_rss_mb() -> float:
-    """Peak resident set size of this process (ru_maxrss is KB on Linux, bytes on macOS)."""
+    """Peak resident set size of this process (ru_maxrss is KB on Linux, bytes on macOS).
+
+    ``resource`` is Unix-only. On Windows the peak comes from psutil when installed, else 0.0
+    (reported as "not measured"), so the harness and its tests still import and run there.
+    """
+    try:
+        import resource  # noqa: PLC0415 - Unix-only module
+    except ImportError:
+        try:
+            import psutil  # type: ignore[import-untyped]  # noqa: PLC0415
+        except ImportError:
+            return 0.0
+        mem = psutil.Process().memory_info()
+        return float(getattr(mem, "peak_wset", mem.rss)) / (1024 * 1024)
     raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return raw / (1024 * 1024) if platform.system() == "Darwin" else raw / 1024
 
