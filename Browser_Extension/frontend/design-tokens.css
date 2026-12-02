@@ -1,0 +1,292 @@
+/* ==========================================================================
+   Mad-Eye Moody Lens — Extension Design Tokens
+   Matches the redesigned website palette, typography, hairlines, and semantics.
+   Used by extension pages: popup.html, sidepanel.html, options.html.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/inter-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/inter-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/inter-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surface & Ink */
+  --paper: #f4f4f1;
+  --paper-soft: #ecece8;
+  --paper-hover: #e5e5e0;
+  --ink: #0d0d12;
+  --ink-soft: #595959;
+  --ink-faint: #767672;
+  --hairline: #dcdcd6;
+  --hairline-strong: #c8c8c0;
+  --on-ink: #f4f4f1;
+
+  /* Brand & Actions */
+  --blue: #0a33b5;
+  --blue-hover: #082a96;
+  --blue-soft: #8a9bd0;
+  --blue-tint: rgba(10, 51, 181, 0.08);
+  --blue-tint-strong: rgba(10, 51, 181, 0.14);
+
+  /* Inputs & Crisp Fields */
+  --field-bg: #ffffff;
+  --field-border: #dcdcd6;
+
+  /* Semantic Verdicts — AA contrast on light paper & tinted badges */
+  --real: #2f6b4f;
+  --real-bg: #e6efe9;
+  --real-border: #bfd4c6;
+  --uncertain: #7c5c12;
+  --uncertain-bg: #f3ecd9;
+  --uncertain-border: #dfd1ab;
+  --fake: #a33a2a;
+  --fake-bg: #f3dfdb;
+  --fake-border: #debab3;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-sharp: 2px;
+  --radius-thumb: 4px;
+  --radius-pill: 9999px;
+  --radius-card: 6px;
+  --shadow-float: 0 6px 20px rgba(13, 13, 18, 0.08);
+
+  /* Transitions */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms;
+
+  /* Backward-compatible semantic aliases */
+  --bg: var(--paper);
+  --bg-elevated: var(--field-bg);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-subtle: var(--ink-faint);
+  --border: var(--hairline);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.48;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Editorial Eyebrow Label */
+.mml-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mml-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 0.95em;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+/* Status Pills — flat hairline badges, shape + label */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: var(--field-bg);
+  color: var(--ink-soft);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pill.good {
+  background: var(--real-bg);
+  color: var(--real);
+  border-color: var(--real-border);
+}
+
+.pill.bad {
+  background: var(--fake-bg);
+  color: var(--fake);
+  border-color: var(--fake-border);
+}
+
+.pill.warn {
+  background: var(--uncertain-bg);
+  color: var(--uncertain);
+  border-color: var(--uncertain-border);
+}
+
+.pill.muted {
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  border-color: var(--hairline);
+}
+
+/* Progressive disclosure blocks */
+.mml-disclosure {
+  border-top: 1px solid var(--hairline);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.mml-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: none;
+}
+
+.mml-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mml-disclosure > summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.mml-disclosure[open] > summary::after {
+  content: "−";
+  color: var(--blue);
+}
+
+.mml-disclosure > summary:hover {
+  color: var(--blue);
+}
+
+.mml-disclosure-body {
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

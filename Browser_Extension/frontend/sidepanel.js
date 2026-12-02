@@ -788,11 +788,10 @@ function showPlaybackCaptureError(msg) {
   }
   if (banner) {
     banner.style.display = "block";
-    banner.style.background = "#3b1219";
-    banner.style.color = "#ffabb9";
+    banner.className = "playback-status-banner status-banner--error";
     banner.replaceChildren();
     const strong = document.createElement("strong");
-    strong.textContent = "⚠️ Playback Error: ";
+    strong.textContent = "Playback Error: ";
     banner.append(strong, document.createTextNode(String(msg || "")));
   }
 }
@@ -874,28 +873,26 @@ function renderCompleteAudioReport(rep) {
   if (isFailed) {
     pill.textContent = "Analysis Failed";
     pill.className = "pill bad";
-    verdictBanner.style.background = "linear-gradient(180deg, #3b1219, #250b10)";
-    verdictBanner.style.color = "#ffadba";
-    verdictIcon.textContent = "❌";
+    verdictBanner.className = "verdict-banner verdict-banner--bad";
+    verdictIcon.textContent = "×";
     verdictTitle.textContent = "AUDIO ANALYSIS FAILED";
-    verdictTitle.style.color = "#ff4d6d";
+    verdictTitle.className = "verdict-title tone-bad";
     verdictSub.textContent = rep.verdict_label || "The analysis provider could not complete audio evaluation";
 
     confEl.textContent = "Unavailable";
-    confEl.style.color = "#94a3b8";
+    confEl.className = "metric-val tone-muted";
     cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.style.color = "#94a3b8";
+    cmEl.className = "metric-val tone-muted";
     expEl.replaceChildren(document.createTextNode("Audio analysis did not complete successfully. Verify your provider configuration and try scanning again."));
     incListEl.style.display = "none";
     incListEl.replaceChildren();
   } else if (isFake) {
-    pill.textContent = "⚠️ SYNTHETIC VOICE";
+    pill.textContent = "Synthetic Voice";
     pill.className = "pill bad";
-    verdictBanner.style.background = "linear-gradient(180deg, #3b1219, #250b10)";
-    verdictBanner.style.color = "#ffadba";
-    verdictIcon.textContent = "⚠️";
+    verdictBanner.className = "verdict-banner verdict-banner--bad";
+    verdictIcon.textContent = "!";
     verdictTitle.textContent = "SYNTHETIC / AI-GENERATED AUDIO";
-    verdictTitle.style.color = "#ff4d6d";
+    verdictTitle.className = "verdict-title tone-bad";
     verdictSub.textContent = rep.incidents_count > 0
       ? `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`
       : "Provider detected synthetic speech patterns";
@@ -906,10 +903,10 @@ function renderCompleteAudioReport(rep) {
         ? rep.ai_probability
         : (maxSpoof !== null ? maxSpoof : null));
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Synthetic` : "Unavailable";
-    confEl.style.color = "#ff6b81";
+    confEl.className = "metric-val tone-bad";
 
     cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.style.color = effectiveMinCm !== null ? "#ff4d6d" : "#94a3b8";
+    cmEl.className = effectiveMinCm !== null ? "metric-val tone-bad" : "metric-val tone-muted";
 
     expEl.replaceChildren();
     if (isZeroTrue) {
@@ -930,13 +927,12 @@ function renderCompleteAudioReport(rep) {
       incListEl.style.display = "block";
       incListEl.replaceChildren();
       const header = document.createElement("div");
-      header.style.cssText = "font-weight:600; color:#ff9090; margin-bottom:4px;";
+      header.className = "incidents-heading";
       header.textContent = "Flagged Suspicious Passages:";
       const ul = document.createElement("ul");
-      ul.style.cssText = "padding-left:16px; margin:0;";
+      ul.className = "incidents-list";
       for (const inc of rep.flagged_incidents) {
         const li = document.createElement("li");
-        li.style.cssText = "margin:2px 0;";
         const strong = document.createElement("strong");
         strong.textContent = `[${inc.timestamp_range || "00:00"}] `;
         li.append(strong, document.createTextNode(String(inc.description || "")));
@@ -950,37 +946,35 @@ function renderCompleteAudioReport(rep) {
   } else if (isNoSpeech) {
     pill.textContent = "Low Audio";
     pill.className = "pill muted";
-    verdictBanner.style.background = "linear-gradient(180deg, #261e12, #1a140b)";
-    verdictBanner.style.color = "#ffd166";
-    verdictIcon.textContent = "🎙️";
+    verdictBanner.className = "verdict-banner verdict-banner--muted";
+    verdictIcon.textContent = "—";
     verdictTitle.textContent = "NO ACTIVE SPEECH DETECTED";
-    verdictTitle.style.color = "#fcd34d";
+    verdictTitle.className = "verdict-title tone-muted";
     verdictSub.textContent = "Audio contained silence, noise, or sound without detectable human speech";
 
     confEl.textContent = "Unavailable";
-    confEl.style.color = "#94a3b8";
+    confEl.className = "metric-val tone-muted";
     cmEl.textContent = "N/A";
-    cmEl.style.color = "#94a3b8";
+    cmEl.className = "metric-val tone-muted";
     expEl.replaceChildren(document.createTextNode("Audio did not contain sufficient voice energy for anti-spoofing feature extraction."));
     incListEl.style.display = "none";
     incListEl.replaceChildren();
   } else if (isInconclusive) {
     pill.textContent = "Inconclusive";
     pill.className = "pill warn";
-    verdictBanner.style.background = "linear-gradient(180deg, #2a2012, #181308)";
-    verdictBanner.style.color = "#fbbf24";
-    verdictIcon.textContent = "❓";
+    verdictBanner.className = "verdict-banner verdict-banner--warn";
+    verdictIcon.textContent = "?";
     verdictTitle.textContent = "INCONCLUSIVE AUDIO VERDICT";
-    verdictTitle.style.color = "#f59e0b";
+    verdictTitle.className = "verdict-title tone-warn";
     verdictSub.textContent = "Audio signals were ambiguous or confidence was insufficient for classification";
 
     const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
       ? rep.confidence
       : null;
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% (Uncertain)` : "Unavailable";
-    confEl.style.color = "#f59e0b";
+    confEl.className = "metric-val tone-warn";
     cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
-    cmEl.style.color = effectiveMinCm !== null ? "#f59e0b" : "#94a3b8";
+    cmEl.className = effectiveMinCm !== null ? "metric-val tone-warn" : "metric-val tone-muted";
     expEl.replaceChildren(document.createTextNode("The detection engine could not reach a high-confidence determination. Recommend manual inspection or gathering additional audio."));
     incListEl.style.display = "none";
     incListEl.replaceChildren();
@@ -988,11 +982,10 @@ function renderCompleteAudioReport(rep) {
     // Verified Genuine
     pill.textContent = "Verified Genuine";
     pill.className = "pill good";
-    verdictBanner.style.background = "linear-gradient(180deg, #0e291e, #071711)";
-    verdictBanner.style.color = "#8ff0bd";
-    verdictIcon.textContent = "✅";
+    verdictBanner.className = "verdict-banner verdict-banner--good";
+    verdictIcon.textContent = "✓";
     verdictTitle.textContent = "VERIFIED GENUINE AUDIO";
-    verdictTitle.style.color = "#4ade80";
+    verdictTitle.className = "verdict-title tone-good";
     verdictSub.textContent = rep.analyzed_windows > 1
       ? `All ${rep.analyzed_windows} speech segments verified as authentic human voice`
       : "Speech evaluated as authentic human voice";
@@ -1005,12 +998,12 @@ function renderCompleteAudioReport(rep) {
           ? (1 - rep.ai_probability)
           : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null)));
     confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Authentic` : "Unavailable";
-    confEl.style.color = "#4ade80";
+    confEl.className = "metric-val tone-good";
 
     cmEl.textContent = effectiveAvgCm !== null
       ? (effectiveAvgCm >= 0 ? `+${effectiveAvgCm.toFixed(2)}` : effectiveAvgCm.toFixed(2))
       : "N/A";
-    cmEl.style.color = effectiveAvgCm !== null ? "#4ade80" : "#94a3b8";
+    cmEl.className = effectiveAvgCm !== null ? "metric-val tone-good" : "metric-val tone-muted";
 
     expEl.replaceChildren();
     if (isZeroTrue) {
@@ -1057,14 +1050,13 @@ async function processSharedAudioFile(file) {
   }
   if (banner) {
     banner.style.display = "block";
-    banner.style.background = "#141e30";
-    banner.style.color = "#bdc8da";
+    banner.className = "playback-status-banner status-banner--info";
     banner.replaceChildren();
     const strong = document.createElement("strong");
-    strong.textContent = `📁 Analyzing "${file.name}"...`;
+    strong.textContent = `Analyzing "${file.name}"…`;
     const br = document.createElement("br");
     const span = document.createElement("span");
-    span.textContent = "Decoding stream and extracting acoustic embeddings...";
+    span.textContent = "Decoding stream and extracting acoustic embeddings…";
     banner.append(strong, br, span);
   }
 
@@ -1121,7 +1113,7 @@ $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
     if ($("playbackTimerText")) $("playbackTimerText").textContent = "0.0s / 30s";
     if ($("playbackSpeechIndicator")) {
       $("playbackSpeechIndicator").textContent = "Waiting for audio…";
-      $("playbackSpeechIndicator").style.color = "#cbd5e1";
+      $("playbackSpeechIndicator").className = "speech-status-text";
     }
     showPlaybackCaptureUI(true);
 
@@ -1137,7 +1129,7 @@ $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
 $("btnStopAndAnalyzePlayback")?.addEventListener("click", async () => {
   const btn = $("btnStopAndAnalyzePlayback");
   if (btn) btn.disabled = true;
-  if ($("playbackLiveStatus")) $("playbackLiveStatus").textContent = "Stopping & analyzing audio...";
+  if ($("playbackLiveStatus")) $("playbackLiveStatus").textContent = "Stopping & analyzing audio…";
   try {
     await send({ type: "AUDIO_STOP_PLAYBACK_CAPTURE", reason: "manual_stop" });
   } catch (err) {
@@ -1153,8 +1145,8 @@ chrome.runtime.onMessage.addListener(msg => {
     clearAudioReport();
     showPlaybackCaptureUI(true);
     if ($("playbackSpeechIndicator")) {
-      $("playbackSpeechIndicator").textContent = "🔊 Audio playing - capturing...";
-      $("playbackSpeechIndicator").style.color = "#86efac";
+      $("playbackSpeechIndicator").textContent = "Audio playing — capturing…";
+      $("playbackSpeechIndicator").className = "speech-status-text is-active";
     }
   }
 
@@ -1165,11 +1157,11 @@ chrome.runtime.onMessage.addListener(msg => {
     if ($("playbackTimerText")) $("playbackTimerText").textContent = `${msg.durationSec}s / ${msg.maxSec || 30}s`;
     if ($("playbackSpeechIndicator")) {
       if (msg.speechDetected) {
-        $("playbackSpeechIndicator").textContent = "🔊 Audio playing - capturing...";
-        $("playbackSpeechIndicator").style.color = "#86efac";
+        $("playbackSpeechIndicator").textContent = "Audio playing — capturing…";
+        $("playbackSpeechIndicator").className = "speech-status-text is-active";
       } else {
         $("playbackSpeechIndicator").textContent = "Waiting for audio…";
-        $("playbackSpeechIndicator").style.color = "#cbd5e1";
+        $("playbackSpeechIndicator").className = "speech-status-text";
       }
     }
   }
@@ -1182,11 +1174,10 @@ chrome.runtime.onMessage.addListener(msg => {
     if (pill) { pill.textContent = "● ANALYZING"; pill.className = "pill good"; }
     if (banner) {
       banner.style.display = "block";
-      banner.style.background = "#141e30";
-      banner.style.color = "#bdc8da";
+      banner.className = "playback-status-banner status-banner--info";
       banner.replaceChildren();
       const strong = document.createElement("strong");
-      strong.textContent = "Executing GPU neural analysis (wav2vec 2.0 + AASIST)...";
+      strong.textContent = "Executing GPU neural analysis (wav2vec 2.0 + AASIST)…";
       banner.append(strong);
     }
   }
@@ -1203,11 +1194,10 @@ chrome.runtime.onMessage.addListener(msg => {
     if (pill) { pill.textContent = "No Audio"; pill.className = "pill muted"; }
     if (banner) {
       banner.style.display = "block";
-      banner.style.background = "#2a151b";
-      banner.style.color = "#ffabb9";
+      banner.className = "playback-status-banner status-banner--error";
       banner.replaceChildren();
       const strong = document.createElement("strong");
-      strong.textContent = "⚠️ Capture Cancelled: ";
+      strong.textContent = "Capture Cancelled: ";
       banner.append(strong, document.createTextNode("Ensure audio is actively playing in the tab."));
     }
   }
