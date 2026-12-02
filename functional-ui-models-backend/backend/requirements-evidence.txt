@@ -1,0 +1,32 @@
+# Evidence extractors (area A: app/forensics/). Workers only; the API never imports them.
+#
+# Installed with `pip install --no-deps -r requirements-evidence.txt` AFTER requirements.txt
+# (see Dockerfile). invisible-watermark declares `opencv-python`, and pip would install 5.x of it
+# next to opencv-python-headless: both write the same cv2/ package, and 5.x has no Haar cascades,
+# which breaks face detection. So the transitive dependencies are listed here by hand instead.
+# Every extractor is optional at run time: a missing library skips it (details.evidence_skipped).
+#
+# Licences (add to the About page): c2pa-python MIT OR Apache-2.0; invisible-watermark MIT;
+# AudioSeal code + weights MIT (relicensed April 2024); PyWavelets MIT; omegaconf BSD-3;
+# pdqhash MIT (the Python bindings). It compiles Meta's PDQ C++ source from ThreatExchange, which has
+# its own licence: verify it on github.com/facebook/ThreatExchange before redistributing an image.
+
+# A1 C2PA Content Credentials
+c2pa-python==0.39.0
+certifi>=2024.2.2
+cryptography>=42
+requests>=2.31
+toml>=0.10.2
+
+# A2 image watermark (SDXL DWT-DCT)
+invisible-watermark==0.2.0
+PyWavelets==1.10.0
+
+# A2 audio watermark (AudioSeal detector; weights fetched by scripts.download_models)
+audioseal==0.2.1
+omegaconf==2.4.0
+PyYAML>=6.0
+einops>=0.7
+
+# E5 known-fake matching (PDQ perceptual hash; frames are read with the workers' OpenCV)
+pdqhash==0.2.8
