@@ -6,17 +6,36 @@ Welcome to the documentation repository for **Mad-Eye Moody Lens**, an automated
 
 ## Documentation Structure
 
-```
+```text
 docs/
-├── README.md                                 # Documentation index and overview (this file)
-└── system-design/
-    └── system-design-document.md             # System Design Document
+├── README.md
+├── system-design/
+├── object-design/
+├── eqa-analysis/
+├── gui-testing/
+├── regression_testing/
+├── white-box-testing/
+├── 06-testing/
+│   └── mutation-testing/
+├── 07-ui-ux/
+│   ├── wireframes/
+│   ├── interface-screenshots/
+│   └── user-workflows/
+└── redesign/
+    └── extension/
 ```
+
+The tree lists documentation areas; supporting files remain in their existing locations.
 
 ---
 
 ## Document Summary
 
+- [GUI testing](gui-testing/README.md): website test plan, including File Signature Analyzer and Hex Viewer.
+- [UI/UX documentation](07-ui-ux/README.md): wireframes, real interface captures, workflows and reliability review.
+- [Object design](object-design/object-design-document.md)
+- [Regression testing](regression_testing/main_regression_testing_report.md)
+- [White-box testing](white-box-testing/README.md)
 - [Mutation testing](06-testing/mutation-testing/README.md)
 
 ### [System Design Document](system-design/system-design-document.md)
@@ -40,5 +59,5 @@ docs/
 * **Pretrained Models Only:** Uses validated open-source models (Swin Transformer, EfficientNet-B0, and Wav2Vec2) without custom neural network training.
 * **CPU-Constrained Execution:** Operates within standard CPU hosting environments without requiring GPU infrastructure.
 * **Separation of API and Inference:** The web API process delegates computationally heavy model inference to background worker processes.
-* **Client-Side Forensics:** Privacy-sensitive utilities (SHA-256 fingerprinting and EXIF metadata extraction) execute locally in the user's browser, avoiding unnecessary file uploads.
-* **Zero User Accounts:** The active deployed system operates on the main branch in an open, public mode without user accounts or password stores.
+* **Client-Side Forensics:** Privacy-sensitive utilities (SHA-256 fingerprinting, EXIF metadata extraction, file signature inspection and hexadecimal byte viewing) execute locally in the user's browser, avoiding unnecessary file uploads.
+* **Website UI Evidence:** The UI/UX package records the tested source revision, workflow traceability and capture limitations. Account and role checks are documented separately in [OAuth/RBAC testing](regression_testing/OAuth_RBAC/readme.md).
