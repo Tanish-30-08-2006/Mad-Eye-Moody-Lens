@@ -29,7 +29,8 @@
 
   const TRANSPORTS = new Set(["url_json", "base64_json", "multipart", "binary"]);
   const AUTH_TYPES = new Set(["none", "bearer", "header"]);
-  const RESERVED_HEADERS = new Set(["authorization", "content-type", "content-length", "host", "origin"]);
+  const RESERVED_HEADERS = new Set(["authorization", "content-type", "content-length", "host", "origin", "connection", "cookie"]);
+  const SENSITIVE_QUERY_KEYS = /^(?:api[_-]?key|key|token|access[_-]?token|secret|auth|authorization|bearer)$/i;
 
   function getPath(value, path) {
     if (!path || typeof path !== "string") return undefined;
@@ -126,6 +127,11 @@
     }
     if (endpoint.username || endpoint.password) throw new Error("Do not embed credentials in the endpoint URL; use the authentication fields.");
     if (endpoint.hash) throw new Error("The endpoint URL must not contain a fragment.");
+    for (const param of endpoint.searchParams.keys()) {
+      if (SENSITIVE_QUERY_KEYS.test(param)) {
+        throw new Error(`Do not put API keys or tokens in URL parameters ('${param}').`);
+      }
+    }
     if (!AUTH_TYPES.has(settings.authType)) throw new Error("Choose a supported authentication method.");
     if (settings.authType !== "none" && !String(settings.apiKey || "").trim()) {
       throw new Error("Enter the API token or key for this provider.");

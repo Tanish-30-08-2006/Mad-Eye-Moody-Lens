@@ -1,8 +1,9 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import type { JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
+import type { ModalitySelections } from "../hooks/useExternalProviderConfig";
 import type { BackendState } from "../hooks/useModels";
-import type { ExternalProviderConfig } from "../services/externalProvider";
+import type { ExternalModality, ExternalModelProfile } from "../services/externalProvider";
 import { MEDIA_ICON, SendIcon } from "./Icons";
 import { ScanLine } from "./ScanLine";
 import { Disclosure, Dropzone, SectionHeader, Tag } from "./ui";
@@ -20,10 +21,11 @@ interface Props {
   backendState?: BackendState;
   onSubmit: (type: MediaType, file: File) => void;
   onZeroTrueSubmit: (file: File, apiKey: string) => void;
-  externalConfig?: ExternalProviderConfig;
-  isExternalConfigured?: boolean;
-  onExternalSubmit?: (file: File) => void;
-  onOpenExternalSettings?: (invitation?: string) => void;
+  externalProfiles?: ExternalModelProfile[];
+  activeSelections?: ModalitySelections;
+  onSelectModel?: (modality: ExternalModality, selectionId: string) => void;
+  onExternalSubmit?: (file: File, profile: ExternalModelProfile) => void;
+  onOpenExternalSettings?: (modality?: ExternalModality, invitation?: string) => void;
   isExternalBusy?: boolean;
   /** Result card, rendered under the analyser. */
   children?: ReactNode;
@@ -79,8 +81,9 @@ export function Analyser({
   backendState,
   onSubmit,
   onZeroTrueSubmit,
-  externalConfig,
-  isExternalConfigured = false,
+  externalProfiles = [],
+  activeSelections = { image: "native", audio: "local", video: "native" },
+  onSelectModel,
   onExternalSubmit,
   onOpenExternalSettings,
   isExternalBusy = false,
@@ -90,14 +93,25 @@ export function Analyser({
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
-  const [audioProvider, setAudioProvider] = useState<"local" | "zerotrue">("local");
   const [zeroTrueKey, setZeroTrueKey] = useState("");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const busy = phase.stage !== "idle";
+  const busy = phase.stage !== "idle" || isExternalBusy;
   const spec = MEDIA[type];
   const Icon = MEDIA_ICON[type];
+
+  const enabledModalityProfiles = externalProfiles.filter((p) => p.modality === type && p.enabled);
+  const rawSelection = activeSelections[type] || (type === "audio" ? "local" : "native");
+  const selectedExternalProfile = rawSelection.startsWith("ext:")
+    ? enabledModalityProfiles.find((p) => p.id === rawSelection.slice(4)) ?? null
+    : null;
+  const effectiveSelection =
+    rawSelection.startsWith("ext:") && !selectedExternalProfile
+      ? type === "audio"
+        ? "local"
+        : "native"
+      : rawSelection;
 
   useEffect(() => {
     if (!file) {
@@ -136,9 +150,31 @@ export function Analyser({
     setFile(f);
   };
 
+  const handleAnalyse = () => {
+    if (!file) return;
+    if (selectedExternalProfile) {
+      onExternalSubmit?.(file, selectedExternalProfile);
+      return;
+    }
+    if (type === "audio" && effectiveSelection === "zerotrue") {
+      onZeroTrueSubmit(file, zeroTrueKey.trim());
+      return;
+    }
+    onSubmit(type, file);
+  };
+
   const shownError = localError ?? error;
   const progressValue =
     phase.stage === "uploading" ? phase.fraction : phase.stage === "job" ? phase.job?.progress ?? 0 : undefined;
+
+  let externalHost = "";
+  if (selectedExternalProfile) {
+    try {
+      externalHost = new URL(selectedExternalProfile.endpoint).hostname;
+    } catch {
+      externalHost = selectedExternalProfile.endpoint;
+    }
+  }
 
   return (
     <section className="home-section" id="analyse" aria-labelledby="analyse-h">
@@ -181,6 +217,92 @@ export function Analyser({
         <div id="analyser-panel" role="tabpanel" aria-labelledby={`tab-${type}`}>
           <div className="analyser-shell">
             <div className="analyser-card">
+              {/* Unified per-modality model selector */}
+              <div className="form-group">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <label className="label" htmlFor={`${type}-model-select`} style={{ marginBottom: 0 }}>
+                    {spec.label} detection model
+                  </label>
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    onClick={() => onOpenExternalSettings?.(type)}
+                  >
+                    Manage {spec.label} Models
+                  </button>
+                </div>
+
+                <select
+                  id={`${type}-model-select`}
+                  className="form-input"
+                  value={effectiveSelection}
+                  disabled={busy}
+                  onChange={(event) => onSelectModel?.(type, event.target.value)}
+                >
+                  {type === "image" && (
+                    <option value="native">Built-in pipeline (SDXL Detector + Face CNN)</option>
+                  )}
+                  {type === "audio" && (
+                    <>
+                      <option value="local">Local model (Wav2Vec2)</option>
+                      <option value="zerotrue">ZeroTrue cloud API</option>
+                    </>
+                  )}
+                  {type === "video" && (
+                    <option value="native">Built-in pipeline (24 frames + soundtrack)</option>
+                  )}
+                  {enabledModalityProfiles.length > 0 && (
+                    <optgroup label={`External ${spec.label} Models`}>
+                      {enabledModalityProfiles.map((p) => {
+                        const showVendor =
+                          p.providerName &&
+                          p.providerName !== p.name &&
+                          !/^External (Image|Audio|Video) Provider$/i.test(p.providerName);
+                        const suffixParts = [showVendor ? p.providerName : "", p.modelId ? p.modelId : ""].filter(Boolean);
+                        const optionLabel = suffixParts.length > 0 ? `${p.name} (${suffixParts.join(" · ")})` : p.name;
+                        return (
+                          <option key={p.id} value={`ext:${p.id}`}>
+                            {optionLabel}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                </select>
+
+                {type === "audio" && effectiveSelection === "zerotrue" && (
+                  <div style={{ marginTop: 10 }}>
+                    <label className="label" htmlFor="zerotrue-audio-key">
+                      ZeroTrue API key
+                    </label>
+                    <input
+                      id="zerotrue-audio-key"
+                      className="form-input mono"
+                      type="password"
+                      autoComplete="off"
+                      value={zeroTrueKey}
+                      disabled={busy}
+                      onChange={(event) => setZeroTrueKey(event.target.value)}
+                    />
+                    <span className="form-help">
+                      The key stays in this page until it is closed or refreshed. The audio and key are sent through
+                      this server to ZeroTrue for this scan.
+                    </span>
+                  </div>
+                )}
+
+                {selectedExternalProfile && (
+                  <p className="form-help" style={{ marginTop: 6 }}>
+                    Direct browser upload to <strong>{externalHost}</strong> ({selectedExternalProfile.requestConfig.transport}
+                    {type === "video"
+                      ? ` · ${selectedExternalProfile.requestConfig.videoMode === "extracted_frames" ? "browser keyframe extraction" : "direct video upload"}`
+                      : ""}
+                    {selectedExternalProfile.verified ? " · Verified" : " · Configured, not yet tested"}
+                    ). Credentials stay in your browser and never pass through Mad-Eye Moody Lens servers.
+                  </p>
+                )}
+              </div>
+
               <Dropzone
                 inputRef={fileInputRef}
                 accept={spec.accept}
@@ -225,7 +347,7 @@ export function Analyser({
                 </div>
               )}
 
-              {!shownError && backendState === "offline" && (
+              {!shownError && backendState === "offline" && !selectedExternalProfile && effectiveSelection !== "zerotrue" && (
                 <div className="mml-alert mml-alert--warning" role="status">
                   <strong>Backend API offline.</strong> Start the FastAPI service on{" "}
                   <span className="mono">http://localhost:8000</span> to run local media detection. Client-side
@@ -237,69 +359,17 @@ export function Analyser({
                 <div className="analyser-status" aria-live="polite">
                   <div className="analyser-status__row">
                     <span>
-                      {type === "audio" && audioProvider === "zerotrue" && phase.stage === "analysing"
-                        ? "Analysing with ZeroTrue"
-                        : statusText(phase, type)}
+                      {selectedExternalProfile
+                        ? `Analysing externally with ${selectedExternalProfile.name}`
+                        : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
+                          ? "Analysing with ZeroTrue"
+                          : statusText(phase, type)}
                     </span>
                     {typeof progressValue === "number" && (
                       <span className="mono">{Math.round(progressValue * 100)}%</span>
                     )}
                   </div>
                   <ScanLine running value={progressValue} label="Analysis progress" />
-                </div>
-              )}
-
-              {type === "image" && (
-                <div className="provider-bar">
-                  <span>
-                    External AI provider:{" "}
-                    <strong>{isExternalConfigured ? externalConfig?.name || "Configured" : "Not configured"}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="mml-btn mml-btn--ghost mml-btn--sm"
-                    onClick={() => onOpenExternalSettings?.()}
-                  >
-                    {isExternalConfigured ? "Provider settings" : "Configure provider"}
-                  </button>
-                </div>
-              )}
-
-              {type === "audio" && (
-                <div className="form-group">
-                  <label className="label" htmlFor="audio-provider">
-                    Audio detection
-                  </label>
-                  <select
-                    id="audio-provider"
-                    className="form-input"
-                    value={audioProvider}
-                    disabled={busy}
-                    onChange={(event) => setAudioProvider(event.target.value as "local" | "zerotrue")}
-                  >
-                    <option value="local">Local model</option>
-                    <option value="zerotrue">ZeroTrue cloud API</option>
-                  </select>
-                  {audioProvider === "zerotrue" && (
-                    <>
-                      <label className="label" htmlFor="zerotrue-audio-key" style={{ marginTop: 8 }}>
-                        ZeroTrue API key
-                      </label>
-                      <input
-                        id="zerotrue-audio-key"
-                        className="form-input mono"
-                        type="password"
-                        autoComplete="off"
-                        value={zeroTrueKey}
-                        disabled={busy}
-                        onChange={(event) => setZeroTrueKey(event.target.value)}
-                      />
-                      <span className="form-help">
-                        The key stays in this page until it is closed or refreshed. The audio and key are sent through
-                        this server to ZeroTrue for this scan.
-                      </span>
-                    </>
-                  )}
                 </div>
               )}
 
@@ -310,50 +380,58 @@ export function Analyser({
                   disabled={
                     !file ||
                     busy ||
-                    isExternalBusy ||
-                    (type === "audio" && audioProvider === "zerotrue" && !zeroTrueKey.trim())
+                    (type === "audio" && effectiveSelection === "zerotrue" && !zeroTrueKey.trim())
                   }
-                  onClick={() =>
-                    file &&
-                    (type === "audio" && audioProvider === "zerotrue"
-                      ? onZeroTrueSubmit(file, zeroTrueKey.trim())
-                      : onSubmit(type, file))
-                  }
+                  onClick={handleAnalyse}
                 >
                   <SendIcon width={17} height={17} />
                   <span>
                     {busy
                       ? "Analysing"
-                      : type === "audio" && audioProvider === "zerotrue"
-                        ? "Analyse with ZeroTrue"
-                        : "Analyse"}
+                      : selectedExternalProfile
+                        ? `Analyse with ${selectedExternalProfile.name}`
+                        : type === "audio" && effectiveSelection === "zerotrue"
+                          ? "Analyse with ZeroTrue"
+                          : "Analyse"}
                   </span>
                 </button>
-
-                {type === "image" && (
+                {file && !busy && (
                   <button
                     type="button"
-                    className="mml-btn mml-btn--secondary"
-                    disabled={!file || busy || isExternalBusy}
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
                     onClick={() => {
-                      if (!file) return;
-                      if (!isExternalConfigured) {
-                        onOpenExternalSettings?.(
-                          "Please configure your external API endpoint and credentials before analyzing."
-                        );
-                      } else {
-                        onExternalSubmit?.(file);
-                      }
+                      setFile(null);
+                      setLocalError(null);
                     }}
                   >
-                    <span>{isExternalBusy ? "Analysing externally" : "Analyse with External API"}</span>
+                    Clear file
                   </button>
                 )}
               </div>
             </div>
 
             <aside className="analyser-aside">
-              {type === "audio" && audioProvider === "zerotrue" ? (
+              {selectedExternalProfile ? (
+                <div className="mml-card">
+                  <span className="label">Selected external model</span>
+                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
+                    {selectedExternalProfile.name}
+                  </div>
+                  <p className="note" style={{ marginTop: 6 }}>
+                    Provider: <strong>{selectedExternalProfile.providerName}</strong>
+                    {selectedExternalProfile.modelId ? (
+                      <>
+                        {" "}
+                        · Model ID: <span className="mono">{selectedExternalProfile.modelId}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <p className="note" style={{ marginTop: 8 }}>
+                    Media is sent directly from this browser tab to <span className="mono">{externalHost}</span>. The
+                    local detector pipeline is not used for this scan.
+                  </p>
+                </div>
+              ) : type === "audio" && effectiveSelection === "zerotrue" ? (
                 <div className="mml-card">
                   <span className="label">Selected provider</span>
                   <div className="pipeline-list__name" style={{ marginTop: 10 }}>
@@ -419,6 +497,70 @@ export function Analyser({
                 </>
               )}
             </aside>
+          </div>
+
+          <div className="analyser-benefits">
+            <div className="analyser-benefit">
+              <span className="label">Checks</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? `${selectedExternalProfile.name} (${selectedExternalProfile.providerName})`
+                  : type === "audio" && effectiveSelection === "zerotrue"
+                    ? "ZeroTrue Cloud Voice Detector"
+                    : spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? `Dispatches to ${externalHost}${selectedExternalProfile.modelId ? ` using model ${selectedExternalProfile.modelId}` : ""}.`
+                  : type === "image"
+                    ? "Face check runs only when a face is detected."
+                    : type === "video"
+                      ? "Audio check is skipped if the video has no sound."
+                      : effectiveSelection === "zerotrue"
+                        ? "Clips shorter than 0.5 s are rejected; evaluated via ZeroTrue API."
+                        : "Clips shorter than 0.5 s are rejected."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Output</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Timeline over extracted frames"
+                    : "External verdict & confidence"
+                  : type === "image"
+                    ? "Score per check"
+                    : type === "audio"
+                      ? effectiveSelection === "zerotrue"
+                        ? "Overall cloud score"
+                        : "Timeline per 4 s window"
+                      : `Timeline over ${VIDEO_FRAMES} frames`}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Normalized from your profile's JSON response mapping paths."
+                  : "Overall score is the highest individual check."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Speed</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Browser frame sampling"
+                    : "Direct API request"
+                  : spec.mode === "job"
+                    ? "Background job"
+                    : "Seconds"}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Sent directly from this browser; credentials never hit our server."
+                  : spec.mode === "job"
+                    ? "Video runs on the server while this page polls for progress."
+                    : "Returned in a single request."}
+              </p>
+            </div>
           </div>
         </div>
 

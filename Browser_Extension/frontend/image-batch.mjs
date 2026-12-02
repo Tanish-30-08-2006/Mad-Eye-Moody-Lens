@@ -10,7 +10,7 @@ const providerReadinessKeys = {
 
 export async function checkImageProvider(send, provider) {
   const status = await send({ type: "GET_PUBLIC_STATUS" });
-  const readiness = status?.[providerReadinessKeys[provider]];
+  const readiness = status?.[providerReadinessKeys[provider]] || status?.profileReadinessById?.[provider];
   if (!readiness?.state) throw new Error("Could not check the image provider. Try again.");
   if (readiness.state === "not_configured" || readiness.state === "invalid") {
     throw new Error("Set up the selected image provider under Settings before starting the batch.");

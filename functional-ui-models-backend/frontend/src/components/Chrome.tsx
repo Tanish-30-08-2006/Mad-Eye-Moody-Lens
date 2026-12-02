@@ -303,6 +303,36 @@ export function Nav({
               <li>
                 <a
                   className="site-nav__link"
+                  href="#how"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      navigateOrAnchor("#how");
+                    }
+                  }}
+                >
+                  How it works
+                </a>
+              </li>
+
+              <li>
+                <a
+                  className="site-nav__link"
+                  href="#history"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      navigateOrAnchor("#history");
+                    }
+                  }}
+                >
+                  History
+                </a>
+              </li>
+
+              <li>
+                <a
+                  className="site-nav__link"
                   href="#limitations"
                   onClick={(e) => {
                     if (onNavigate) {
@@ -467,6 +497,28 @@ export function Nav({
             </a>
 
             <a
+              href="#how"
+              className="mobile-menu__link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateOrAnchor("#how");
+              }}
+            >
+              How it works
+            </a>
+
+            <a
+              href="#history"
+              className="mobile-menu__link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateOrAnchor("#history");
+              }}
+            >
+              History
+            </a>
+
+            <a
               href="#limitations"
               className="mobile-menu__link"
               onClick={(e) => {
@@ -565,6 +617,30 @@ export function Footer({ onNavigate }: { onNavigate?: (view: AppView) => void })
               }}
             >
               Models
+            </a>
+            <a
+              href="#how"
+              className="site-footer__link"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  goMainSection("#how");
+                }
+              }}
+            >
+              How it works
+            </a>
+            <a
+              href="#history"
+              className="site-footer__link"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  goMainSection("#history");
+                }
+              }}
+            >
+              History
             </a>
             <a
               href="#faq"
