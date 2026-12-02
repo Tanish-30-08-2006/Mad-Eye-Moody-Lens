@@ -1,0 +1,5 @@
+Offsets to enter in the Go-to-offset box (file is 8192 bytes; byte at offset N has value N mod 256):
+0x100   (hex)      -> byte 00
+4096    (decimal)  -> byte 00
+0x1FFF  (hex)      -> byte FF (last byte)
+1000    (decimal)  -> byte E8
