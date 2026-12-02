@@ -54,6 +54,21 @@ Decision boundaries, label orientation, upload limits, client identity and provi
 
 Vendored `vendor/c2pa` code is copied unchanged for its integrity tests but never mutated. Migrations, React components, real model loading, Grad-CAM and model/media internals need different integration/model/UI checks and are excluded from this unit-logic study. Telegram implementation was not mutated; its tests establish a regression baseline.
 
+## Where the regression tests live
+
+The extension uses one test file per subsystem so each Stryker batch can select the relevant tests. All four files run together with `npm test` from `Browser_Extension/backend`. That directory is the extension's Node test entry point. It also runs the provenance tests, whose implementation lives under `Browser_Extension/frontend/provenance`.
+
+| Extension test file | What it checks |
+| --- | --- |
+| [Audio risk](../../../Browser_Extension/backend/tests/audio-risk-mutation.test.mjs) | Risk thresholds, observation history, pause, and recovery. |
+| [Provenance](../../../Browser_Extension/backend/tests/provenance-mutation.test.mjs) | Signature and file-binding evidence, unsigned hints, and bounded diagnostic output. |
+| [Custom providers](../../../Browser_Extension/backend/tests/provider-mutation.test.mjs) | Credential and header rules, response mappings, Boolean precedence, and confidence bounds. |
+| [ZeroTrue audio](../../../Browser_Extension/backend/tests/zerotrue-mutation.test.mjs) | WAV encoding and sample bounds, request validation, incomplete scans, and response normalization. Four malformed or missing-status cases remain deferred. |
+
+The [Python backend tests](../../../functional-ui-models-backend/backend/tests/test_mutation_gaps.py) cover verdict aggregation, detector labels, uploads, error handling, rate limits, and duplicate detection. The [web frontend tests](../../../functional-ui-models-backend/frontend/tests/forensic-mutation.test.mjs) cover MIME matching, hex reads and searches, and SHA-256 hashing.
+
+See the [commands](commands.md) for every suite, the [results table](results-table.md) for historical counts, and the [survivor triage](survivor-triage.md) for the deferred cases.
+
 ## Tools and environment
 
 Debian GNU/Linux 13.7, Linux 6.18.64 x86_64; Python 3.12.14 with fork; pytest 9.2.0; Node 24.22.3; npm 11.19.1; mutmut 3.9.0; StrykerJS core and TAP runner 10.1.1. Existing ffmpeg was available. No torch, torchvision, transformers, librosa, OpenCV or model weights were installed.
