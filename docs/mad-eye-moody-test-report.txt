@@ -1,0 +1,92 @@
+Mad-Eye Moody Lens live test report
+===================================
+Site       https://mad-eye-moody-lens.vercel.app/
+App API    https://madeye-moody-backend.onrender.com/
+JMeter     Apache JMeter 5.6.3 CLI
+JMeter run 2026-12-02 18:21:10 IST through 18:28:07 IST
+
+JMeter results
+--------------
+35 recorded samples, 33 passed and 2 failed. Includes the initial homepage smoke request.
+Raw results are in mad-eye-moody-live-results.jtl.
+
+Confirmed failures
+------------------
+1. The missing JavaScript URL /assets/jmeter-test-missing-asset.js returned HTTP 200.
+   A follow-up confirmed Content-Type was text/html and the body was the homepage shell. The check expected HTTP 404.
+2. POST /api/v1/analyze/video returned HTTP 503 for the generated MP4.
+   A follow-up upload returned the same code and the API message "The detectors are still loading. Try again shortly."
+   The earlier catalog response had video loaded=false. No job ID was returned, so video completion could not be checked.
+
+Performance smoke
+-----------------
+Two virtual users made three homepage requests each. All 6 returned HTTP 200.
+Elapsed time was 27-352 ms, with a median of 74.5 ms and a mean of 106.7 ms.
+
+JMeter sample details
+---------------------
+Result HTTP       ms  Check
+PASS   200       648  GET homepage
+PASS   200       500  Frontend | Homepage title and HSTS
+PASS   304        68  Caching | Homepage If-None-Match
+PASS   308       134  Transport | HTTP redirects to HTTPS
+FAIL   200       392  Errors | Missing asset returns 404
+PASS   200        73  Direct URL | Duplicate Image Detector
+PASS   200        74  Direct URL | SHA-256
+PASS   200        72  Direct URL | EXIF Viewer
+PASS   200        76  Direct URL | File Signature Analyzer
+PASS   200        72  Direct URL | Hex Viewer
+PASS   200       666  Asset | JavaScript bundle
+PASS   200        96  Asset | Stylesheet
+PASS   200        84  Asset | Inter font
+PASS   200        73  Asset | Plus Jakarta Sans font
+PASS   200        71  Asset | SVG favicon
+PASS   200       351  Asset | 16px favicon
+PASS   200       316  Asset | 32px favicon
+PASS   200       352  Asset | Apple touch icon
+PASS   200        72  Asset | ICO favicon
+PASS   200        76  Asset | Web app manifest
+PASS   200       913  API | Model catalog and browser CORS
+PASS   422       304  API validation | Missing file: image
+PASS   422       387  API validation | Missing file: audio
+PASS   422       303  API validation | Missing file: video
+PASS   422       313  API validation | Missing file: duplicate comparison
+PASS   200     12039  API | Image synthetic upload
+PASS   200      6114  API | Audio synthetic upload
+PASS   200      2407  API | Duplicate comparison of identical PNGs
+FAIL   503      1141  API | Video job submission
+PASS   200       352  Performance | Homepage with 2 users
+PASS   200        73  Performance | Homepage with 2 users
+PASS   200        76  Performance | Homepage with 2 users
+PASS   200        33  Performance | Homepage with 2 users
+PASS   200        79  Performance | Homepage with 2 users
+PASS   200        27  Performance | Homepage with 2 users
+
+The HTTP 422 responses passed the missing-file checks. The HTTP 304 response passed the conditional cache check.
+The image, audio and duplicate-comparison tests checked successful API responses to generated fixtures.
+
+Browser results
+---------------
+13 checks passed in the in-app browser.
+PASS  Image analyser tab. Showed JPG, PNG and WEBP with a 10 MB limit. Analyse was disabled with no file.
+PASS  Audio analyser tab. Showed WAV, MP3, FLAC, OGG and M4A with a 25 MB limit. Analyse was disabled with no file.
+PASS  Video analyser tab. Showed MP4, MOV, WEBM, MKV and AVI with a 100 MB limit. Analyse was disabled with no file.
+PASS  Duplicate Image Detector navigation. Opened the correct screen and displayed its file chooser.
+PASS  SHA-256 Generator navigation. Opened the correct screen and displayed its file chooser.
+PASS  EXIF Viewer navigation. Opened the correct screen and displayed its file chooser.
+PASS  File Signature Analyzer navigation. Opened the correct screen and displayed its file chooser.
+PASS  Hex Viewer navigation. Opened the correct screen and displayed its file chooser.
+PASS  Hex Viewer reads PNG bytes. Showed 89 50 4E 47 0D 0A 1A 0A at offset zero.
+PASS  SHA-256 digest matches independently calculated value. 17f1fbea86b05e25c7bd26fcacd84e20403ae8dd0dcff62b951327340f4484aa
+PASS  File Signature Analyzer identifies PNG. Reported PNG and a strong match for the signature, extension and MIME type.
+PASS  EXIF Viewer reads the generated PNG. Reported 96 x 64 px, no EXIF camera make or model and no GPS data.
+PASS  Workspace role picker and guest access. Displayed the three workspace roles and Guest. Continue as Guest closed the dialog.
+
+Coverage limits
+---------------
+Authenticated role workflows, provider-key integrations, detector accuracy and sustained load were outside this run.
+
+Rerun the JMeter checks in PowerShell
+-------------------------------------
+& 'C:\study\apache-jmeter-5.6.3\apache-jmeter-5.6.3\bin\jmeter.bat' -n -t 'C:\study\apache-jmeter-5.6.3\mad-eye-moody-live-suite.jmx' '-Jmedia_dir=C:\study\apache-jmeter-5.6.3\mad-eye-moody-test-media' '-Jresults_file=~/mad-eye-moody-rerun-results.jtl'
+The generated media folder is included in the workspace. The rerun command writes a separate JTL beside the plan.
