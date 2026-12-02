@@ -62,6 +62,33 @@ jobs:
       - name: Run Test Suite (Pytest) with Coverage Gate
         run: pytest -v --cov=app --cov-report=term --cov-fail-under=85
 
+  backend-windows:
+    name: Backend Benchmark Tests (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: functional-ui-models-backend/backend
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: functional-ui-models-backend/backend/requirements.txt
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt -r requirements-dev.txt
+
+      # The benchmark harness and model cards must import and run on Windows (no Unix-only modules).
+      - name: Run Benchmark & Model-Card Tests
+        run: pytest -v tests/bench tests/test_model_cards.py
+
   frontend-ci:
     name: Frontend Typecheck, Tests & Build
     runs-on: ubuntu-latest

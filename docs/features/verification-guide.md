@@ -9,6 +9,7 @@ This guide lists every check for the features in `docs/features/`: what runs aut
 | Job | What it proves |
 |---|---|
 | `backend-ci` | ruff, mypy, `check_parity` (frontend and backend contract), the full pytest suite **with the optional libraries installed** (C2PA, watermarks, PDQ, ONNX Runtime), and at least 85 % line coverage |
+| `backend-windows` | the benchmark harness and model-card tests import and pass on Windows |
 | `frontend-ci` | `npm test` (node unit tests), TypeScript check and production build |
 | `extension-ci`, `telegram-bot-ci` | the extension's and the bot's own test suites |
 | `docker-build-verify` | the root `Dockerfile` (the team's current Render image) builds |
@@ -16,22 +17,27 @@ This guide lists every check for the features in `docs/features/`: what runs aut
 
 Open the pull request's **Checks** tab: every job must be green before merging.
 
-## 2. Already verified locally (macOS, Apple silicon, 2–3 Dec 2026)
+## 2. Already verified (2–3 Dec 2026)
+
+Run on a MacBook Air (Apple silicon, macOS) with the full stack (`dev.sh`) and the real models, unless noted.
 
 | Check | Result |
 |---|---|
-| Backend suite with every optional library, real torch and ffmpeg | 697 passed, 4 skipped (AASIST config and SyncNet weights not downloaded), 91.5 % coverage |
-| ruff, mypy, `check_parity` | clean |
-| Frontend `npm test`, `tsc`, build (after merging current `main`) | 130 passed, build OK |
-| Extension `npm test` / bot `pytest tests/test_units.py` | 186 passed, 5 skipped / 39 passed |
-| Full stack with **real models** (`dev.sh`), in Chrome | image: verdict, "Why this verdict", evidence list, face and whole-image heatmaps with the method picker; audio: saliency grid shown and no empty face panel; video (1280 px portrait clip): 24/24 frames with a face, audio checked, face-track and pulse evidence |
-| AASIST second audio model on a real clip | runs (weights fetched with `download_models --aasist`) |
-| API started exactly as CI's image smoke test (stub models, no Redis) | `/health` ok |
-| Locust load script against `scripts/stub_stack.py` (20 users, 30 s) | 493 requests, 0 failures; 429s counted separately |
+| Backend suite, every optional library, real torch and ffmpeg | 697 passed, 4 skipped, 91.5 % coverage; in GitHub CI 693 passed, 8 skipped (weights not downloaded there), 91.1 % |
+| ruff, mypy, `check_parity`; frontend `npm test`, `tsc`, build | clean; 130 passed; build OK |
+| Extension / Telegram bot suites | 186 passed, 5 skipped / 39 passed |
+| **Browser checklist W1–W8 (section 3.1)** | all pass. W8: the only console errors come from a Chrome extension's message channel; the web app has no extension-messaging code |
+| **API checks and EQA (sections 3.2, 3.9)** | 39 classes run, all as expected: [`docs/eqa-analysis/platform-features-eqa.md`](../eqa-analysis/platform-features-eqa.md) |
+| **Optional models (3.3)** | AASIST and SyncNet weights fetched and checksum-verified; with upstream's `AASIST.conf` and `example.avi` in place, `test_aasist.py` + `test_lip_sync.py`: 27 passed, 0 skipped. In the app: a second speech score (AASIST) and lip-sync evidence ("offset +120 ms", matching upstream) |
+| **Load test (3.8)** | 50 users × 90 s, two scenarios, 0 failures: [`docs/benchmarks/2026-12-03-load/report.md`](../benchmarks/2026-12-03-load/report.md) |
+| **Docker images (3.4)** | both backend images build and pass `/api/v1/health` in CI (`backend-image-verify`); the full compose stack was not started locally (8 GB free disk) |
+| **Windows (3.6)** | CI job `backend-windows` runs the benchmark and model-card tests on `windows-latest` |
 
-**Not yet verified:** the Docker image builds themselves (CI does this), SyncNet lip-sync with real weights, Windows, and the hosted Render + Vercel deployment.
+**Not verified:**
+- **Hosted deployment (3.5):** the Vercel preview of this pull request deployed successfully, but it is protected by the team's Vercel login, so its headers could not be read from outside. Someone with access to the team's Vercel and Render accounts must do 3.5.
+- **Measured accuracy (3.7):** needs a labelled dataset on disk; none is in the repository.
 
-## 3. Manual tests still to do
+## 3. Manual test procedures (to repeat on another machine)
 
 ### 3.1 Web app in a browser (about 30 min)
 

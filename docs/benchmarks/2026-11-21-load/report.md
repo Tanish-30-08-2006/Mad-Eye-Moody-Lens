@@ -1,6 +1,6 @@
 # Load test (H1): stub stack
 
-50 virtual users, spawn rate 10/s, 90s per scenario. These numbers came from an earlier Locust script that was not committed. The committed script with the same traffic mix is `backend/load/locustfile.py` (how to run it is in its docstring); re-run it before quoting these figures.
+50 virtual users, spawn rate 10/s, 90s per scenario. These numbers came from an earlier Locust script that was not committed. The committed script with the same traffic mix is `backend/load/locustfile.py` (how to run it is in its docstring); it was re-run on 3 Dec 2026: see [../2026-12-03-load/report.md](../2026-12-03-load/report.md), which supersedes these figures.
 
 - **Stack:** `scripts/stub_stack.py`: Redis, one Celery worker (`--pool=solo`, every queue) and one uvicorn API, stub detectors (no model inference). Classical forensics, C2PA and Grad-CAM stubs run for real.
 - **Machine:** Darwin arm64, Python 3.12.6. Client and server on the same machine, so absolute latencies are pessimistic.
