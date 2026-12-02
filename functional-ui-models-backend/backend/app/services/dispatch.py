@@ -18,6 +18,7 @@ from app.core.metrics import QUEUE_DEPTH, WORKERS_READY
 from app.core.redis import get_redis
 from app.core.storage import get_storage, new_upload_key
 from app.core.uploads import SavedUpload
+from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
 from app.schemas import AnalysisResult, JobStatus
 from app.services import heartbeat, jobs
 
@@ -38,7 +39,7 @@ def queue_depth(queue: str) -> int:
 
 def ensure_capacity(queue: str) -> None:
     """503 before we accept work nobody can do (no worker) or too much of it."""
-    ready = heartbeat.ready_queues()
+    ready = heartbeat.ready_queues(include_ssl_audio=True) if queue == SSL_AUDIO_QUEUE else heartbeat.ready_queues()
     for q, n in ready.items():
         WORKERS_READY.labels(q).set(n)
     if ready.get(queue, 0) == 0:
@@ -47,13 +48,17 @@ def ensure_capacity(queue: str) -> None:
         raise QueueFull()
 
 
-def run_fast(saved: SavedUpload) -> AnalysisResult:
+def run_fast(saved: SavedUpload, *, ssl_audio: bool = False) -> AnalysisResult:
     """Store, enqueue and wait for an image/audio analysis."""
     from app.worker.tasks import analyze_fast  # noqa: PLC0415 – avoid importing Celery at module load
 
     key, analysis_id = new_upload_key(), uuid.uuid4().hex
     get_storage().put_file(key, saved.path)
-    async_result = analyze_fast.apply_async(args=[saved.kind, key, analysis_id, request_id_var.get()], queue=FAST)
+    async_result = analyze_fast.apply_async(
+        args=[saved.kind, key, analysis_id, request_id_var.get()],
+        kwargs={"ssl_audio": True} if ssl_audio else None,
+        queue=SSL_AUDIO_QUEUE if ssl_audio else FAST,
+    )
     try:
         payload = async_result.get(timeout=settings.sync_timeout_s, propagate=True, disable_sync_subtasks=False)
     except CeleryTimeout as exc:

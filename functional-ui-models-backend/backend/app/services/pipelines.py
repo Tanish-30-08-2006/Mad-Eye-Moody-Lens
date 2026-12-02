@@ -159,13 +159,14 @@ def run_image(path: str, analysis_id: str) -> PipelineOutput:
 
 
 # ---------------------------------------------------------------------- audio
-def run_audio(path: str, analysis_id: str) -> PipelineOutput:
-    t0, det = time.perf_counter(), get_registry()["audio"]
+def run_audio(path: str, analysis_id: str, *, ssl_audio: bool = False) -> PipelineOutput:
+    key = "audio_ssl" if ssl_audio else "audio"
+    t0, det = time.perf_counter(), get_registry()[key]
     r = det.predict(path)
     ANALYSIS_SECONDS.labels("audio", "detect").observe(time.perf_counter() - t0)
     scores = [ModelScore(model=r.model_name, task="synthetic_speech", fake_probability=r.fake_probability)]
     return PipelineOutput(
-        result=_build(analysis_id, "audio", scores, t0, r.segments, r.extra, versions=_versions("audio"))
+        result=_build(analysis_id, "audio", scores, t0, r.segments, r.extra, versions=_versions(key))
     )
 
 

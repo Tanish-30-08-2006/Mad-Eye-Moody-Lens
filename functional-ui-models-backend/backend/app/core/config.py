@@ -9,6 +9,7 @@ fails CI when they drift apart.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -36,6 +37,8 @@ class Settings(BaseSettings):
     face_model_normalize: bool = False  # ImageNet normalisation; chosen by the benchmark
     audio_model_id: str = "MelodyMachine/Deepfake-audio-detection-V2"
     audio_model_revision: str | None = None
+    ssl_audio_enabled: bool = False
+    ssl_audio_model_path: Path = Path("/ssl-model/ssl-aasist.pt")
 
     # No GPU is available for the demo or deployment (design doc Section 9).
     device: Literal["cpu", "cuda"] = "cpu"

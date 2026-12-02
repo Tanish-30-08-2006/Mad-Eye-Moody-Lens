@@ -29,7 +29,7 @@ from app.core.logging import bind_context, clear_context, get_logger
 from app.core.metrics import FAILURES, VERDICTS
 from app.core.storage import get_storage
 from app.services import jobs, results
-from app.services.pipelines import RUNNERS
+from app.services.pipelines import RUNNERS, run_audio
 from app.worker.celery_app import celery_app
 
 log = get_logger(__name__)
@@ -69,14 +69,16 @@ def _final_attempt(task: Any) -> bool:
     soft_time_limit=settings.fast_soft_time_limit_s,
     time_limit=settings.fast_time_limit_s,
 )
-def analyze_fast(self, media_type: str, upload_key: str, analysis_id: str, request_id: str | None = None) -> dict:
+def analyze_fast(
+    self, media_type: str, upload_key: str, analysis_id: str, request_id: str | None = None, *, ssl_audio: bool = False
+) -> dict:
     """Image or audio analysis; the API waits on this result (≤ MML_SYNC_TIMEOUT_S)."""
     bind_context(request_id=request_id, analysis_id=analysis_id, media_type=media_type)
     local: str | None = None
     finished = True
     try:
         local = _local_copy(upload_key)
-        out = RUNNERS[media_type](local, analysis_id)
+        out = run_audio(local, analysis_id, ssl_audio=True) if ssl_audio else RUNNERS[media_type](local, analysis_id)
         results.save_output(out)
         VERDICTS.labels(media_type, out.result.verdict).inc()
         log.info("analysis_done", verdict=out.result.verdict, ms=out.result.processing_ms, explained=len(out.heatmaps))

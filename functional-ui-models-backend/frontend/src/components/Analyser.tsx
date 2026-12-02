@@ -19,7 +19,7 @@ interface Props {
   error: string | null;
   byKey: (key: string) => ModelInfo | undefined;
   backendState?: BackendState;
-  onSubmit: (type: MediaType, file: File) => void;
+  onSubmit: (type: MediaType, file: File, useSsl?: boolean) => void;
   onZeroTrueSubmit: (file: File, apiKey: string) => void;
   externalProfiles?: ExternalModelProfile[];
   activeSelections?: ModalitySelections;
@@ -99,6 +99,7 @@ export function Analyser({
 
   const busy = phase.stage !== "idle" || isExternalBusy;
   const spec = MEDIA[type];
+  const sslAudio = byKey("audio_ssl");
   const Icon = MEDIA_ICON[type];
 
   const enabledModalityProfiles = externalProfiles.filter((p) => p.modality === type && p.enabled);
@@ -160,7 +161,7 @@ export function Analyser({
       onZeroTrueSubmit(file, zeroTrueKey.trim());
       return;
     }
-    onSubmit(type, file);
+    onSubmit(type, file, type === "audio" && effectiveSelection === "ssl");
   };
 
   const shownError = localError ?? error;
@@ -245,6 +246,11 @@ export function Analyser({
                   {type === "audio" && (
                     <>
                       <option value="local">Local model (Wav2Vec2)</option>
+                      {(sslAudio || effectiveSelection === "ssl") && (
+                        <option value="ssl" disabled={!sslAudio?.loaded}>
+                          SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
+                        </option>
+                      )}
                       <option value="zerotrue">ZeroTrue cloud API</option>
                     </>
                   )}
@@ -363,7 +369,9 @@ export function Analyser({
                         ? `Analysing externally with ${selectedExternalProfile.name}`
                         : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
                           ? "Analysing with ZeroTrue"
-                          : statusText(phase, type)}
+                          : type === "audio" && effectiveSelection === "ssl" && phase.stage === "analysing"
+                            ? "Analysing with SSL Anti-Spoofing"
+                            : statusText(phase, type)}
                     </span>
                     {typeof progressValue === "number" && (
                       <span className="mono">{Math.round(progressValue * 100)}%</span>
@@ -380,6 +388,7 @@ export function Analyser({
                   disabled={
                     !file ||
                     busy ||
+                    (type === "audio" && effectiveSelection === "ssl" && !sslAudio?.loaded) ||
                     (type === "audio" && effectiveSelection === "zerotrue" && !zeroTrueKey.trim())
                   }
                   onClick={handleAnalyse}
@@ -440,6 +449,16 @@ export function Analyser({
                   <p className="note" style={{ marginTop: 8 }}>
                     ZeroTrue analyses the uploaded clip and returns an overall score. The local model is not used for
                     this scan.
+                  </p>
+                </div>
+              ) : type === "audio" && effectiveSelection === "ssl" ? (
+                <div className="mml-card">
+                  <span className="label">Selected model</span>
+                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
+                    {sslAudio?.name ?? "SSL Anti-Spoofing"}
+                  </div>
+                  <p className="note" style={{ marginTop: 8 }}>
+                    Checks for synthetic speech in approximately 4-second windows. The score is averaged across the windows.
                   </p>
                 </div>
               ) : (

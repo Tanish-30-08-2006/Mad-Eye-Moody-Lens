@@ -225,8 +225,8 @@ type Progress = (fraction: number) => void;
 
 export const analyzeImage = (f: File, p?: Progress) =>
   upload<AnalysisResult>("/api/v1/analyze/image", f, p);
-export const analyzeAudio = (f: File, p?: Progress) =>
-  upload<AnalysisResult>("/api/v1/analyze/audio", f, p);
+export const analyzeAudio = (f: File, p?: Progress, useSsl = false) =>
+  upload<AnalysisResult>(useSsl ? "/api/v1/analyze/audio/ssl" : "/api/v1/analyze/audio", f, p);
 export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress) =>
   upload<unknown>("/api/v1/analyze/audio/zerotrue", f, p, { "X-ZeroTrue-Key": apiKey });
 /** 202 Accepted — poll getJob() until status is done or failed. */

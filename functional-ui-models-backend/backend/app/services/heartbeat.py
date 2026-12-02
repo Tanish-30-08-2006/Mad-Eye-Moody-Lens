@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.redis import get_redis
 from app.detectors.registry import QUEUE_MODELS
+from app.detectors.ssl_audio import SSL_AUDIO_NAME, SSL_AUDIO_QUEUE
 
 log = get_logger(__name__)
 
@@ -78,15 +79,24 @@ def models_view() -> list[dict[str, Any]]:
         loaded = any(w.get("models", {}).get(key, {}).get("loaded") for w in workers)
         reported = next((w["models"][key]["name"] for w in workers if key in w.get("models", {})), None)
         view.append({"key": key, "name": reported or names[key], "media_type": MEDIA_TYPE[key], "loaded": bool(loaded)})
+    if settings.ssl_audio_enabled:
+        loaded = any(
+            SSL_AUDIO_QUEUE in worker.get("queues", []) and worker.get("models", {}).get("audio_ssl", {}).get("loaded")
+            for worker in workers
+        )
+        view.append({"key": "audio_ssl", "name": SSL_AUDIO_NAME, "media_type": "audio", "loaded": loaded})
     return view
 
 
-def ready_queues() -> dict[str, int]:
+def ready_queues(*, include_ssl_audio: bool = False) -> dict[str, int]:
     """Workers per queue that have every model the queue needs loaded."""
-    counts = {q: 0 for q in QUEUE_MODELS}
+    required = dict(QUEUE_MODELS)
+    if include_ssl_audio and settings.ssl_audio_enabled:
+        required[SSL_AUDIO_QUEUE] = ("audio_ssl",)
+    counts = {q: 0 for q in required}
     for w in live_workers():
         models = w.get("models", {})
         for q in w.get("queues", []):
-            if q in counts and all(models.get(k, {}).get("loaded") for k in QUEUE_MODELS[q]):
+            if q in counts and all(models.get(k, {}).get("loaded") for k in required[q]):
                 counts[q] += 1
     return counts

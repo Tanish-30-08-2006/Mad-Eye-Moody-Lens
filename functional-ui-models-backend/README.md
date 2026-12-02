@@ -29,6 +29,24 @@ open http://localhost:8080
 
 To try the whole stack without downloading weights, set `MML_DETECTOR_BACKEND=stub` in `.env`. Fixed scores flow through every screen, including the heatmaps.
 
+### SSL Anti-Spoofing for audio uploads
+
+Run the export once from this directory with the Python environment that can
+run the [upstream SSL Anti-Spoofing project](https://github.com/TakHemlata/SSL_Anti-spoofing).
+Pass its checkout (which contains `model.py` and `xlsr2_300m.pt`) and the
+trusted `Best_LA_model_for_DF.pth` checkpoint:
+
+```text
+python backend/scripts/export_ssl_audio.py <upstream-checkout> <checkpoint> data/ssl-audio/ssl-aasist.pt
+```
+
+Set `MML_SSL_AUDIO_ENABLED=true` in `.env` and start Compose with
+`docker compose -f docker-compose.prod.yml --profile ssl-audio up -d --build`.
+The extra worker mounts the exported model read-only and has a 3 GiB memory limit.
+Once it loads, open **Audio** and choose **SSL Anti-Spoofing (local)** in the model picker.
+Short clips use the same upload, results, and history flow as the existing audio detector.
+Long clips can exceed the synchronous analysis timeout.
+
 ## Run it locally without Docker (4 terminals, macOS)
 
 Install the system tools once, then let the launcher set up everything else:

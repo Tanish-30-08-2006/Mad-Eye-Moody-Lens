@@ -26,6 +26,7 @@ from app.core.redis import get_redis
 from app.core.storage import get_storage
 from app.core.uploads import save_upload
 from app.db.session import db_healthy
+from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
 from app.schemas import (
     AnalysisResult,
     DuplicateCompareResponse,
@@ -89,11 +90,13 @@ def metrics() -> Response:
 
 
 # ----------------------------------------------------------------- analysis
-async def _analyse_sync(request: Request, file: UploadFile, kind: str) -> AnalysisResult:
+async def _analyse_sync(request: Request, file: UploadFile, kind: str, *, ssl_audio: bool = False) -> AnalysisResult:
     await run_in_threadpool(check_rate_limit, request, "fast")
-    await run_in_threadpool(dispatch.ensure_capacity, dispatch.FAST)
+    await run_in_threadpool(dispatch.ensure_capacity, SSL_AUDIO_QUEUE if ssl_audio else dispatch.FAST)
     saved = await save_upload(file, kind)
     bind_context(media_type=kind)
+    if ssl_audio:
+        return await run_in_threadpool(dispatch.run_fast, saved, ssl_audio=True)
     return await run_in_threadpool(dispatch.run_fast, saved)
 
 
@@ -107,6 +110,12 @@ async def analyze_image(request: Request, file: UploadFile = File(...)) -> Analy
 async def analyze_audio(request: Request, file: UploadFile = File(...)) -> AnalysisResult:
     """Windowed synthetic-speech check (4 s windows)."""
     return await _analyse_sync(request, file, "audio")
+
+
+@router.post("/analyze/audio/ssl", response_model=AnalysisResult, tags=["analysis"], responses=ERRORS)
+async def analyze_audio_ssl(request: Request, file: UploadFile = File(...)) -> AnalysisResult:
+    """Run the optional local SSL-AASIST speech check."""
+    return await _analyse_sync(request, file, "audio", ssl_audio=True)
 
 
 @router.post("/analyze/audio/zerotrue", tags=["analysis"], responses=ERRORS)

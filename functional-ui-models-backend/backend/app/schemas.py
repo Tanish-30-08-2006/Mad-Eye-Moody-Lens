@@ -66,7 +66,7 @@ class JobStatus(BaseModel):
 
 
 class ModelInfo(BaseModel):
-    key: Literal["image", "face", "audio", "video"]
+    key: Literal["image", "face", "audio", "video", "audio_ssl"]
     name: str
     media_type: str
     loaded: bool
