@@ -217,8 +217,40 @@ const dropzone = $("dropzone");
 ["dragleave"].forEach(name => dropzone.addEventListener(name, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
 dropzone.addEventListener("drop", handleImageDrop);
 
+function formatSpProfileOptionLabel(p) {
+  const primary = p.name && p.name !== "Custom REST API"
+    ? p.name
+    : (p.providerName && p.providerName !== "Custom REST API" ? p.providerName : (p.name || "Custom REST API"));
+  const vendor = p.providerName && p.providerName !== primary && p.providerName !== "Custom REST API"
+    ? ` (${p.providerName})`
+    : "";
+  const model = p.modelId ? ` [${p.modelId}]` : "";
+  return `${primary}${vendor}${model}`;
+}
+
+function populateSpSelectOptions(selectEl, builtins, profiles, activeValue, fallbackValue) {
+  if (!selectEl) return;
+  const enabledProfiles = Array.isArray(profiles) ? profiles.filter(p => p.enabled !== false) : [];
+  selectEl.replaceChildren();
+  for (const [value, label] of builtins) {
+    if (value === "custom" && enabledProfiles.length > 0 && activeValue !== "custom") continue;
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    selectEl.appendChild(opt);
+  }
+  for (const p of enabledProfiles) {
+    const opt = document.createElement("option");
+    opt.value = p.selectionKey || `profile:${p.id}`;
+    opt.textContent = formatSpProfileOptionLabel(p);
+    selectEl.appendChild(opt);
+  }
+  const hasActive = Array.from(selectEl.options).some(o => o.value === activeValue);
+  selectEl.value = hasActive ? activeValue : fallbackValue;
+}
+
 // Model badge & provider selection handling
-function updateSpImageModelBadge(provider) {
+function updateSpImageModelBadge(provider, status = null) {
   const badge = $("spImageModelBadge");
   const notice = $("spImageProviderNotice");
   if (!badge) return;
@@ -230,7 +262,13 @@ function updateSpImageModelBadge(provider) {
     badge.textContent = "Server Pipeline";
     if (notice) notice.style.display = "none";
   } else if (provider === "custom") {
-    badge.textContent = "Configured Model ID";
+    badge.textContent = status?.customProviderName || "Configured Model ID";
+    if (notice) notice.style.display = "none";
+  } else if (typeof provider === "string" && provider.startsWith("profile:")) {
+    const profile = (status?.imageProfiles || []).find(p => p.selectionKey === provider);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : "Custom Profile";
     if (notice) notice.style.display = "none";
   } else if (provider === "zerotrue") {
     badge.textContent = "ZeroTrue Multi-Modal";
@@ -239,6 +277,38 @@ function updateSpImageModelBadge(provider) {
     badge.textContent = "Managed by provider";
     if (notice) notice.style.display = "none";
   }
+}
+
+function updateSpVideoModelBadge(provider, status = null) {
+  const badge = $("spVideoModelBadge");
+  if (!badge) return;
+  if (typeof provider === "string" && (provider.startsWith("profile:") || provider === "custom")) {
+    const profile = (status?.videoProfiles || []).find(p => p.selectionKey === provider);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : (status?.activeVideoProfileName || "Custom Video API");
+    badge.dataset.videoMode = profile?.videoMode || "auto";
+    return;
+  }
+  delete badge.dataset.videoMode;
+  if (provider === "bitmind") badge.textContent = "BitMind detect-video";
+  else if (provider === "zerotrue") badge.textContent = "ZeroTrue Video AI";
+  else if (provider === "moodylens") badge.textContent = "Moody Lens Server";
+  else badge.textContent = "Managed by engine";
+}
+
+function updateSpAudioModelBadge(mode, status = null) {
+  const badge = $("spAudioModelBadge");
+  if (!badge) return;
+  if (typeof mode === "string" && (mode.startsWith("profile:") || mode === "custom")) {
+    const profile = (status?.audioProfiles || []).find(p => p.selectionKey === mode);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : "Custom Audio API";
+  } else if (mode === "zerotrue") badge.textContent = "ZeroTrue Voice AI";
+  else if (mode === "local") badge.textContent = "SSL Anti-Spoofing";
+  else if (mode === "moodylens") badge.textContent = "Moody Lens Audio";
+  else badge.textContent = "Auto";
 }
 
 $("spImageProviderSelect")?.addEventListener("change", async () => {
@@ -385,8 +455,8 @@ $("copy").addEventListener("click", async () => {
   ].join("\n\n");
   try {
     await navigator.clipboard.writeText(text);
-    $("copy").textContent = "Copied!";
-    setTimeout(() => $("copy").textContent = "Copy Report", 1300);
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy summary", 1300);
   } catch {
     $("copy").textContent = "Copy unavailable";
   }
@@ -680,7 +750,8 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
       await selection.ready;
       if (revision !== videoInputRevision) return;
       const { file, frames, duration, isVideo } = selection;
-      if (isVideo && provider !== "zerotrue" && frames.length === 0) {
+      const videoMode = $("spVideoModelBadge")?.dataset?.videoMode || "";
+      if (isVideo && provider !== "zerotrue" && videoMode !== "direct_video" && frames.length === 0) {
         throw new Error("Video frames could not be extracted. Try a browser-supported MP4 or WebM file, or choose ZeroTrue for whole-video analysis.");
       }
       if (!isVideo && frames.length === 0) throw new Error("Could not read the selected image.");
@@ -693,6 +764,7 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
         frames,
         frameDataUri: frames[0]?.dataUri || "",
         videoDuration: duration,
+        explicitFrameExtraction: videoMode === "extracted_frames",
         scanType: "drag_drop",
         provider,
       };
@@ -772,13 +844,20 @@ function clearAudioReport() {
 
 let currentAudioUpload = null;
 window.addEventListener("pagehide", clearAudioReport);
+
+function invalidatePendingAudioUpload() {
+  if (!currentAudioUpload || currentAudioUpload.complete) return;
+  clearAudioReport();
+  showPlaybackCaptureError("Audio provider settings changed. Select the file again to analyze it.");
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !currentAudioUpload || currentAudioUpload.complete) return;
   const audioSettings = ["audioEngineMode", "zeroTrueApiKey", "moodyLensUpdatedAt", "moodyLensServerUrl",
     "moodyLensApiKey", "audioServerUrl", "audioServerToken"];
-  if (audioSettings.some(key => Object.hasOwn(changes, key))) {
-    clearAudioReport();
-    showPlaybackCaptureError("Audio provider settings changed. Select the file again to analyze it.");
+  if (audioSettings.some(key => Object.hasOwn(changes, key))
+    || currentAudioUpload.hasProfileChanged?.(changes.audioProfiles, currentAudioUpload.provider)) {
+    invalidatePendingAudioUpload();
   }
 });
 
@@ -872,7 +951,8 @@ async function processSharedAudioFile(file) {
   if (!file) return;
   clearAudioReport();
   showPlaybackCaptureUI(false);
-  const upload = { id: crypto.randomUUID(), controller: new AbortController() };
+  const provider = $("spAudioProviderSelect")?.value || undefined;
+  const upload = { id: crypto.randomUUID(), controller: new AbortController(), provider };
   currentAudioUpload = upload;
   $("audioClearFile").hidden = false;
   const { signal } = upload.controller;
@@ -885,8 +965,9 @@ async function processSharedAudioFile(file) {
   banner.textContent = "Decoding and analyzing the selected audio…";
 
   try {
-    const { decodeAudioFile, encodeAudioPcm } = await import("./audio/audio-file.mjs");
+    const { decodeAudioFile, encodeAudioPcm, selectedAudioProfileChanged } = await import("./audio/audio-file.mjs");
     const { SAMPLE_RATE } = await import("./audio/audio-report.mjs");
+    upload.hasProfileChanged = selectedAudioProfileChanged;
     upload.pcm = await decodeAudioFile(file, signal);
     signal.throwIfAborted();
     const response = await send({
@@ -894,6 +975,7 @@ async function processSharedAudioFile(file) {
       payload: {
         clientAnalysisId: upload.id, pcm_b64: encodeAudioPcm(upload.pcm), sample_rate: SAMPLE_RATE,
         duration_sec: upload.pcm.length / SAMPLE_RATE, fileName: file.name,
+        ...(provider ? { provider } : {}),
       },
     });
     if (signal.aborted) return;
@@ -1208,10 +1290,10 @@ function updateProviderWarningBanners(pubStatus) {
   const imgProviderLabels = {
     bitmind: "BitMind",
     zerotrue: "ZeroTrue",
-    custom: "Custom API",
+    custom: pubStatus.customProviderName || "Custom API",
     moodylens: "Moody Lens"
   };
-  const imgProviderName = imgProviderLabels[activeImgProvider] || activeImgProvider;
+  const imgProviderName = pubStatus.activeImageProfileName || imgProviderLabels[activeImgProvider] || activeImgProvider;
   const imgReadiness = pubStatus.imageReadiness || { state: pubStatus.imageProviderConfigured ? "unverified" : "not_configured" };
 
   if (imgWarnEl && imgWarnText) {
@@ -1228,7 +1310,7 @@ function updateProviderWarningBanners(pubStatus) {
 
   // 2. Video Provider Warning Banner & BitMind Platform Notice
   const activeVidProvider = $("spVideoProviderSelect")?.value || pubStatus.videoActiveProvider || "bitmind";
-  const vidProviderName = imgProviderLabels[activeVidProvider] || activeVidProvider;
+  const vidProviderName = pubStatus.activeVideoProfileName || imgProviderLabels[activeVidProvider] || activeVidProvider;
   const vidReadiness = pubStatus.videoReadiness || { state: pubStatus.videoProviderConfigured ? "unverified" : "not_configured" };
 
   const bitmindNotice = $("spBitmindVideoNotice");
@@ -1274,14 +1356,40 @@ async function initSettingsPane() {
         $("spZeroTrueState").textContent = pillInfo.text;
         $("spZeroTrueState").className = `pill ${pillInfo.cls}`;
       }
-      if ($("spImageProviderSelect") && pubStatus.activeProvider) {
-        $("spImageProviderSelect").value = pubStatus.activeProvider;
-        updateSpImageModelBadge(pubStatus.activeProvider);
+      if ($("spImageProviderSelect")) {
+        const activeImg = pubStatus.activeProvider || "bitmind";
+        populateSpSelectOptions(
+          $("spImageProviderSelect"),
+          [
+            ["bitmind", "BitMind Oracle"],
+            ["zerotrue", "ZeroTrue Cloud AI"],
+            ["moodylens", "Mad-Eye Moody Lens Server"],
+            ["custom", "Custom REST API"],
+          ],
+          pubStatus.imageProfiles,
+          activeImg,
+          "bitmind"
+        );
+        updateSpImageModelBadge(activeImg, pubStatus);
       }
       const videoProvider = $("spVideoProviderSelect");
-      if (videoProvider && pubStatus.videoActiveProvider && videoProvider.value !== pubStatus.videoActiveProvider) {
-        videoProvider.value = pubStatus.videoActiveProvider;
-        resetVideoResult();
+      if (videoProvider) {
+        const prevVidVal = videoProvider.value;
+        const activeVid = pubStatus.videoActiveProvider || "bitmind";
+        populateSpSelectOptions(
+          videoProvider,
+          [
+            ["bitmind", "BitMind detect-video"],
+            ["zerotrue", "ZeroTrue Video AI"],
+            ["moodylens", "Moody Lens Server (Frame analysis)"],
+            ["custom", "Custom Video REST API"],
+          ],
+          pubStatus.videoProfiles,
+          activeVid,
+          "bitmind"
+        );
+        updateSpVideoModelBadge(activeVid, pubStatus);
+        if (prevVidVal && prevVidVal !== activeVid) resetVideoResult();
       }
       updateProviderWarningBanners(pubStatus);
 
@@ -1309,11 +1417,20 @@ async function initSettingsPane() {
     console.warn("Could not load public status:", err);
   }
 
-  // Load audio config for ZeroTrue
+  // Load audio config for ZeroTrue & custom audio profiles
   try {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
-      if ($("spAudioEngineSelect") && res.audioEngineMode) $("spAudioEngineSelect").value = res.audioEngineMode;
+      const audioMode = res.audioEngineMode || "auto";
+      const audioBuiltins = [
+        ["auto", "Auto — Local + ZeroTrue fallback"],
+        ["zerotrue", "ZeroTrue Voice AI"],
+        ["local", "Local Model Only (127.0.0.1:8765)"],
+        ["moodylens", "Moody Lens Server"],
+      ];
+      populateSpSelectOptions($("spAudioProviderSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");
+      populateSpSelectOptions($("spAudioEngineSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");
+      updateSpAudioModelBadge(audioMode, res);
     }
   } catch {}
 }
@@ -1380,9 +1497,18 @@ $("spBtnTestBitmindKey")?.addEventListener("click", async () => {
   }
 });
 
-// ZeroTrue Actions
+// ZeroTrue / Audio Actions
+$("spAudioProviderSelect")?.addEventListener("change", async () => {
+  const mode = $("spAudioProviderSelect").value;
+  if (currentAudioUpload?.provider !== mode) invalidatePendingAudioUpload();
+  updateSpAudioModelBadge(mode);
+  await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
+  await initSettingsPane();
+});
+
 $("spAudioEngineSelect")?.addEventListener("change", async () => {
   const mode = $("spAudioEngineSelect").value;
+  if (currentAudioUpload?.provider !== mode) invalidatePendingAudioUpload();
   await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
   await initSettingsPane();
 });
@@ -1546,6 +1672,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
       switchTab("subPaneVideo");
       selectVideoUrl(changes.pendingReviewVideo.newValue);
       chrome.storage.local.remove("pendingReviewVideo");
+    }
+    if (changes.imageProfiles || changes.videoProfiles || changes.audioProfiles
+      || changes.activeProvider || changes.videoActiveProvider || changes.audioEngineMode) {
+      initSettingsPane().catch(() => {});
     }
   }
 });

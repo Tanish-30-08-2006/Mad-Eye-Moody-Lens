@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Mad-Eye Moody Lens — In-Page Audio Deepfake Alert Overlay (Surface F)
-   Floating alertdialog styled on warm paper, deep ink, and semantic borders.
+   Mad-Eye Moody Lens — In-Page Audio Alert (audio-alert.css)
+   Restrained floating alert on warm #f4f4f1 paper, 1px hairline border,
+   shape + verdict wording, and text Dismiss control.
    ========================================================================== */
 
 #madeye-audio-alert.madeye-alert {
@@ -8,15 +9,15 @@
   right: 18px;
   bottom: 18px;
   z-index: 2147483647;
-  width: min(360px, calc(100vw - 32px));
+  width: min(352px, calc(100vw - 32px));
   background-color: #f4f4f1;
   color: #0d0d12;
   border: 1px solid #dcdcd6;
   border-radius: 2px;
-  box-shadow: 0 12px 32px rgba(13, 13, 18, 0.16);
+  box-shadow: 0 8px 24px rgba(13, 13, 18, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -44,55 +45,58 @@
 
 .madeye-alert.suspicious .madeye-alert-header {
   background-color: #f3dfdb;
-  color: #7d281b;
+  color: #a33a2a;
 }
 
 .madeye-alert.uncertain .madeye-alert-header {
   background-color: #f3ecd9;
-  color: #5c430c;
+  color: #7c5c12;
 }
 
 .madeye-alert-icon {
-  width: 18px;
-  height: 18px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 700;
+  width: 0;
+  height: 0;
+  font-size: 0;
+  color: transparent;
+  display: inline-block;
   flex-shrink: 0;
+}
+
+.madeye-alert.suspicious .madeye-alert-icon {
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-bottom: 8px solid #a33a2a;
+}
+
+.madeye-alert.uncertain .madeye-alert-icon {
+  width: 7px;
+  height: 7px;
+  background-color: #7c5c12;
+  transform: rotate(45deg);
 }
 
 .madeye-alert-header strong {
   flex: 1;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .madeye-alert-close {
-  border: none;
+  border: 0;
   background: transparent;
   color: currentColor;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   padding: 2px 4px;
   cursor: pointer;
-  opacity: 0.8;
-}
-
-.madeye-alert-close:hover {
-  opacity: 1;
 }
 
 .madeye-alert-body {
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .madeye-alert-table {
@@ -118,45 +122,44 @@
 
 .madeye-alert-table th {
   width: 44%;
-  color: #595959;
-  font-weight: 600;
+  color: #6b6b6b;
+  font-weight: 500;
 }
 
 .madeye-alert-table td {
   color: #0d0d12;
-  font-weight: 600;
+  font-weight: 500;
   text-align: right;
 }
 
 .madeye-alert-note {
   margin: 0;
   font-size: 11.5px;
-  color: #595959;
-  line-height: 1.4;
+  color: #6b6b6b;
+  line-height: 1.45;
 }
 
 .madeye-alert-footer {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 10px 12px;
   border-top: 1px solid #dcdcd6;
   background-color: #ffffff;
 }
 
-.madeye-btn-report,
-.madeye-btn-dismiss {
-  flex: 1;
-  padding: 7px 10px;
-  border-radius: 2px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .madeye-btn-report {
+  flex: 1;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid #0a33b5;
+  border-radius: 2px;
   background-color: #0a33b5;
   color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .madeye-btn-report:hover {
@@ -165,13 +168,17 @@
 }
 
 .madeye-btn-dismiss {
-  border: 1px solid #c8c8c0;
-  background-color: #ffffff;
-  color: #0d0d12;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #0a33b5;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .madeye-btn-dismiss:hover {
-  border-color: #0d0d12;
-  background-color: #0d0d12;
-  color: #f4f4f1;
+  color: #082a96;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import vm from "node:vm";
-import { encodeAudioPcm } from "../../frontend/audio/audio-file.mjs";
+import { encodeAudioPcm, selectedAudioProfileChanged } from "../../frontend/audio/audio-file.mjs";
 import { audioReportView, formatAudioScore, SAMPLE_RATE } from "../../frontend/audio/audio-report.mjs";
 import { EXT_URL, installChromeMock } from "./chrome-mock.mjs";
 import { Element, makeDocument, walk } from "./video-ui-fixture.mjs";
@@ -25,7 +25,7 @@ function panelFixture() {
   const context = vm.createContext({
     $, document, window, AbortController, crypto, switchTab() {},
     reportModule: { audioReportView, formatAudioScore, SAMPLE_RATE },
-    fileModule: { encodeAudioPcm, async decodeAudioFile(file) {
+    fileModule: { encodeAudioPcm, selectedAudioProfileChanged, async decodeAudioFile(file) {
       if (file.bad) throw new Error("Invalid fixture audio");
       return file.pcm;
     } },
@@ -40,7 +40,7 @@ function panelFixture() {
   });
   vm.runInContext(pane, context);
   return { $, window, uploads, mounted, listen,
-    settings() { onStorage({ audioEngineMode: {} }, "local"); },
+    settings(changes = { audioEngineMode: {} }) { onStorage(changes, "local"); },
     analyze(pcm, bad = false) {
       context.file = { name: "same-duration.wav", pcm, bad };
       return vm.runInContext("processSharedAudioFile(file)", context);
@@ -109,6 +109,35 @@ test("file decode errors, mismatched identity and provider switches invalidate p
   assert.equal(panel.mounted.length, 0);
 });
 
+test("profile selection reaches the upload and verification alone keeps the report current", async () => {
+  const panel = panelFixture();
+  const profile = { id: "provider-a", enabled: true, updatedAt: 20, verified: false };
+  const checked = { ...profile, verified: true, verifiedAt: 30 };
+  const report = { ...likelyFake, engine: "custom_audio", providerName: "Fixture Audio API", timeline: [
+    { start_sec: 0, end_sec: 4, is_speech: true, category: "POSSIBLE_SYNTHETIC_SPEECH", p_spoof: 0.92 },
+  ] };
+  panel.$("spAudioProviderSelect").value = "profile:provider-a";
+  const pcm = new Float32Array(64000).fill(0.1);
+  const first = panel.analyze(pcm);
+  await tick();
+  const request = panel.uploads[0];
+  assert.equal(request.payload.payload.provider, "profile:provider-a");
+  panel.settings({ audioProfiles: { oldValue: [profile], newValue: [checked] } });
+  request.resolve({ ok: true, clientAnalysisId: request.payload.payload.clientAnalysisId, report });
+  await first;
+  assert.equal(panel.$("reportEngineBadge").textContent, "Fixture Audio API");
+  assert.deepEqual(panel.mounted[0].report.windows, []);
+
+  const next = panel.analyze(pcm);
+  await tick();
+  panel.settings({ audioProfiles: { oldValue: [checked], newValue: [{ ...checked, updatedAt: 31 }] } });
+  const pending = panel.uploads[1];
+  pending.resolve({ ok: true, clientAnalysisId: pending.payload.payload.clientAnalysisId, report });
+  await next;
+  assert.equal(panel.mounted.length, 1);
+  assert.match(panel.$("audioForensicStatusBanner").textContent, /provider settings changed/);
+});
+
 test("the service worker tags the reply and broadcast while keeping configuration private", async () => {
   const { store, send, runtime } = installChromeMock();
   const broadcasts = [];
@@ -134,6 +163,7 @@ test("the service worker tags the reply and broadcast while keeping configuratio
   assert.equal(result.clientAnalysisId, id);
   assert.equal(result.serverRevision, 42);
   assert.equal(result.report.engine, "moodylens_server");
+  assert.equal(store.moodyLensVerificationState, "verified");
   assert.equal(broadcasts.find(message => message.type === "AUDIO_DEEP_ANALYSIS_COMPLETE").clientAnalysisId, id);
   assert.equal(store.lastAudioForensicReport.clientAnalysisId, undefined);
   assert.ok(!JSON.stringify(result).includes("private-fixture-key"));

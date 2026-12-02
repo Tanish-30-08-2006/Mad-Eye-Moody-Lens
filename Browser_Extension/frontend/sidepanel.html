@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Mad-Eye — Forensic Workbench</title>
-    <link rel="stylesheet" href="design-tokens.css" />
+    <title>Mad-Eye Moody Lens</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="sidepanel.css" />
     <link rel="stylesheet" href="provenance/provenance.css" />
   </head>
@@ -13,163 +13,199 @@
       <header class="sp-header">
         <div class="brand">
           <div class="logo-mark" aria-hidden="true">M</div>
-          <div class="brand-copy">
-            <h1>Mad-Eye Lens</h1>
-            <span class="brand-sub mono">Forensic Workbench</span>
-          </div>
+          <span class="wordmark">Mad-Eye Moody Lens</span>
         </div>
       </header>
 
-      <!-- Main Navigation Tabs -->
+      <!-- Main Navigation Tabs (sidepanel.js reads btn.dataset.target; keep data-pane for baseline hook parity) -->
       <nav class="sp-tabs main-tabs" role="tablist" aria-label="Workbench sections">
-        <button class="sp-tab-btn active" data-pane="paneAnalyse" role="tab" aria-selected="true" type="button">Analyse</button>
-        <button class="sp-tab-btn" data-pane="paneHistory" role="tab" aria-selected="false" type="button">History</button>
-        <button class="sp-tab-btn" data-pane="paneSettings" role="tab" aria-selected="false" type="button">Settings</button>
+        <button class="sp-tab-btn active" data-target="paneAnalyse" data-pane="paneAnalyse" role="tab" aria-selected="true" type="button">Check</button>
+        <button class="sp-tab-btn" data-target="paneHistory" data-pane="paneHistory" role="tab" aria-selected="false" type="button">History</button>
+        <button class="sp-tab-btn" data-target="paneSettings" data-pane="paneSettings" role="tab" aria-selected="false" type="button">Settings</button>
       </nav>
 
-      <!-- Tab Content Container -->
       <div class="pane-container">
-        <!-- 1. ANALYSE SECTION -->
+        <!-- 1. CHECK SECTION -->
         <section id="paneAnalyse" class="sp-pane active" role="tabpanel">
-          <!-- Sub-Nav (Image | Audio | Video) -->
           <div class="sub-nav" role="tablist" aria-label="Media type">
             <button class="sub-tab-btn active" data-sub="subPaneImage" role="tab" aria-selected="true" type="button">Image</button>
             <button class="sub-tab-btn" data-sub="subPaneAudio" role="tab" aria-selected="false" type="button">Audio</button>
             <button class="sub-tab-btn" data-sub="subPaneVideo" role="tab" aria-selected="false" type="button">Video</button>
           </div>
 
-          <!-- IMAGE ANALYSIS SUB-PANE -->
+          <!-- IMAGE SUB-PANE -->
           <div id="subPaneImage" class="sub-pane active">
-            <div class="section-block">
-              <div class="section-head">
-                <span class="mml-eyebrow">Image Input</span>
-              </div>
-              <div id="dropzone" class="dropzone" tabindex="0">
-                <strong>Drop image here or click to choose</strong>
-                <span>JPEG, PNG, WebP, GIF &middot; max 8 MB</span>
-                <input id="fileInput" type="file" accept="image/*" />
-              </div>
+            <div class="title-block">
+              <h1 class="screen-title">Check an image.</h1>
+              <p class="lead">Add an image file, or paste a public link.</p>
+            </div>
 
-              <label for="imageUrl">Or paste image URL</label>
-              <input id="imageUrl" type="url" placeholder="https://example.com/photo.jpg" autocomplete="off" />
-
-              <img id="preview" alt="Image preview" />
-
-              <div class="provider-row">
-                <label for="spImageProviderSelect">Detection Provider</label>
-                <span id="spImageModelBadge" class="inline-meta mono">BitMind · Cloud</span>
+            <div class="field-group">
+              <div class="field-top">
+                <label for="spImageProviderSelect">Detection service</label>
+                <span id="spImageModelBadge" class="inline-meta">BitMind</span>
               </div>
               <select id="spImageProviderSelect">
                 <option value="bitmind">BitMind (Default)</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
               </select>
               <div id="spImageProviderNotice" class="provider-notice" style="display: none;"></div>
-
-              <div id="spImageProviderWarning" class="provider-warning-banner" style="display: none;">
-                <span id="spImageProviderWarningText">ZeroTrue is not configured. Add your API key in Settings to enable detection.</span>
-                <a href="#" id="spImageGoToSettings" class="warning-link">Settings &rarr;</a>
-              </div>
-
-              <div class="actions">
-                <button id="analyze" class="primary" type="button">Analyze Image</button>
-                <button id="clear" class="secondary" type="button">Clear</button>
-              </div>
             </div>
 
-            <!-- Automated Image Scanning -->
-            <div class="section-block">
-              <div class="result-heading">
-                <div>
-                  <h2>Auto-Scan Page Images</h2>
-                  <p class="hint">Overlay status badges automatically while browsing.</p>
-                </div>
-                <span id="spImageScanState" class="pill muted">Off</span>
+            <div id="dropzone" class="dropzone" tabindex="0">
+              <div class="dz-head">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M8 10V3M5 6l3-3 3 3M2 12v1.5h12V12" />
+                </svg>
+                <strong>Drop an image here or choose a file</strong>
               </div>
-              <button id="spToggleImageScan" class="secondary full" type="button">Enable Image Auto-Scan</button>
-              <div id="spImageScanMsg" class="message error" style="display: none;"></div>
+              <span class="dz-action">Choose image file</span>
+              <span>JPEG, PNG, WebP, or GIF up to 8 MB</span>
+              <input id="fileInput" type="file" accept="image/*" />
             </div>
 
-            <!-- Result Block -->
-            <div class="section-block">
+            <div class="field-group">
+              <label for="imageUrl">Or paste a link</label>
+              <input id="imageUrl" type="url" placeholder="https://example.com/photo.jpg" autocomplete="off" />
+            </div>
+
+            <img id="preview" alt="Selected image preview" />
+
+            <div id="spImageProviderWarning" class="provider-warning-banner" style="display: none;">
+              <svg class="warn-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M8 2L14.5 13.5H1.5L8 2zM8 6.5v3.5M8 11.75v.25" />
+              </svg>
+              <span id="spImageProviderWarningText">Detection service needs setup.</span>
+              <a href="#" id="spImageGoToSettings" class="warning-link">Set up</a>
+            </div>
+
+            <div class="actions">
+              <button id="analyze" class="primary pill-cta" type="button">
+                <span>Check image</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
+              <button id="clear" class="secondary" type="button">Clear</button>
+            </div>
+
+            <!-- Result Card (Verdict, Confidence, Plain Assessment, Provenance immediately visible) -->
+            <div class="result-card">
               <div class="result-heading">
-                <h2>Result</h2>
+                <span class="mml-eyebrow">Result</span>
                 <span id="status" class="pill muted">Idle</span>
               </div>
-              <div id="verdict" class="verdict empty">Awaiting image analysis</div>
 
-              <div class="metrics tabular">
-                <div class="metric-cell">
-                  <span>Confidence</span>
-                  <strong id="confidence">—</strong>
-                </div>
-                <div class="metric-cell">
-                  <span>Raw score</span>
-                  <strong id="similarity">—</strong>
-                </div>
-                <div class="metric-cell">
-                  <span>Scan time</span>
-                  <strong id="duration">—</strong>
-                </div>
+              <div id="verdict" class="verdict empty">Awaiting image check</div>
+              <div class="conf-summary">
+                <span class="conf-label">Confidence:</span>
+                <strong id="confidence" class="conf-val">—</strong>
               </div>
 
-              <div class="sub-block">
-                <h3>Assessment</h3>
-                <p id="explanation" class="explanation">Choose a local file, drag an image onto the dropzone, or paste a link above to begin.</p>
-              </div>
+              <p id="explanation" class="explanation">Choose a file or paste an image link above to run a check.</p>
 
               <section id="provenancePanel" class="provenance-panel" aria-live="polite" hidden></section>
 
+              <div class="result-actions">
+                <button id="copy" class="secondary btn-sm" type="button">Copy summary</button>
+              </div>
+
               <details class="mml-disclosure">
-                <summary>Raw JSON response</summary>
+                <summary>Details</summary>
                 <div class="mml-disclosure-body">
+                  <div class="metrics tabular">
+                    <div class="metric-cell">
+                      <span>Raw score</span>
+                      <strong id="similarity">—</strong>
+                    </div>
+                    <div class="metric-cell">
+                      <span>Check time</span>
+                      <strong id="duration">—</strong>
+                    </div>
+                  </div>
+                  <p class="hint">This is an estimate from pretrained models, not forensic proof.</p>
                   <pre id="raw" class="raw-json">{}</pre>
-                  <button id="copy" class="secondary" type="button">Copy JSON</button>
                 </div>
               </details>
             </div>
 
-            <!-- Batch Image Analysis -->
-            <details id="imageBatch" class="mml-disclosure image-batch">
-              <summary>Batch image analysis</summary>
+            <!-- Secondary Controls under More Options -->
+            <details class="mml-disclosure">
+              <summary>More options</summary>
               <div class="mml-disclosure-body">
-                <p class="batch-intro" id="batchLimits">Up to 20 JPEG, PNG, WebP, or GIF images &middot; 8 MB per file.</p>
-                <div id="batchDropzone" class="dropzone batch-dropzone">
-                  <strong>Drop local images here</strong>
-                  <button id="batchChoose" type="button" class="secondary" aria-describedby="batchLimits">Choose images</button>
-                  <input id="batchInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" aria-label="Batch images" />
+                <div class="switch-row">
+                  <span class="switch-label">Check images automatically while browsing</span>
+                  <div class="switch-group">
+                    <button id="spToggleImageScan" class="primary full" type="button">Enable Image Auto-Scan</button>
+                    <span id="spImageScanState" class="pill muted">Off</span>
+                  </div>
                 </div>
-                <p id="batchStatus" class="batch-status" role="status">Add images to begin.</p>
-                <progress id="batchProgress" aria-label="Batch analysis progress" value="0" max="1" hidden></progress>
-                <p id="batchNotice" class="message error" role="alert" hidden></p>
-                <ul id="batchFiles" class="batch-files" aria-label="Batch images" hidden></ul>
-                <div class="batch-actions">
-                  <button id="batchStart" type="button" class="primary" disabled>Analyze queued images</button>
-                  <button id="batchStop" type="button" class="secondary" hidden>Stop after current</button>
-                  <button id="batchRetry" type="button" class="secondary" hidden>Retry failed</button>
-                  <button id="batchExport" type="button" class="secondary" disabled>Download CSV</button>
-                  <button id="batchClear" type="button" class="text-button" disabled>Clear batch</button>
-                </div>
+                <div id="spImageScanMsg" class="message error" style="display: none;"></div>
+
+                <details id="imageBatch" class="mml-disclosure image-batch">
+                  <summary>Batch image analysis</summary>
+                  <div class="mml-disclosure-body">
+                    <p class="batch-intro" id="batchLimits">Up to 20 JPEG, PNG, WebP, or GIF images, 8 MB each.</p>
+                    <div id="batchDropzone" class="dropzone batch-dropzone">
+                      <strong>Drop local images here</strong>
+                      <button id="batchChoose" type="button" class="secondary btn-sm" aria-describedby="batchLimits">Choose images</button>
+                      <input id="batchInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" aria-label="Batch images" />
+                    </div>
+                    <p id="batchStatus" class="batch-status" role="status">Add images to begin.</p>
+                    <progress id="batchProgress" aria-label="Batch analysis progress" value="0" max="1" hidden></progress>
+                    <p id="batchNotice" class="message error" role="alert" hidden></p>
+                    <ul id="batchFiles" class="batch-files" aria-label="Batch images" hidden></ul>
+                    <div class="batch-actions">
+                      <button id="batchStart" type="button" class="primary" disabled>Check queued images</button>
+                      <button id="batchStop" type="button" class="secondary" hidden>Stop after current</button>
+                      <button id="batchRetry" type="button" class="secondary" hidden>Retry failed</button>
+                      <button id="batchExport" type="button" class="secondary" disabled>Download CSV</button>
+                      <button id="batchClear" type="button" class="text-button" disabled>Clear batch</button>
+                    </div>
+                  </div>
+                </details>
               </div>
             </details>
           </div>
 
-          <!-- AUDIO FORENSIC ANALYSIS SUB-PANE -->
+          <!-- AUDIO SUB-PANE -->
           <div id="subPaneAudio" class="sub-pane">
-            <div id="audioForensicSection" class="section-block">
-              <div class="result-heading">
-                <div>
-                  <span class="mml-eyebrow">Audio Forensics</span>
-                  <p class="hint">Capture active tab speech or inspect a local audio file.</p>
+            <div id="audioForensicSection" class="section-stack">
+              <div class="title-row">
+                <div class="title-block">
+                  <h1 class="screen-title">Check audio.</h1>
+                  <p class="lead">Record what this tab plays or upload a clip to check for synthetic speech.</p>
                 </div>
                 <span id="audioForensicPill" class="pill muted">Idle</span>
               </div>
 
-              <button id="btnStartPlaybackCapture" class="primary full" type="button">Analyze Tab Audio (Live Capture)</button>
+              <div class="field-group">
+                <div class="field-top">
+                  <label for="spAudioProviderSelect">Where audio is checked</label>
+                  <span id="spAudioModelBadge" class="inline-meta mono">Auto</span>
+                </div>
+                <select id="spAudioProviderSelect">
+                  <option value="auto">Automatic (this computer first, then cloud)</option>
+                  <option value="zerotrue">ZeroTrue cloud service</option>
+                  <option value="moodylens">Mad-Eye Moody Lens server</option>
+                  <option value="local">On this computer only (127.0.0.1:8765)</option>
+                </select>
+              </div>
 
-              <!-- Live Playback Capture Box (Hidden until capture starts) -->
+              <button id="btnStartPlaybackCapture" class="primary pill-cta" type="button">
+                <span>Record this tab (30 s)</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
+
+              <!-- Live Capture Progress (Hidden until active) -->
               <div id="playbackLiveBox" class="capture-live-box" style="display: none;">
                 <div class="capture-live-head">
-                  <span id="playbackLiveStatus" class="capture-live-title">Recording playing tab audio…</span>
-                  <span id="playbackLiveBadge" class="pill good">LIVE</span>
+                  <span id="playbackLiveStatus" class="capture-live-title">Recording tab audio…</span>
+                  <span id="playbackLiveBadge" class="pill good">Live</span>
                 </div>
                 <div class="progress-track">
                   <div id="playbackProgressBar" class="progress-fill"></div>
@@ -178,56 +214,53 @@
                   <span id="playbackTimerText" class="mono tabular">0.0s / 30s</span>
                   <span id="playbackSpeechIndicator" class="speech-status-text">Waiting for audio…</span>
                 </div>
-                <button id="btnStopAndAnalyzePlayback" class="secondary full" type="button">Stop &amp; Analyze Captured Audio</button>
+                <button id="btnStopAndAnalyzePlayback" class="secondary full" type="button">Stop and check</button>
               </div>
 
-              <div class="or-divider"><span>OR UPLOAD AUDIO FILE</span></div>
+              <div class="or-divider"><span>OR UPLOAD AN AUDIO FILE</span></div>
 
-              <div id="audioFileDropzone" class="dropzone compact-dropzone" tabindex="0">
-                <strong>Drop or choose audio file</strong>
-                <span>WAV, MP3, M4A, WebM, OGG, FLAC &middot; up to 25 MB and 10 minutes</span>
+              <div id="audioFileDropzone" class="dropzone" tabindex="0">
+                <div class="dz-head">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M8 10V3M5 6l3-3 3 3M2 12v1.5h12V12" />
+                  </svg>
+                  <strong>Drop an audio file here or choose a file</strong>
+                </div>
+                <span>WAV, MP3, M4A, WebM, OGG, or FLAC · up to 25 MB and 10 minutes</span>
                 <input id="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg,.flac" />
               </div>
 
               <div id="audioForensicStatusBanner" class="playback-status-banner" style="display: none;"></div>
               <button id="audioClearFile" class="text-button" type="button" hidden>Clear audio file</button>
 
-              <!-- Full Deep Forensic Audio Report Container -->
-              <div id="audioReportCard" class="audio-report-card" style="display: none;">
+              <!-- Audio Result Summary -->
+              <div id="audioReportCard" class="result-card audio-report-card" style="display: none;">
                 <div id="reportVerdictBanner" class="verdict-banner verdict-banner--muted">
                   <div class="verdict-banner-head">
                     <span id="reportVerdictIcon" class="verdict-glyph" aria-hidden="true">—</span>
                     <div class="verdict-banner-copy">
                       <div id="reportVerdictTitle" class="verdict-title">PENDING</div>
-                      <div id="reportVerdictSub" class="verdict-sub">Evaluating audio clip…</div>
+                      <div id="reportVerdictSub" class="verdict-sub">Checking audio clip…</div>
                     </div>
                   </div>
                 </div>
 
-                <div class="audio-report-metrics tabular">
+                <div class="metrics two tabular">
                   <div class="metric-cell">
                     <span>Recording score</span>
                     <strong id="reportConfidence" class="metric-val">—</strong>
-                  </div>
-                  <div class="metric-cell">
-                    <span>Provider confidence</span>
-                    <strong id="reportProviderConfidence" class="metric-val">—</strong>
-                  </div>
-                  <div class="metric-cell">
-                    <span>Max. window score</span>
-                    <strong id="reportPeakScore" class="metric-val">—</strong>
-                  </div>
-                  <div class="metric-cell">
-                    <span id="reportCmLabel">Reported CM</span>
-                    <strong id="reportCmScore" class="metric-val">—</strong>
                   </div>
                   <div class="metric-cell">
                     <span>Duration</span>
                     <strong id="reportDuration" class="metric-val">—</strong>
                   </div>
                   <div class="metric-cell">
-                    <span>Latency</span>
-                    <strong id="reportLatency" class="metric-val">—</strong>
+                    <span>Max. window score</span>
+                    <strong id="reportPeakScore" class="metric-val">—</strong>
+                  </div>
+                  <div class="metric-cell">
+                    <span>Provider confidence</span>
+                    <strong id="reportProviderConfidence" class="metric-val">—</strong>
                   </div>
                 </div>
 
@@ -301,105 +334,122 @@
                   </section>
                 </section>
 
-                <div class="audio-report-explanation">
-                  <h3>Forensic Assessment</h3>
+                <div class="sub-block">
+                  <h3>Assessment</h3>
                   <p id="reportExplanationText" class="explanation"></p>
                   <div id="reportIncidentsList" class="incidents-box" style="display: none;"></div>
                 </div>
 
-                <div class="audio-report-footer">
-                  <span id="reportModelInfo" class="mono"></span>
-                  <span id="reportEngineBadge" class="mono"></span>
-                </div>
+                <details class="mml-disclosure">
+                  <summary>Details</summary>
+                  <div class="mml-disclosure-body">
+                    <div class="metrics two tabular">
+                      <div class="metric-cell">
+                        <span id="reportCmLabel">Reported CM</span>
+                        <strong id="reportCmScore" class="metric-val">—</strong>
+                      </div>
+                      <div class="metric-cell">
+                        <span>Processing time</span>
+                        <strong id="reportLatency" class="metric-val">—</strong>
+                      </div>
+                    </div>
+                    <div class="kv-pair">
+                      <span>Model</span>
+                      <span id="reportModelInfo" class="mono">Default pipeline</span>
+                    </div>
+                    <div class="kv-pair">
+                      <span>Service</span>
+                      <span id="reportEngineBadge" class="mono">Local engine</span>
+                    </div>
+                    <p class="hint">This is an estimate, not proof.</p>
+                  </div>
+                </details>
               </div>
             </div>
           </div>
 
-          <!-- VIDEO FORENSIC ANALYSIS SUB-PANE -->
+          <!-- VIDEO SUB-PANE -->
           <div id="subPaneVideo" class="sub-pane">
-            <div class="section-block">
-              <div class="section-head">
-                <span class="mml-eyebrow">Video Input</span>
-              </div>
-              <div id="videoDropzone" class="dropzone" tabindex="0">
-                <strong>Drop video file here or click to choose</strong>
-                <span>MP4, WebM, MOV</span>
-                <input id="videoFileInput" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" />
-              </div>
-
-              <video id="videoPreviewPlayer" controls style="display: none;"></video>
-              <div id="videoFileInfo" class="file-info-chip" style="display: none;">
-                <span id="videoFileName" class="file-name"></span>
-                <span id="videoFileMeta" class="file-meta mono"></span>
-              </div>
-
-              <label for="spVideoUrlInput">Or paste video URL</label>
-              <input id="spVideoUrlInput" type="url" placeholder="https://example.com/clip.mp4" autocomplete="off" />
-
-              <label for="spVideoProviderSelect">Video Detection Provider</label>
-              <select id="spVideoProviderSelect">
-                <option value="bitmind">BitMind Video API (Native Deepfake Video)</option>
-                <option value="zerotrue">ZeroTrue Cloud API</option>
-                <option value="frame_fallback">Frame Sampling (Active Image Provider)</option>
-                <option value="custom_rest">Custom REST Connector</option>
-              </select>
-
-              <div id="spBitmindVideoNotice" class="provider-notice" style="display: none;"></div>
-
-              <div id="spVideoProviderWarning" class="provider-warning-banner" style="display: none;">
-                <span id="spVideoProviderWarningText">Video provider is not configured. Add your API key in Settings to enable detection.</span>
-                <a href="#" id="spVideoGoToSettings" class="warning-link">Settings &rarr;</a>
-              </div>
-
-              <div class="actions">
-                <button id="btnAnalyzeVideo" class="primary" type="button">Analyze Video</button>
-                <button id="btnClearVideo" class="secondary" type="button">Clear</button>
-              </div>
+            <div class="title-block">
+              <h1 class="screen-title">Check a video.</h1>
+              <p class="lead">Add a video file, or paste a direct link.</p>
             </div>
 
-            <div class="section-block">
-              <div class="result-heading">
-                <div>
-                  <h2>Auto-Scan Web Videos</h2>
-                  <p class="hint">Scan HTML5 videos on pages automatically while browsing.</p>
-                </div>
-                <span id="spVideoScanState" class="pill muted">Off</span>
+            <div class="field-group">
+              <div class="field-top">
+                <label for="spVideoProviderSelect">Video service</label>
+                <span id="spVideoModelBadge" class="inline-meta mono" hidden></span>
               </div>
-              <button id="spToggleVideoScan" class="secondary full" type="button">Enable Video Auto-Scan</button>
-              <div id="spVideoScanMsg" class="message error" style="display: none;"></div>
+              <select id="spVideoProviderSelect">
+                <option value="bitmind">BitMind (Default)</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
+              </select>
+              <div id="spBitmindVideoNotice" class="provider-notice" style="display: none;">Supports direct video links and social posts.</div>
+            </div>
+
+            <div id="videoDropzone" class="dropzone" tabindex="0">
+              <div class="dz-head">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M8 10V3M5 6l3-3 3 3M2 12v1.5h12V12" />
+                </svg>
+                <strong>Drop a video here or choose a file</strong>
+              </div>
+              <span>MP4, WebM, MOV</span>
+              <input id="videoFileInput" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" />
+            </div>
+
+            <video id="videoPreviewPlayer" controls style="display: none;"></video>
+            <div id="videoFileInfo" class="file-info-chip" style="display: none;">
+              <span id="videoFileName" class="file-name"></span>
+              <span id="videoFileMeta" class="file-meta mono"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="spVideoUrlInput">Or paste a link</label>
+              <input id="spVideoUrlInput" type="url" placeholder="https://example.com/clip.mp4" autocomplete="off" />
+            </div>
+
+            <div id="spVideoProviderWarning" class="provider-warning-banner" style="display: none;">
+              <svg class="warn-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M8 2L14.5 13.5H1.5L8 2zM8 6.5v3.5M8 11.75v.25" />
+              </svg>
+              <span id="spVideoProviderWarningText">Video service needs setup.</span>
+              <a href="#" id="spVideoGoToSettings" class="warning-link">Set up</a>
+            </div>
+
+            <div class="actions">
+              <button id="btnAnalyzeVideo" class="primary pill-cta" type="button">
+                <span>Check video</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
+              <button id="btnClearVideo" class="secondary" type="button">Clear</button>
             </div>
 
             <!-- Video Result Card -->
-            <div id="videoResultCard" class="section-block" style="display: none;">
+            <div id="videoResultCard" class="result-card" style="display: none;">
               <div class="result-heading">
-                <h2>Video Result</h2>
-                <span id="videoStatusPill" class="pill">Done</span>
+                <span class="mml-eyebrow">Result</span>
+                <span id="videoStatusPill" class="pill muted">Done</span>
               </div>
 
-              <div id="videoVerdict" class="verdict empty">Awaiting video analysis</div>
+              <div id="videoVerdict" class="verdict empty">Awaiting video check</div>
 
-              <div class="metrics tabular">
-                <div class="metric-cell">
-                  <span>Confidence</span>
-                  <strong id="videoConfidence">—</strong>
-                </div>
-                <div class="metric-cell">
-                  <span>Scan time</span>
-                  <strong id="videoDuration">—</strong>
-                </div>
-                <div class="metric-cell">
-                  <span>Provider</span>
-                  <strong id="videoProviderName">—</strong>
-                </div>
+              <div class="conf-summary">
+                <span class="conf-label">Confidence:</span>
+                <strong id="videoConfidence" class="conf-val">—</strong>
               </div>
 
-              <div class="sub-block">
-                <h3>Assessment</h3>
-                <p id="videoExplanation" class="explanation">Detector assessment will appear here.</p>
-              </div>
+              <p id="videoExplanation" class="explanation">Assessment details will appear here.</p>
 
               <section id="videoEvidence" class="video-evidence" aria-labelledby="videoEvidenceTitle" hidden>
-                <h3 id="videoEvidenceTitle">Scan evidence</h3>
+                <div class="result-heading">
+                  <h3 id="videoEvidenceTitle">Scan evidence</h3>
+                  <button id="downloadVideoReport" type="button" class="secondary btn-sm">Download report</button>
+                </div>
                 <dl class="video-evidence-meta">
                   <div><dt>Input</dt><dd id="videoEvidenceInput"></dd></div>
                   <div><dt>Model</dt><dd id="videoEvidenceModel"></dd></div>
@@ -410,105 +460,136 @@
                   <div class="video-evidence-scroll" tabindex="0" role="region" aria-label="Evidence breakdown">
                     <table class="video-evidence-table tabular">
                       <thead>
-                        <tr><th scope="col">Position</th><th scope="col">Outcome</th><th id="videoEvidenceScore" scope="col">Detector score</th></tr>
+                        <tr><th scope="col">Position</th><th scope="col">Outcome</th><th id="videoEvidenceScore" scope="col">Score</th></tr>
                       </thead>
                       <tbody></tbody>
                     </table>
                   </div>
                 </details>
-                <button id="downloadVideoReport" type="button" class="secondary">Download report (JSON)</button>
-                <p class="hint">JSON contains structured scan results only.</p>
                 <p id="videoEvidenceStatus" class="hint" role="status"></p>
               </section>
+
+              <details class="mml-disclosure">
+                <summary>Details</summary>
+                <div class="mml-disclosure-body">
+                  <div class="metrics two tabular">
+                    <div class="metric-cell">
+                      <span>Check time</span>
+                      <strong id="videoDuration">—</strong>
+                    </div>
+                    <div class="metric-cell">
+                      <span>Service</span>
+                      <strong id="videoProviderName">—</strong>
+                    </div>
+                  </div>
+                  <p class="hint">This is an estimate, not proof.</p>
+                </div>
+              </details>
             </div>
+
+            <details class="mml-disclosure">
+              <summary>More options</summary>
+              <div class="mml-disclosure-body">
+                <div class="switch-row">
+                  <span class="switch-label">Check videos automatically while browsing</span>
+                  <div class="switch-group">
+                    <button id="spToggleVideoScan" class="primary full" type="button">Enable Video Auto-Scan</button>
+                    <span id="spVideoScanState" class="pill muted">Off</span>
+                  </div>
+                </div>
+                <div id="spVideoScanMsg" class="message error" style="display: none;"></div>
+              </div>
+            </details>
           </div>
         </section>
 
         <!-- 2. HISTORY SECTION -->
         <section id="paneHistory" class="sp-pane" role="tabpanel">
-          <div class="section-block">
-            <div class="result-heading">
-              <div>
-                <span class="mml-eyebrow">Detection History</span>
-                <p class="hint">Recent image, video, and audio verdicts</p>
-              </div>
-              <div class="header-tools">
-                <button id="refreshHistory" class="icon-btn" title="Refresh history" type="button">Refresh</button>
-                <button id="spToggleHistory" class="icon-btn" style="display: none;" type="button">Show all</button>
-              </div>
+          <div class="pane-top">
+            <div class="title-block">
+              <h1 class="screen-title">Recent checks.</h1>
+              <p class="lead">Results stay on this device.</p>
             </div>
-
-            <div id="history" class="history">
-              <div class="empty-history">Loading detection history…</div>
+            <div class="header-tools">
+              <button id="refreshHistory" class="text-btn" type="button">Refresh</button>
+              <button id="spToggleHistory" class="text-btn" style="display: none;" type="button">Show all</button>
             </div>
-
-            <button id="spClearHistory" class="secondary full" type="button">Clear History</button>
           </div>
+
+          <div id="history" class="history">
+            <div class="empty-history">Loading checks…</div>
+          </div>
+
+          <button id="spClearHistory" class="secondary full" type="button">Clear history</button>
         </section>
 
-        <!-- 3. SETTINGS SECTION -->
+        <!-- 3. SETTINGS / CONNECTIONS SECTION -->
         <section id="paneSettings" class="sp-pane" role="tabpanel">
-          <!-- BITMIND API KEY -->
-          <div class="section-block">
-            <div class="result-heading">
-              <div>
-                <span class="mml-eyebrow">BitMind API</span>
-                <p class="hint">Image &amp; video detection API key</p>
+          <div class="title-block">
+            <h1 class="screen-title">Connections.</h1>
+            <p class="lead">Keys stay inside this browser.</p>
+          </div>
+
+          <div class="conn-list">
+            <details class="conn-row" name="sp-conn" open>
+              <summary class="conn-summary">
+                <span class="conn-name">BitMind</span>
+                <span id="spBitmindState" class="pill muted">Not configured</span>
+              </summary>
+              <div class="conn-body">
+                <div class="field-top">
+                  <label for="spBitmindKeyInput">API key</label>
+                  <a href="https://app.bitmind.ai/api" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                </div>
+                <div class="input-with-button">
+                  <input id="spBitmindKeyInput" type="password" placeholder="Paste your BitMind API key" autocomplete="off" />
+                  <button type="button" id="toggleSpBitmindKey" class="icon-toggle-btn" aria-label="Show or hide BitMind API key">Show</button>
+                </div>
+                <div class="btn-row">
+                  <button id="spBtnSaveBitmindKey" class="primary flex-1" type="button">Save</button>
+                  <button id="spBtnRemoveBitmindKey" class="secondary" type="button">Remove</button>
+                  <button id="spBtnTestBitmindKey" class="secondary" type="button">Test</button>
+                </div>
+                <div id="spBitmindKeyMsg" class="message" style="display: none;"></div>
               </div>
-              <span id="spBitmindState" class="pill muted">Missing</span>
-            </div>
+            </details>
 
-            <label for="spBitmindKeyInput">API Key</label>
-            <div class="input-with-button">
-              <input id="spBitmindKeyInput" type="password" placeholder="Paste BitMind API key" autocomplete="off" />
-              <button type="button" id="toggleSpBitmindKey" class="icon-toggle-btn" title="Show or hide key" aria-label="Toggle BitMind key visibility">Show</button>
-            </div>
-            <div class="actions">
-              <button id="spBtnSaveBitmindKey" class="primary" type="button">Save Key</button>
-              <button id="spBtnRemoveBitmindKey" class="secondary" type="button">Remove</button>
-              <button id="spBtnTestBitmindKey" class="secondary" type="button">Test</button>
-            </div>
-            <div id="spBitmindKeyMsg" class="message" style="display: none;"></div>
-          </div>
-
-          <!-- ZEROTRUE AUDIO API -->
-          <div class="section-block">
-            <div class="result-heading">
-              <div>
-                <span class="mml-eyebrow">Audio Engine</span>
-                <p class="hint">Local server (127.0.0.1:8765) or ZeroTrue Cloud</p>
+            <details class="conn-row" name="sp-conn">
+              <summary class="conn-summary">
+                <span class="conn-name">ZeroTrue &amp; audio</span>
+                <span id="spZeroTrueState" class="pill muted">Not configured</span>
+              </summary>
+              <div class="conn-body">
+                <div class="field-group">
+                  <label for="spAudioEngineSelect">Where audio is checked</label>
+                  <select id="spAudioEngineSelect">
+                    <option value="auto">Automatic (this computer first, then cloud)</option>
+                    <option value="zerotrue">ZeroTrue cloud service</option>
+                    <option value="moodylens">Mad-Eye Moody Lens server</option>
+                    <option value="local">On this computer only (127.0.0.1:8765)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <div class="field-top">
+                    <label for="spZeroTrueKeyInput">ZeroTrue API key</label>
+                    <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                  </div>
+                  <div class="input-with-button">
+                    <input id="spZeroTrueKeyInput" type="password" placeholder="Paste your ZeroTrue API key" autocomplete="off" />
+                    <button type="button" id="toggleSpZeroTrueKey" class="icon-toggle-btn" aria-label="Show or hide ZeroTrue API key">Show</button>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button id="spBtnSaveZeroTrueKey" class="primary flex-1" type="button">Save</button>
+                  <button id="spBtnRemoveZeroTrueKey" class="secondary" type="button">Remove</button>
+                  <button id="spBtnTestZeroTrueKey" class="secondary" type="button">Test</button>
+                </div>
+                <div id="spZeroTrueKeyMsg" class="message" style="display: none;"></div>
               </div>
-              <span id="spZeroTrueState" class="pill muted">Missing</span>
-            </div>
-
-            <label for="spAudioEngineSelect">Execution Mode</label>
-            <select id="spAudioEngineSelect">
-              <option value="auto">Auto — Local GPU with ZeroTrue fallback</option>
-              <option value="zerotrue">ZeroTrue Cloud API only</option>
-              <option value="local">Local model only (127.0.0.1:8765)</option>
-            </select>
-
-            <label for="spZeroTrueKeyInput">ZeroTrue API Key</label>
-            <div class="input-with-button">
-              <input id="spZeroTrueKeyInput" type="password" placeholder="Paste ZeroTrue API key" autocomplete="off" />
-              <button type="button" id="toggleSpZeroTrueKey" class="icon-toggle-btn" title="Show or hide key" aria-label="Toggle ZeroTrue key visibility">Show</button>
-            </div>
-            <div class="actions">
-              <button id="spBtnSaveZeroTrueKey" class="primary" type="button">Save Key</button>
-              <button id="spBtnRemoveZeroTrueKey" class="secondary" type="button">Remove</button>
-              <button id="spBtnTestZeroTrueKey" class="secondary" type="button">Test</button>
-            </div>
-            <div id="spZeroTrueKeyMsg" class="message" style="display: none;"></div>
+            </details>
           </div>
 
-          <!-- OTHER PROVIDERS -->
-          <div class="section-block">
-            <div class="section-head">
-              <h2>Advanced Providers</h2>
-              <p class="hint">Configure the native Mad-Eye Moody Lens server or custom REST API connectors.</p>
-            </div>
-            <button id="spOpenOptions" class="secondary full" type="button">Open Full Provider Settings &#x2197;</button>
-          </div>
+          <button id="spOpenOptions" class="secondary full" type="button">Open full settings</button>
         </section>
       </div>
     </div>

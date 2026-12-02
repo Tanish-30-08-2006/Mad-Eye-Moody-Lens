@@ -17,6 +17,8 @@ docs/
 
 ## Document Summary
 
+- [Mutation testing](06-testing/mutation-testing/README.md)
+
 ### [System Design Document](system-design/system-design-document.md)
 * **File:** [`docs/system-design/system-design-document.md`](system-design/system-design-document.md)
 * **Scope:** Concise architectural and design documentation reflecting the actual implementation of Mad-Eye Moody Lens.

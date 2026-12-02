@@ -82,7 +82,7 @@ export function audioReportView(report, pcm) {
     label,
     engine: safeText(report.engine),
     provider: official ? PROVIDER_NAME : report.engine === "cloud_zerotrue" ? "ZeroTrue Cloud API"
-      : safeText(report.provider_name) || safeText(report.source) || "Audio provider",
+      : safeText(report.providerName) || safeText(report.provider_name) || safeText(report.source) || "Audio provider",
     model: safeText(report.model_name) || "Model unavailable",
     modelRevision: safeText(report.model_revision),
     duration,

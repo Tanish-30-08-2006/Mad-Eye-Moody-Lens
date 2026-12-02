@@ -1,10 +1,19 @@
 import { MAX_AUDIO_SECONDS, SAMPLE_RATE } from "./audio-report.mjs";
 import { MAX_BYTES } from "../../backend/providers/moodylens-client.js";
+import { isProfileSelection, resolveCustomProfile } from "../../backend/providers/profile-registry.js";
 
 const AUDIO_EXTENSION = /\.(wav|mp3|m4a|webm|ogg|flac|aac)$/i;
 
 // A replaced file may still be decoding. Only one decoder holds buffers at a time.
 let decoding = Promise.resolve();
+
+export function selectedAudioProfileChanged(change, provider) {
+  if (!change || (provider !== "custom" && !isProfileSelection(provider))) return false;
+  const previous = resolveCustomProfile({ audioProfiles: change.oldValue }, "audio", provider);
+  const next = resolveCustomProfile({ audioProfiles: change.newValue }, "audio", provider);
+  // The first successful analysis may mark a profile verified without changing its settings.
+  return previous?.id !== next?.id || previous?.updatedAt !== next?.updatedAt || previous?.enabled !== next?.enabled;
+}
 
 export function decodeAudioFile(file, signal) {
   const job = decoding.then(async () => {

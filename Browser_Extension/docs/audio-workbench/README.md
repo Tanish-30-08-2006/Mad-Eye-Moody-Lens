@@ -1,7 +1,7 @@
 # Audio Forensics Workbench
 
 1. Open **Extensions → Manage Extensions** in Chrome, turn on **Developer mode**, and load the repository’s `Browser_Extension` directory with **Load unpacked**.
-2. In the extension’s **Provider Settings**, configure the **Mad-Eye Moody Lens Official Server**, grant access to its host, and select **Mad-Eye Moody Lens Server** under **Audio Engine Mode**. The acoustic plots also work with ZeroTrue uploads.
+2. In the extension’s **Provider Settings**, configure the **Mad-Eye Moody Lens Official Server** and grant access to its host. In the side panel’s **Audio** tab, choose it under **Where audio is checked**. The acoustic plots also work with ZeroTrue and custom audio profile uploads.
 3. Open the side panel, choose **Audio**, and drop or select a file. The workbench plays and plots the first channel resampled to 16 kHz. The compressed file limit is 25 MB and the decoded duration limit is 10 minutes.
 4. Click a plot to seek or drag horizontally to select a passage. You can also enter start and end times in seconds. Use **Play passage**, **Focus passage**, and **Full view** to inspect it. Entries in **Most Suspicious Passages** seek to valid original model windows.
 5. With an official-server report, select 4–12 seconds and choose **Fine Scan selection**. The confirmation gives the number of excerpts that will be sent. Each result stays in the Fine Scan list, so you can compare it with the original detector lane. **Cancel scan** stops further requests. The server may finish an excerpt it already accepted.

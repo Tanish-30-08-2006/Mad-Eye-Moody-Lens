@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Provider Settings &middot; Mad-Eye Moody Lens</title>
-    <link rel="stylesheet" href="design-tokens.css" />
+    <title>Settings &middot; Mad-Eye Moody Lens</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
@@ -12,249 +12,358 @@
       <header class="opt-header">
         <div class="brand-row">
           <div class="mark" aria-hidden="true">M</div>
-          <span class="mml-eyebrow">Extension Settings</span>
+          <span class="mml-eyebrow">Mad-Eye Moody Lens &middot; Settings</span>
         </div>
-        <h1>Provider Settings &amp; API Configuration</h1>
-        <p class="lead">Configure cloud detection providers, local audio forensics, and custom REST connectors.</p>
+        <h1>Settings.</h1>
+        <p class="lead">Connect a detection service. Keys stay in this browser and are never sent to visited pages.</p>
       </header>
 
-      <!-- SECTION 1: BITMIND ORACLE -->
-      <section class="settings-section">
-        <div class="section-top">
-          <div>
-            <span class="section-index mono">01</span>
-            <h2>BitMind Oracle (Image &amp; Video)</h2>
-          </div>
-          <span id="optBitmindState" class="pill muted">Not configured</span>
-        </div>
-        <p class="section-desc">Standard cloud detection provider for automated image and video deepfake verification.</p>
-        <div class="link-row">
-          <a href="https://app.bitmind.ai/api" target="_blank" class="ext-link" rel="noopener noreferrer">
-            Get API Key at app.bitmind.ai/api &#x2197;
-          </a>
-        </div>
+      <div class="accordion">
+        <!-- 01: BITMIND -->
+        <details class="opt-row" open>
+          <summary class="opt-summary">
+            <div class="row-left">
+              <span class="section-index mono">01</span>
+              <div>
+                <h2 class="row-title">BitMind</h2>
+                <p class="row-sub">Cloud detection for images and video</p>
+              </div>
+            </div>
+            <div class="row-right">
+              <span id="optBitmindState" class="pill muted">Not configured</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </div>
+          </summary>
 
-        <label for="optBitmindKey">BitMind API Key</label>
-        <div class="input-with-button">
-          <input id="optBitmindKey" type="password" autocomplete="off" placeholder="Paste your BitMind API key" />
-          <button type="button" id="optToggleBitmindKey" class="icon-toggle-btn" title="Show or hide key" aria-label="Toggle BitMind key visibility">Show</button>
-        </div>
-
-        <div class="actions">
-          <button id="optSaveBitmindKey" class="primary" type="button">Save Key</button>
-          <button id="optRemoveBitmindKey" class="secondary" type="button">Remove Key</button>
-          <button id="optTestBitmindKey" class="secondary" type="button">Test Connection</button>
-        </div>
-        <div id="optBitmindMsg" class="message" style="display: none;"></div>
-      </section>
-
-      <!-- SECTION 2: ZEROTRUE MULTI-MODAL ONLINE API -->
-      <section class="settings-section">
-        <div class="section-top">
-          <div>
-            <span class="section-index mono">02</span>
-            <h2>ZeroTrue Multi-Modal Cloud API</h2>
-          </div>
-          <span id="optZeroTrueState" class="pill muted">Not configured</span>
-        </div>
-        <p class="section-desc">Universal multi-modal endpoint (<code>/api/v1/analyze/file</code>) for image, audio, and video deepfake detection.</p>
-        <div class="link-row">
-          <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">
-            Get API Key at zerotrue.app &#x2197;
-          </a>
-        </div>
-
-        <div class="grid two">
-          <div>
-            <label for="optAudioEngineSelect">Audio Engine Mode</label>
-            <select id="optAudioEngineSelect">
-              <option value="auto">Auto — Local GPU with ZeroTrue Cloud Fallback</option>
-              <option value="zerotrue">ZeroTrue Online API (https://zerotrue.app)</option>
-              <option value="local">Local Model Only (127.0.0.1:8765)</option>
-            </select>
-          </div>
-          <div>
-            <label for="optZeroTrueKey">ZeroTrue API Key</label>
-            <div class="input-with-button">
-              <input id="optZeroTrueKey" type="password" autocomplete="off" placeholder="Paste ZeroTrue API key (zt_...)" />
-              <button type="button" id="optToggleZeroTrueKey" class="icon-toggle-btn" title="Show or hide key" aria-label="Toggle ZeroTrue key visibility">Show</button>
+          <div class="row-panel">
+            <div class="form-card">
+              <div class="two-col">
+                <div>
+                  <label for="optBitmindKey">API key</label>
+                  <p class="help">
+                    <a href="https://app.bitmind.ai/api" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key at app.bitmind.ai/api &#x2197;</a>
+                  </p>
+                </div>
+                <div class="field-stack">
+                  <div class="input-with-button">
+                    <input id="optBitmindKey" type="password" autocomplete="off" placeholder="Paste your BitMind API key" />
+                    <button type="button" id="optToggleBitmindKey" class="icon-toggle-btn" aria-label="Show or hide BitMind API key">Show</button>
+                  </div>
+                  <div class="actions">
+                    <button id="optSaveBitmindKey" class="primary" type="button">Save</button>
+                    <button id="optRemoveBitmindKey" class="secondary" type="button">Remove</button>
+                    <button id="optTestBitmindKey" class="secondary" type="button">Test connection</button>
+                  </div>
+                  <div id="optBitmindMsg" class="message" style="display: none;"></div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        </details>
 
-        <div class="actions">
-          <button id="optSaveZeroTrueKey" class="primary" type="button">Save Key</button>
-          <button id="optRemoveZeroTrueKey" class="secondary" type="button">Remove Key</button>
-          <button id="optTestZeroTrueKey" class="secondary" type="button">Test Connection</button>
-        </div>
-        <div id="optZeroTrueMsg" class="message" style="display: none;"></div>
-      </section>
-
-      <!-- SECTION 3: MAD-EYE MOODY LENS SERVER -->
-      <section class="settings-section">
-        <div class="section-top">
-          <div>
-            <span class="section-index mono">03</span>
-            <h2>Mad-Eye Moody Lens Official Server</h2>
-          </div>
-        </div>
-        <p class="section-desc">Connect to your local or self-hosted FastAPI + PyTorch backend for native image, audio, and video forensics.</p>
-
-        <div class="grid two">
-          <div>
-            <label for="moodyServerUrl">Server Base URL</label>
-            <input id="moodyServerUrl" type="url" placeholder="http://127.0.0.1:8080" value="http://127.0.0.1:8080" />
-            <p class="help">Default: <code>http://127.0.0.1:8080</code>. Remote hosts require HTTPS.</p>
-          </div>
-          <div>
-            <label for="moodyApiKey">API Key <span class="label-note">(Optional)</span></label>
-            <input id="moodyApiKey" type="password" autocomplete="off" placeholder="Optional server authorization token" />
-            <p class="help">Sent as <code>X-API-Key</code> header when configured.</p>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button id="saveMoodyConfig" class="primary" type="button">Save Server Configuration</button>
-          <button id="testMoodyConfig" class="secondary" type="button">Test Connection</button>
-        </div>
-        <div id="moodyMessage" class="message" style="display: none;"></div>
-      </section>
-
-      <!-- SECTION 4: CUSTOM REST API CONNECTOR -->
-      <form id="providerForm" class="settings-section" novalidate>
-        <div class="section-top">
-          <div>
-            <span class="section-index mono">04</span>
-            <h2>Custom REST API Connector</h2>
-          </div>
-        </div>
-        <p class="section-desc">Integrate any HTTP POST image detection endpoint using JSON, multipart upload, or raw binary payloads.</p>
-
-        <div class="grid two">
-          <div>
-            <label for="providerName">Provider Display Name</label>
-            <input id="providerName" maxlength="60" value="Custom REST API" required />
-          </div>
-          <div>
-            <label for="endpoint">POST Endpoint URL</label>
-            <input id="endpoint" type="url" placeholder="https://api.example.com/detect" required />
-          </div>
-        </div>
-
-        <label for="authType">Authentication Method</label>
-        <select id="authType">
-          <option value="bearer">Bearer Token</option>
-          <option value="header">API Key in Custom Header</option>
-          <option value="none">No Authentication</option>
-        </select>
-
-        <div id="authFields" class="grid two">
-          <div>
-            <label for="apiKey">API Key / Token</label>
-            <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your authentication token" />
-          </div>
-          <div id="authHeaderWrap" hidden>
-            <label for="authHeaderName">Custom Header Name</label>
-            <input id="authHeaderName" value="x-api-key" placeholder="x-api-key" />
-          </div>
-        </div>
-
-        <label for="additionalHeaders">Additional HTTP Headers <span class="label-note">(JSON Object)</span></label>
-        <textarea id="additionalHeaders" rows="2" spellcheck="false">{}</textarea>
-        <p class="help">Example: <code>{"X-Client-ID":"demo"}</code>. Authorization and Content-Type are derived above.</p>
-
-        <details class="mml-disclosure">
-          <summary>Image request formatting</summary>
-          <div class="mml-disclosure-body">
-            <div class="grid two">
+        <!-- 02: ZEROTRUE -->
+        <details class="opt-row">
+          <summary class="opt-summary">
+            <div class="row-left">
+              <span class="section-index mono">02</span>
               <div>
-                <label for="imageTransport">Image Payload Format</label>
-                <select id="imageTransport">
-                  <option value="url_json">JSON Image URL</option>
-                  <option value="base64_json">JSON Base64 Data URI</option>
-                  <option value="multipart">Multipart File Upload</option>
-                  <option value="binary">Raw Image Bytes</option>
+                <h2 class="row-title">ZeroTrue</h2>
+                <p class="row-sub">Cloud detection for images, audio, and video</p>
+              </div>
+            </div>
+            <div class="row-right">
+              <span id="optZeroTrueState" class="pill muted">Not configured</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </div>
+          </summary>
+
+          <div class="row-panel">
+            <div class="form-card">
+              <div class="two-col">
+                <div>
+                  <label for="optAudioEngineSelect">Where audio is checked</label>
+                  <p class="help">Choose between your computer or cloud analysis.</p>
+                </div>
+                <select id="optAudioEngineSelect">
+                  <option value="auto">Automatic (this computer first, then cloud)</option>
+                  <option value="zerotrue">ZeroTrue cloud service</option>
+                  <option value="moodylens">Mad-Eye Moody Lens server</option>
+                  <option value="local">On this computer only (127.0.0.1:8765)</option>
                 </select>
               </div>
-              <div>
-                <label for="imageField">Image Field Name</label>
-                <input id="imageField" value="image" required />
-              </div>
-              <div>
-                <label for="modelId">Optional Model ID</label>
-                <input id="modelId" placeholder="e.g. detector-v2" />
-              </div>
-              <div>
-                <label for="modelField">Model Field Name</label>
-                <input id="modelField" value="model" />
-              </div>
-              <div>
-                <label for="modelHeaderName">Model Header <span class="label-note">(Raw Binary Only)</span></label>
-                <input id="modelHeaderName" value="X-Model-ID" />
+
+              <div class="two-col">
+                <div>
+                  <label for="optZeroTrueKey">ZeroTrue API key</label>
+                  <p class="help">
+                    <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key at zerotrue.app &#x2197;</a>
+                  </p>
+                </div>
+                <div class="field-stack">
+                  <div class="input-with-button">
+                    <input id="optZeroTrueKey" type="password" autocomplete="off" placeholder="Paste ZeroTrue API key (zt_...)" />
+                    <button type="button" id="optToggleZeroTrueKey" class="icon-toggle-btn" aria-label="Show or hide ZeroTrue API key">Show</button>
+                  </div>
+                  <div class="actions">
+                    <button id="optSaveZeroTrueKey" class="primary" type="button">Save</button>
+                    <button id="optRemoveZeroTrueKey" class="secondary" type="button">Remove</button>
+                    <button id="optTestZeroTrueKey" class="secondary" type="button">Test connection</button>
+                  </div>
+                  <div id="optZeroTrueMsg" class="message" style="display: none;"></div>
+                </div>
               </div>
             </div>
           </div>
         </details>
 
-        <details class="mml-disclosure">
-          <summary>JSON response field mapping</summary>
-          <div class="mml-disclosure-body">
-            <p class="help">Specify dot paths for nested JSON properties (e.g. <code>result.is_ai</code> or <code>predictions.0.label</code>).</p>
-            <div class="grid two">
+        <!-- 03: MAD-EYE MOODY LENS SERVER -->
+        <details class="opt-row">
+          <summary class="opt-summary">
+            <div class="row-left">
+              <span class="section-index mono">03</span>
               <div>
-                <label for="isAIPath">Boolean AI Flag Path</label>
-                <input id="isAIPath" value="isAI" placeholder="e.g. result.is_ai" />
-              </div>
-              <div>
-                <label for="labelPath">Text Label Path</label>
-                <input id="labelPath" value="label" placeholder="e.g. predictions.0.label" />
-              </div>
-              <div>
-                <label for="confidencePath">Confidence Score Path</label>
-                <input id="confidencePath" value="confidence" placeholder="e.g. predictions.0.score" />
-              </div>
-              <div>
-                <label for="similarityPath">Similarity Score Path (Optional)</label>
-                <input id="similarityPath" value="similarity" placeholder="e.g. result.similarity" />
-              </div>
-              <div>
-                <label for="explanationPath">Explanation Text Path (Optional)</label>
-                <input id="explanationPath" value="explanation" placeholder="e.g. result.reason" />
-              </div>
-              <div>
-                <label for="modelPath">Model Name Path (Optional)</label>
-                <input id="modelPath" value="model" placeholder="e.g. metadata.model" />
-              </div>
-              <div>
-                <label for="aiLabels">Labels Signifying AI-Generated</label>
-                <input id="aiLabels" value="fake, ai, ai-generated, synthetic" />
-              </div>
-              <div>
-                <label for="realLabels">Labels Signifying Authentic / Human</label>
-                <input id="realLabels" value="real, human, authentic, not-ai, not ai" />
+                <h2 class="row-title">Mad-Eye Moody Lens server</h2>
+                <p class="row-sub">Team API for local or self-hosted inspection</p>
               </div>
             </div>
-            <p class="help">Comma-separated, case-insensitive values. Unrecognized labels remain inconclusive.</p>
+            <div class="row-right">
+              <span class="row-meta">Server</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </div>
+          </summary>
+
+          <div class="row-panel">
+            <div class="form-card">
+              <div class="two-col">
+                <div>
+                  <label for="moodyServerUrl">Server address</label>
+                  <p class="help">Server Base URL. Default: <code>http://127.0.0.1:8080</code> (HTTPS required remotely).</p>
+                </div>
+                <input id="moodyServerUrl" type="url" placeholder="http://127.0.0.1:8080" value="http://127.0.0.1:8080" />
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="moodyApiKey">Server key <span class="label-note">(optional)</span></label>
+                  <p class="help">Sent as <code>X-API-Key</code> when set.</p>
+                </div>
+                <div class="field-stack">
+                  <input id="moodyApiKey" type="password" autocomplete="off" placeholder="Optional server authorization token" />
+                  <div class="actions">
+                    <button id="saveMoodyConfig" class="primary" type="button">Save</button>
+                    <button id="testMoodyConfig" class="secondary" type="button">Test connection</button>
+                  </div>
+                  <div id="moodyMessage" class="message" style="display: none;"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
 
-        <div class="actions">
-          <button id="saveConfig" class="primary" type="submit">Save Custom Provider</button>
-          <button id="testConfig" class="secondary" type="button">Test Saved Provider</button>
-        </div>
-        <p id="message" class="message" role="status">Configuration and credentials are stored locally in this browser profile.</p>
-      </form>
+        <!-- 04: CUSTOM CONNECTOR -->
+        <details class="opt-row">
+          <summary class="opt-summary">
+            <div class="row-left">
+              <span class="section-index mono">04</span>
+              <div>
+                <h2 class="row-title">Custom connector</h2>
+                <p class="row-sub">Manage custom Image, Audio &amp; Video HTTP POST model profiles</p>
+              </div>
+            </div>
+            <div class="row-right">
+              <span class="row-meta">Advanced</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </div>
+          </summary>
 
-      <!-- SECTION 5: SECURITY NOTE -->
-      <section class="settings-section security-note">
-        <div class="section-top">
-          <div>
-            <span class="section-index mono">05</span>
-            <h2>Security &amp; Host Isolation</h2>
+          <div class="row-panel">
+            <div class="form-card registry-card">
+              <div class="registry-head">
+                <div class="modality-tabs" role="tablist" aria-label="Filter saved model profiles by modality">
+                  <button type="button" class="tab-btn active" data-modality-tab="all">All</button>
+                  <button type="button" class="tab-btn" data-modality-tab="image">Image Models</button>
+                  <button type="button" class="tab-btn" data-modality-tab="audio">Audio Models</button>
+                  <button type="button" class="tab-btn" data-modality-tab="video">Video Models</button>
+                </div>
+                <button id="newProfileBtn" class="secondary" type="button">+ New Model Profile</button>
+              </div>
+              <div id="profileList" class="profile-list"></div>
+            </div>
+
+            <form id="providerForm" class="form-card" novalidate>
+              <div class="registry-head">
+                <h3 id="profileFormTitle" class="form-section-title">Add Model Profile</h3>
+                <span id="editingProfilePill" class="pill muted" hidden>Editing</span>
+              </div>
+              <input id="editingProfileId" type="hidden" value="" />
+
+              <div class="two-col">
+                <div>
+                  <label for="profileModality">Media type</label>
+                  <p class="help">Modality</p>
+                </div>
+                <select id="profileModality">
+                  <option value="image">Image</option>
+                  <option value="audio">Audio</option>
+                  <option value="video">Video</option>
+                </select>
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="profileProviderName">Provider name</label>
+                  <p class="help">Vendor or backend label</p>
+                </div>
+                <input id="profileProviderName" maxlength="60" placeholder="e.g. Moody Lens, Hive, OpenRouter" />
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="providerName">Service name</label>
+                  <p class="help">Model Profile Display Name</p>
+                </div>
+                <input id="providerName" maxlength="60" placeholder="e.g. Moody Image Detector" required />
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="endpoint">Where to send images</label>
+                  <p class="help">POST Endpoint URL</p>
+                </div>
+                <input id="endpoint" type="url" placeholder="https://api.example.com/detect" required />
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="authType">Sign-in method</label>
+                  <p class="help">Authentication Method</p>
+                </div>
+                <select id="authType">
+                  <option value="bearer">Bearer Token</option>
+                  <option value="header">API Key in Custom Header</option>
+                  <option value="none">No Authentication</option>
+                </select>
+              </div>
+
+              <div id="authFields" class="two-col">
+                <div>
+                  <label for="apiKey">Token or key</label>
+                  <p class="help">API Key / Token</p>
+                </div>
+                <div class="field-stack">
+                  <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your authentication token" />
+                  <div id="authHeaderWrap" class="field-stack" hidden>
+                    <label for="authHeaderName">Custom header name</label>
+                    <input id="authHeaderName" value="x-api-key" placeholder="x-api-key" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="additionalHeaders">Extra headers <span class="label-note">(JSON)</span></label>
+                  <p class="help">Example: <code>{"X-Client-ID":"demo"}</code></p>
+                </div>
+                <textarea id="additionalHeaders" rows="2" spellcheck="false">{}</textarea>
+              </div>
+
+              <details class="mml-disclosure">
+                <summary id="requestSectionTitle">Advanced: request formatting</summary>
+                <div class="mml-disclosure-body">
+                  <div class="two-col">
+                    <label for="imageTransport">Payload format</label>
+                    <select id="imageTransport">
+                      <option value="url_json">JSON Media URL</option>
+                      <option value="base64_json">JSON Base64 Data URI</option>
+                      <option value="multipart">Multipart File Upload</option>
+                      <option value="binary">Raw Media Bytes</option>
+                    </select>
+                  </div>
+                  <div class="two-col">
+                    <label for="imageField">Media field name</label>
+                    <input id="imageField" value="image" required />
+                  </div>
+                  <div id="videoModeWrap" class="two-col" hidden>
+                    <label for="videoMode">Video execution mode</label>
+                    <select id="videoMode">
+                      <option value="auto">Auto (Whole video or frames)</option>
+                      <option value="direct_video">Direct Video Upload / URL Only</option>
+                      <option value="extracted_frames">Extracted Frames (Per-Frame Scoring)</option>
+                    </select>
+                  </div>
+                  <div class="two-col">
+                    <label for="modelId">Model ID <span class="label-note">(optional)</span></label>
+                    <input id="modelId" placeholder="e.g. detector-v2" />
+                  </div>
+                  <div class="two-col">
+                    <label for="modelField">Model field name</label>
+                    <input id="modelField" value="model" />
+                  </div>
+                  <div class="two-col">
+                    <label for="modelHeaderName">Model header <span class="label-note">(binary only)</span></label>
+                    <input id="modelHeaderName" value="X-Model-ID" />
+                  </div>
+                </div>
+              </details>
+
+              <details class="mml-disclosure">
+                <summary>Advanced: response field mapping</summary>
+                <div class="mml-disclosure-body">
+                  <p class="help">Dot paths for JSON keys (e.g. <code>result.is_ai</code>).</p>
+                  <div class="two-col">
+                    <label for="isAIPath">Boolean AI flag path</label>
+                    <input id="isAIPath" value="isAI" placeholder="e.g. result.is_ai" />
+                  </div>
+                  <div class="two-col">
+                    <label for="labelPath">Text label path</label>
+                    <input id="labelPath" value="label" placeholder="e.g. predictions.0.label" />
+                  </div>
+                  <div class="two-col">
+                    <label for="confidencePath">Confidence score path</label>
+                    <input id="confidencePath" value="confidence" placeholder="e.g. predictions.0.score" />
+                  </div>
+                  <div class="two-col">
+                    <label for="similarityPath">Similarity path <span class="label-note">(optional)</span></label>
+                    <input id="similarityPath" value="similarity" placeholder="e.g. result.similarity" />
+                  </div>
+                  <div class="two-col">
+                    <label for="explanationPath">Explanation path <span class="label-note">(optional)</span></label>
+                    <input id="explanationPath" value="explanation" placeholder="e.g. result.reason" />
+                  </div>
+                  <div class="two-col">
+                    <label for="modelPath">Model name path <span class="label-note">(optional)</span></label>
+                    <input id="modelPath" value="model" placeholder="e.g. metadata.model" />
+                  </div>
+                  <div class="two-col">
+                    <label for="aiLabels">Labels for AI-generated</label>
+                    <input id="aiLabels" value="fake, ai, ai-generated, synthetic" />
+                  </div>
+                  <div class="two-col">
+                    <label for="realLabels">Labels for authentic</label>
+                    <input id="realLabels" value="real, human, authentic, not-ai, not ai" />
+                  </div>
+                </div>
+              </details>
+
+              <div class="two-col">
+                <div></div>
+                <div class="field-stack">
+                  <div class="actions">
+                    <button id="saveConfig" class="primary" type="submit">Save Model Profile</button>
+                    <button id="testConfig" class="secondary" type="button">Test connection</button>
+                    <button id="cancelEditBtn" class="secondary" type="button" hidden>Cancel edit</button>
+                  </div>
+                  <p id="message" class="message" role="status">Credentials stay locally inside this browser profile.</p>
+                </div>
+              </div>
+            </form>
           </div>
-        </div>
-        <p class="section-desc">Credentials and endpoints configured here stay inside isolated Chrome extension storage and are never exposed to visited pages. Only user-approved API origins receive inspection payloads.</p>
-      </section>
+        </details>
+      </div>
+
+      <footer class="privacy-note">
+        <p><strong>Privacy:</strong> Credentials and server addresses reside strictly in Chrome extension storage and are never readable by visited pages. Only detection services you choose receive media you submit.</p>
+      </footer>
     </main>
 
     <script src="options.js"></script>

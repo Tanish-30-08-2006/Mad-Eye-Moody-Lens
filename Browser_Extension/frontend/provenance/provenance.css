@@ -1,14 +1,13 @@
 /* ==========================================================================
-   Mad-Eye Moody Lens — C2PA Provenance Panel (Surface E)
-   Matches sidepanel paper, hairlines, tabular metadata, and verdict palette.
+   Mad-Eye Moody Lens — C2PA Provenance Panel (provenance.css)
+   Compact Content Credentials summary & details styled on website tokens.
    ========================================================================== */
 
 .provenance-panel {
-  margin-top: 10px;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sharp);
-  background-color: var(--field-bg);
+  background-color: var(--paper);
   color: var(--ink);
   font-size: 12px;
   line-height: 1.45;
@@ -29,23 +28,23 @@
 }
 
 .provenance-heading strong {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .provenance-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sharp);
   border: 1px solid var(--hairline);
-  background-color: var(--paper-soft);
+  background-color: var(--field-bg);
   color: var(--ink-soft);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -55,8 +54,8 @@
 
 .provenance-verified .provenance-badge {
   background-color: var(--real-bg);
-  color: var(--real);
   border-color: var(--real-border);
+  color: var(--real);
 }
 
 .provenance-untrusted_signer,
@@ -69,8 +68,8 @@
 .provenance-caution .provenance-badge,
 .provenance-warning .provenance-badge {
   background-color: var(--uncertain-bg);
-  color: var(--uncertain);
   border-color: var(--uncertain-border);
+  color: var(--uncertain);
 }
 
 .provenance-invalid,
@@ -81,34 +80,43 @@
 .provenance-invalid .provenance-badge,
 .provenance-disagreement .provenance-badge {
   background-color: var(--fake-bg);
-  color: var(--fake);
   border-color: var(--fake-border);
+  color: var(--fake);
 }
 
 .provenance-no_credentials,
 .provenance-unavailable,
 .provenance-neutral {
-  border-left: 3px solid var(--ink-soft);
+  border-left: 3px solid var(--hairline-strong);
 }
 
 .provenance-panel p {
   margin: 0;
-  color: var(--ink);
+  color: var(--ink-soft);
+}
+
+.provenance-panel h3 {
+  margin: 6px 0 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 .provenance-panel dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+  gap: 4px 10px;
   margin: 0;
-  padding-top: 4px;
+  padding-top: 6px;
   border-top: 1px solid var(--hairline);
 }
 
 .provenance-panel dt {
   color: var(--ink-soft);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .provenance-panel dd {
@@ -135,30 +143,29 @@
 .provenance-panel summary {
   cursor: pointer;
   color: var(--blue);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .provenance-panel summary:hover {
   color: var(--blue-hover);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 #provenanceRecheck {
-  align-self: flex-start;
-  padding: 6px 10px;
-  border: 1px solid var(--hairline-strong);
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ink);
   border-radius: var(--radius-sharp);
-  background-color: var(--paper);
+  background-color: transparent;
   color: var(--ink);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
 
-#provenanceRecheck:hover {
-  border-color: var(--ink);
+#provenanceRecheck:hover:not(:disabled) {
   background-color: var(--ink);
   color: var(--on-ink);
 }

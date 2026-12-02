@@ -2,11 +2,12 @@
 
 ## Base and overlapping changes
 
-The integration base is `281d4e3689a764bf3b8a632ab2689410ccaec68e`, the GitHub `main` tip verified on 2 December 2026. It includes the extension redesign, website redesign, and previous audio security fixes. [#226](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/226) · [#219](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/219) · [#220](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/220) · [#202](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/202)
+The branch was originally built from `281d4e3689a764bf3b8a632ab2689410ccaec68e` and is now synced with GitHub `main` at `735d87559416ae86f88c9cce1329fbd372e6a248`. The original workbench tip is `4bdff08`. The merge preserves its five commits.
 
-- **#231** was an open draft. The workbench adapts its radix-2 FFT in the same audio visuals module and supplies the analysed-channel player and synchronized plots. At integration, keep one player and the bounded DSP module. Merge the report export and provider selector with the owning contributor. Review visual export explicitly since waveform envelopes and spectrograms are audio-derived. [#231](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/231)
-- **#230** was open. Its provider profile registry and selector remain with that PR. When it lands, preserve the direct response UUID, broadcast tag, and server revision through all branches. Extend settings invalidation to profile changes and test custom reports as recording-only. [#230](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/230)
-- **#238** was open and also touches the extension design. Recheck side-panel styles and responsive widths if it lands before the workbench. [#238](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/238)
+- **#238** supplied the current side-panel structure and theme. The merge keeps that design and inserts Acoustic Evidence into its audio report. [#238](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/238)
+- **#230** supplied the provider registry and selector. The workbench sends the selected provider with the upload UUID, accepts custom profile reports as recording-level evidence, and invalidates pending uploads when the selected profile changes. Automatic verification of a profile preserves the pending upload. [#230](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/230)
+- **#231** remains open and overlaps the player, plots, and report export. Coordinate that integration with the owner and review visual export because waveform envelopes and spectrograms are audio-derived. [#231](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/231)
+- **#233** entered the branch through the sync with `main`. The comparison against current `main` contains workbench changes only. [#233](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/pull/233)
 
 ## Test commands
 
@@ -19,12 +20,12 @@ Pop-Location
 Push-Location Browser_Extension
 node --test tests/*.cjs
 Pop-Location
-git diff --check main...HEAD
+git diff --check origin/main...HEAD
 ```
 
-| Suite | Base passed / failed / skipped | Workbench passed / failed / skipped |
+| Suite | Current main passed / failed / skipped | Synced workbench passed / failed / skipped |
 | --- | --- | --- |
-| Extension backend `npm.cmd test` | 173 / 0 / 5 | 193 / 0 / 6 |
+| Extension backend `npm.cmd test` | 177 / 0 / 5 | 198 / 0 / 6 |
 | Extension `node --test tests/*.cjs` | 13 / 0 / 0 | 13 / 0 / 0 |
 | Loopback `node --test tests/e2e-server.test.mjs` | 5 / 0 / 0 | 6 / 0 / 0 |
 
@@ -37,12 +38,12 @@ Chromium 148 loaded the unpacked MV3 extension. The browser smoke check used gen
 1. Follow the [setup instructions](README.md) with the extension loaded unpacked and the official server running. Test at both a narrow and a wide side-panel width.
 2. Analyze a stereo WAV with different tones in each channel. Confirm playback and the spectrogram use the first channel. Click the timeline, drag a reversed selection, edit both endpoints by keyboard, play the passage, focus it, and return to full view.
 3. Select 5.25 seconds and check for three initial Fine Scan requests. Confirm the disclosure, verify each four-second interval, and compare the original verdict before and after. Repeat and cancel during the second request. Revoke host permission or change server settings during another scan and confirm no new request starts.
-4. Switch the audio engine to ZeroTrue and re-analyze. Verify the recording verdict, waveform and spectrogram remain available and timed scores and same-model Fine Scan are unavailable. Recheck a custom profile after #230 is integrated.
-5. Open a normal webpage playing audio, invoke the extension toolbar action for that tab, and choose **Analyze Tab Audio**. Check progress, **Stop & Analyze**, report rendering, and history. This step requires a real browser toolbar activation. After #231 is integrated, also recheck the report download and inspect the JSON for the agreed evidence fields and privacy exclusions.
+4. Switch to ZeroTrue or a custom audio profile and re-analyze. Verify the originating provider, recording verdict, waveform, and spectrogram. The original timed score lane stays unscored and Fine Scan is unavailable.
+5. Open a normal webpage playing audio, invoke the extension toolbar action for that tab, and choose **Record this tab (30 s)**. Check progress, **Stop and check**, report rendering, and history. This step requires a real browser toolbar activation. After #231 is integrated, also recheck the report download and inspect the JSON for the agreed evidence fields and privacy exclusions.
 
 ## Issue drafts and traceability
 
-Only the existing waveform and spectrogram issue is a candidate for closure by this branch. Provider selection and export have overlapping owners and stay open here. [#57](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/57) · [#205](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/205) · [#206](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/206)
+The workbench addresses the existing waveform and spectrogram issue. Provider selection was handled by #230, and export remains tracked separately. [#57](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/57) · [#205](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/205) · [#206](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/issues/206)
 
 | Requirement | Current behavior at base and scope | Acceptance criteria | Commit |
 | --- | --- | --- | --- |
@@ -77,6 +78,6 @@ Combine an analysed-channel player, waveform, spectrogram, and the original dete
 
 Closes #57
 
-Coordinate the provider selector and registry with #230 and the player, plots, and export integration with #231 before merging. This branch is based on redesigned `main` at `281d4e3`. If #231 closes #57 first, remove the closing reference.
+This branch incorporates the redesigned side panel from #238 and the multi-provider registry from #230. Coordinate the player, plots, and report export with the owner of #231 before merging the overlapping features. If #231 closes #57 first, remove the closing reference.
 
 The extension suites and Chromium fixture smoke passed. The workbench tests cover upload races, bounded DSP, window timing, retry and cancellation, and noninterference with the original report. Run the workstation checks above for toolbar capture and, once integrated, report export.
