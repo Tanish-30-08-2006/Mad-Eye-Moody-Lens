@@ -2418,20 +2418,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "TEST_MOODYLENS_SERVER") {
     if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
     (async () => {
+      const stored = await chrome.storage.local.get(MOODYLENS_DEFAULTS);
+      const hasOverrideUrl = typeof message.url === "string" && message.url.trim().length > 0;
+      const cfg = hasOverrideUrl
+        ? {
+            baseUrl: MoodyLens.validateServerUrl(message.url),
+            apiKey: typeof message.apiKey === "string" ? message.apiKey.trim() : (stored.moodyLensApiKey || ""),
+            updatedAt: stored.moodyLensUpdatedAt || 0,
+          }
+        : moodyLensConfig(stored);
+      if (!(await MoodyLens.serverIsUsable(cfg))) throw new Error(providerSetupMessage(MoodyLens.PROVIDER_ID));
+      const check = await MoodyLens.checkServer(cfg);
+      if (!hasOverrideUrl || cfg.baseUrl === stored.moodyLensServerUrl) {
+        await serializedStorageUpdate(() =>
+          chrome.storage.local.set({
+            moodyLensVerificationState: check.ready ? "verified" : "invalid",
+            moodyLensVerificationError: check.ready ? null : (check.error || "Server is not ready."),
+          })
+        );
+        if (check.ready) await markRuntimeVerification("image", MoodyLens.PROVIDER_ID);
+        else await broadcastScannerSettings();
+      }
+      return { ok: Boolean(check.ready), ...check, state: check.ready ? "verified" : "invalid" };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "GET_MOODYLENS_EXPLANATION") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
+    (async () => {
       const cfg = moodyLensConfig(await chrome.storage.local.get(MOODYLENS_DEFAULTS));
       if (!(await MoodyLens.serverIsUsable(cfg))) throw new Error(providerSetupMessage(MoodyLens.PROVIDER_ID));
-      let checkResult;
-      try {
-        checkResult = await MoodyLens.checkServer(cfg);
-      } catch (err) {
-        await serializedStorageUpdate(() =>
-          chrome.storage.local.set({ moodyLensVerificationState: "invalid", moodyLensVerificationError: err.message })
-        );
-        await broadcastScannerSettings();
-        throw err;
-      }
-      await markRuntimeVerification("image", MoodyLens.PROVIDER_ID);
-      return { ok: true, ...checkResult, state: "verified" };
+      const explanation = await MoodyLens.fetchExplanation(message.analysisId, cfg);
+      return { ok: true, explanation };
     })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
