@@ -209,7 +209,7 @@ class OnnxFaceDetector(EfficientNetFaceDetector):
 
         from app.detectors.face import IMAGENET_MEAN, IMAGENET_STD  # noqa: PLC0415
 
-        x = np.asarray(crop.resize((224, 224), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+        x: Any = np.asarray(crop.resize((224, 224), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
         if self.normalize:
             x = (x - np.array(IMAGENET_MEAN, dtype=np.float32)) / np.array(IMAGENET_STD, dtype=np.float32)
         return x.transpose(2, 0, 1)

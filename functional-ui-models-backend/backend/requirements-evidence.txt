@@ -20,7 +20,7 @@ toml>=0.10.2
 
 # A2 image watermark (SDXL DWT-DCT)
 invisible-watermark==0.2.0
-PyWavelets==1.10.0
+PyWavelets==1.9.0   # 1.10 needs Python 3.12; the images and CI run 3.11
 
 # A2 audio watermark (AudioSeal detector; weights fetched by scripts.download_models)
 audioseal==0.2.1

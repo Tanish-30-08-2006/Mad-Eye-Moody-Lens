@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import os
 import socket
+import ssl
 
 import pytest
 
@@ -243,6 +244,10 @@ def test_the_real_connection_connects_to_the_pinned_address_and_verifies_the_hos
         return object()
 
     class Context:
+        # Python 3.11's HTTPSConnection reads both; 3.12 dropped that.
+        verify_mode = ssl.CERT_REQUIRED
+        check_hostname = True
+
         def wrap_socket(self, sock, server_hostname):  # noqa: ANN001, ANN202
             seen["sni"] = server_hostname
             return sock
