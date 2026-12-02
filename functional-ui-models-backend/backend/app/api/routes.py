@@ -227,7 +227,8 @@ async def analyze_batch(request: Request, file: list[UploadFile] = File(...)) ->
     """Up to ``MML_BATCH_MAX`` files (repeat the ``file`` field); each becomes a job.
 
     Every item counts against its own rate-limit bucket, and its queue must have room,
-    before anything is stored. A file refused by validation fails alone, with its message.
+    before anything is stored. A file refused by validation fails alone, with its message;
+    one that is not media by its first bytes is refused without being written to disk.
     Poll ``GET /batches/{batch_id}``; ``items[].index`` is the file's position.
     """
     if len(file) > settings.batch_max:
@@ -235,7 +236,8 @@ async def analyze_batch(request: Request, file: list[UploadFile] = File(...)) ->
     kinds = [await peek_kind(f) for f in file]
     n_video = sum(k == "video" for k in kinds)
     n_fast = sum(k in ("image", "audio") for k in kinds)
-    await run_in_threadpool(check_rate_limit, request, "fast", n_fast)
+    n_unknown = sum(k is None for k in kinds)  # refused below, but still paid for: no free batches
+    await run_in_threadpool(check_rate_limit, request, "fast", n_fast + n_unknown)
     await run_in_threadpool(check_rate_limit, request, "video", n_video)
     anonymous = not client_identity(request)[1]
     if n_fast:
@@ -245,6 +247,15 @@ async def analyze_batch(request: Request, file: list[UploadFile] = File(...)) ->
 
     items: list[dict[str, Any]] = []
     for index, upload in enumerate(file):
+        if kinds[index] is None:
+            # Not media by its first bytes: it was charged to no rate-limit bucket, so it must not
+            # reach the disk either (validate_saved would refuse it after spooling up to 100 MB).
+            empty = not await upload.read(1)
+            message = (
+                "The uploaded file is empty." if empty else "Unsupported file format. Use an image, audio or video file."
+            )
+            items.append({"index": index, "media_type": None, "error": message})
+            continue
         try:
             saved = await save_upload_any(upload)
             job = await run_in_threadpool(dispatch.start_job, saved)

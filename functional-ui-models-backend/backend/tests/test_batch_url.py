@@ -104,6 +104,30 @@ def test_a_full_queue_refuses_the_whole_batch_before_storing(client, monkeypatch
     assert not (store_root / "uploads").exists() or not any((store_root / "uploads").rglob("*"))
 
 
+def test_non_media_items_are_refused_before_touching_the_disk(client, monkeypatch, store_root):
+    import app.api.routes as routes
+
+    spooled: list[str] = []
+    real = routes.save_upload_any
+
+    async def spy(upload):  # noqa: ANN001, ANN202
+        spooled.append(upload.filename or "")
+        return await real(upload)
+
+    monkeypatch.setattr(routes, "save_upload_any", spy)
+    r = _batch(client, ("notes.txt", b"just some text, not media" * 1000), ("a.png", png_bytes()))
+    items = {i["index"]: i for i in r.json()["items"]}
+    assert items[0]["status"] == "failed" and items[0]["error"].startswith("Unsupported file format")
+    assert items[1]["status"] == "done"
+    assert spooled == ["a.png"]  # only the real image was written to disk
+
+
+def test_non_media_items_still_count_against_the_rate_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "rl_fast_per_min", 2)
+    r = _batch(client, *[("notes.txt", b"not media")] * 3)
+    assert r.status_code == 429 and "Retry-After" in r.headers
+
+
 @pytest.mark.parametrize("batch_id", [uuid.uuid4().hex, "not-a-batch", "f" * 300])
 def test_unknown_batches(client, batch_id):
     r = client.get(f"/api/v1/batches/{batch_id}")
