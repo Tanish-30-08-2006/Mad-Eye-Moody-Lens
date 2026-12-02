@@ -24,6 +24,10 @@ This is a Software Engineering course: test strategy, security process and CI ar
 
 Coverage target: ≥ 85 % lines for `app/` (excluding real-model code that needs weights), enforced in CI with `pytest-cov --fail-under`.
 
+**Status: partly built.**
+- **Built:** Hypothesis property tests (`tests/test_aggregate.py`, `tests/test_forensics.py`, `tests/bench/test_metrics.py`); a Locust load test on the stub stack (`backend/load/locustfile.py`, results in `docs/benchmarks/2026-11-21-load/`); the coverage gate, now enforced in CI (`pytest --cov=app --cov-fail-under=85`; the full suite measures about 92 %). Mutation testing is the team's work in `docs/mutation-testing/`.
+- **Not built:** Schemathesis fuzzing, Vitest component tests, Playwright end-to-end tests and the axe-core check. The frontend's unit tests are the team's `node --test` suite (`npm test`), which the team's CI runs.
+
 ---
 
 ## H2. Security engineering
@@ -59,6 +63,11 @@ Coverage target: ≥ 85 % lines for `app/` (excluding real-model code that needs
    - a CSP for extension pages;
    - no remote code.
 
+**Status: partly built.**
+- **Built:** the threat model and ASVS checklist (`docs/security/`); media-parser hardening (decompression-bomb check, 4K and frame-rate caps in `app/core/uploads.py`; ffmpeg `-max_alloc` and thread caps with timeouts in `app/preprocessing/media.py`); SSRF-safe link fetching (`app/core/fetch.py`).
+- **Scanning in CI:** the team's `security-audit.yml` runs `pip-audit` and `npm audit` (advisory). `bandit`, `semgrep`, `trivy`, `gitleaks` and an SBOM are **not** set up.
+- **Not built:** the extension security review (item 5).
+
 ---
 
 ## H3. CI/CD at the repository root
@@ -69,17 +78,8 @@ Coverage target: ≥ 85 % lines for `app/` (excluding real-model code that needs
 | Effort | S (1 week) |
 | Estimated lines | **~0.6k** (workflow YAML) |
 
-**Problem.** `functional-ui-models-backend/.github/workflows/ci.yml` is not at the repository root, so **GitHub never runs it**.
+**Status: built by the team; extended in this pull request.** The root `.github/workflows/` has `ci.yml`, `cd.yml` and `security-audit.yml`. This pull request extends `ci.yml`:
+- **backend:** also installs the optional evidence and ONNX libraries (`requirements-evidence.txt` with `--no-deps`, `requirements-onnx.txt`), so the C2PA, watermark, known-fake and ONNX tests run instead of skipping, and enforces the 85 % coverage gate;
+- **backend images:** builds `functional-ui-models-backend/backend/Dockerfile` and `Dockerfile.render` and smoke-tests `/api/v1/health` with stub models.
 
-**What to build.** `.github/workflows/` at the root, with path filters per component:
-
-| Workflow | Runs |
-|---|---|
-| `backend.yml` | ruff, mypy, pytest (with and without the Reddit package), `check_parity`, coverage gate |
-| `frontend.yml` | `tsc`, Vitest, build, Playwright against the stub stack (docker compose with `MML_DETECTOR_BACKEND=stub`) |
-| `extension.yml` | `node --test`, extension build, Playwright extension smoke test |
-| `bot.yml` | ruff, pytest |
-| `security.yml` | H2 scanners, weekly plus on PRs |
-| `deploy.yml` (optional) | Vercel preview per PR (Vercel's GitHub integration does this by itself); Render deploy on merge to `main` |
-
-Plus branch protection on `main`, with these checks required.
+**Not built:** per-component path filters, Playwright jobs and branch-protection settings (repository settings are the owner's to change).

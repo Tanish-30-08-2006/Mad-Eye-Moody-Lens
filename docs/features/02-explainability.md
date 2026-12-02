@@ -101,21 +101,17 @@ All explanation features keep the existing privacy rule: **the server returns nu
 
 **Verification.** The JSON report includes `analysis_id`. A new endpoint, `GET /analyses/{id}/receipt`, returns an HMAC-signed summary (verdict, scores, model revisions, timestamp), so a third party can check the report wasn't edited within the 7-day retention window.
 
-**Status: built**, JSON only.
+**Status: backend built; the web app downloads the signed receipt. The report builder and checker page are not built.**
 - **Backend (API 1.3, additive):**
   - `GET /analyses/{id}/receipt` returns `Receipt`, signed with HMAC-SHA256 over canonical JSON of every field, including `algorithm` and `key_id`;
   - `POST /receipts/verify` returns `ReceiptCheck {valid, message}`; anything that isn't a receipt gets `valid: false`, and bodies over 64 KB get 413.
   - The key is `MML_RECEIPT_SECRET`, or one derived from `MML_CLIENT_HASH_SECRET` under a fixed label. `key_id` distinguishes a rotated key from a tampered receipt. Receipts are signed on request and never stored (`app/services/receipts.py`).
-- **Web app.** "Download report (JSON)" on the result card (`components/ReportActions.tsx`, `lib/report.ts`): the result, the receipt, and the file's SHA-256 and size, computed in the browser. There is no file name. A new **Check a report** section (`components/ReportCheck.tsx`) asks three questions:
-  - Is the receipt genuine? (The server answers.)
-  - Does the report's visible result match its receipt?
-  - Optionally: is a chosen file the one described? (It is hashed locally and never uploaded.)
-- **CLI.** `mml check --report` writes the same report; `mml verify` runs the same checks (G5).
+- **Web app.** "Download signed receipt" on the result card (`components/ResultCard.tsx`) saves the receipt as JSON. Anyone can check it with `POST /api/v1/receipts/verify`.
+- **Not built:** a full report (result + receipt + the file's SHA-256 computed in the browser), a "Check a report" page in the web app, and a PDF.
 - **Deviations, and why:**
   - **A receipt stays verifiable after the 7 days.** Verification needs only the key, not the stored row. `GET …/receipt` is 404 once the result expires, so a report made later has no receipt and says so.
   - **The file hash is not signed.** The server never learns it: hashes are stored only for confirmed fakes (E5). The report notes this.
-  - **The checker compares result and receipt.** A genuine receipt pasted next to an edited verdict is the one edit a signature alone can't reveal.
-  - **No PDF yet.** It needs a PDF library (`pdf-lib` or `jspdf`) with a licence check, and drawing heatmap thumbnails. The JSON report carries everything a PDF would.
+  - **A future checker must compare result and receipt.** A genuine receipt pasted next to an edited verdict is the one edit a signature alone can't reveal.
   - HMAC means only this server can verify. Ed25519 is the upgrade if offline verification becomes a requirement.
 
 ## Sources

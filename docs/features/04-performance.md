@@ -62,7 +62,7 @@ The hardware is fixed: **CPU only, an 8 GB laptop** (CLAUDE.md). The memory budg
 **What it does.** The API computes the SHA-256 while streaming the upload, which it already reads once for the size cap. If a result for `(sha256, model revisions, pipeline version)` exists within retention, it returns it immediately with `details.cached=true` (additive).
 - The cache key is a **hash**, and the cache stores only results. This is no more than the existing 7-day result retention.
 - It invalidates automatically when the model revision or pipeline version changes.
-- Big wins for viral media: the same file submitted by many Reddit and Telegram users.
+- Big wins for viral media: the same file submitted by many bot and extension users.
 
 **Tests.** Same file twice gives one worker task. Bumping the pinned revision causes a re-analysis. Different bytes with the same name give no hit.
 

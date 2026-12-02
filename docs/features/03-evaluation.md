@@ -16,7 +16,7 @@ The project's credibility rests on **measured** accuracy, not on model-card clai
 
 **What it does.** It extends `scripts/benchmark.py` into a package, `backend/bench/`:
 
-- **Dataset adapters** (`bench/datasets/`), each yielding `(path, label, group)`. Each dataset's terms of use go in its adapter docstring.
+- **Dataset adapters** (`bench/datasets.py`), each yielding `(path, label, group)`. Each dataset's terms of use go in its adapter docstring.
 
   | Modality | Datasets |
   |---|---|
@@ -113,7 +113,7 @@ It emits a Markdown model card per model, and an About-page section listing lice
 **Status: built.**
 - **Code.** `backend/scripts/model_cards.py` writes:
   - `docs/model-cards/<model>.md` and an index;
-  - `frontend/src/config/measured.generated.ts`, which the About page (`Limitations.tsx`) shows under each model as "Measured · dataset · date". An unbenchmarked model says "Not benchmarked by the team yet" instead of showing nothing.
+  - `frontend/src/config/measured.generated.ts` (generated, checked by `check_parity`). **No page reads it yet:** showing "Measured · dataset · date" on the About page is still to do.
 - **Inputs.** Only committed files:
   - `models.ts`;
   - the newest C1 `*.summary.json` and C3 `*.robustness.json` per model in `docs/benchmarks/`, matched on target *and* model id, so a video run doesn't count as the face model's;
@@ -128,7 +128,7 @@ It emits a Markdown model card per model, and an About-page section listing lice
   - PGD evading ≥ 50 % at the smallest ε.
 - **CI.** `check_parity` fails when a served model id has no card, or when a card or the generated TS is stale.
 - **Deviation, and why.** The card shows the *benchmarked* revision (from the C1 run), not the `.env` pin. Pins differ per machine, so a card built from them could never be checked in CI. The live pin is on `GET /api/v1/models`.
-- **Tests.** `tests/test_model_cards.py` runs the real bench CLI and builds cards from its output (deterministic, no local paths). It also covers the thresholds and both `check_parity` failures. `limitations.test.tsx` covers the pending and measured states.
+- **Tests.** `tests/test_model_cards.py` runs the real bench CLI and builds cards from its output (deterministic, no local paths). It also covers the thresholds and both `check_parity` failures.
 
 ---
 

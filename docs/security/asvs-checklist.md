@@ -1,6 +1,6 @@
 # OWASP ASVS 4.0.3, Level 2: status
 
-H2 deliverable 2 (`docs/features/08-quality-security.md`). These are the requirements that apply to this system: a stateless analysis API with no user accounts yet, Celery workers parsing untrusted media, an MV3 browser extension and a Telegram bot. Chapters that only apply once accounts exist (V2 authentication, V3 session management, most of V4) are N/A until E3.
+H2 deliverable 2 (`docs/features/08-quality-security.md`). These are the requirements that apply to this system: an analysis API that also works anonymously, Celery workers parsing untrusted media, an MV3 browser extension and a Telegram bot. Sign-in (Google OAuth 2.0 + JWT) and roles are the team's own work on `main` (`app/api/auth_routes.py`, `app/core/auth.py`) and are reviewed in `functional-ui-models-backend/TESTING_REPORT_RBAC_OAUTH.txt`, not in this checklist; V2, V3 and most of V4 are therefore out of scope here.
 
 The companion threat model is `threat-model.md`.
 
@@ -14,8 +14,8 @@ The companion threat model is `threat-model.md`.
 
 | ID | Requirement (short) | Status | Evidence |
 |---|---|---|---|
-| 1.1.6 | Centralised, reusable security controls | Met | One upload validator (`core/uploads.py`), one rate limiter (`core/ratelimit.py`), one error contract (`main.py`), one extension message gate (`MESSAGE_ACCESS`) |
-| 1.4.1 | Trusted enforcement points for access control | Partial | Server-side rate limits and capacity are enforced; no user-level access control until E3 |
+| 1.1.6 | Centralised, reusable security controls | Met | One upload validator (`core/uploads.py`), one rate limiter (`core/ratelimit.py`), one error contract (`main.py`) |
+| 1.4.1 | Trusted enforcement points for access control | Partial | Server-side rate limits and capacity are enforced; user roles come from the team's RBAC work (out of scope here) |
 | 1.5.2 | Untrusted data is never deserialised unsafely | Met | Celery uses JSON; results are JSON; model checkpoints (pickle) load only after SHA-256 pins (face, AudioSeal) and with `HF_HUB_OFFLINE=1` |
 | 1.14.1 | Components separated by trust level | Met | The API never imports torch or parsers' models; untrusted media is parsed only in worker containers (CLAUDE.md rule 1) |
 | 1.14.6 | No unsupported or insecure client-side tech | Met | No Flash/Java; the extension is MV3 with no remote code |
@@ -24,12 +24,12 @@ The companion threat model is `threat-model.md`.
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| 5.1.1 | Defences against HTTP parameter pollution | Met | Typed FastAPI parameters; IDs parsed as UUIDs; `?method=`/`?target=` validated against allow-lists (422) · `test_route_fuzz.py` |
-| 5.1.3 | All input validated (allow-lists) | Met | Upload type by magic bytes against allow-lists (415); deep checks (422); the Reddit resolver accepts only reddit.com permalinks |
+| 5.1.1 | Defences against HTTP parameter pollution | Met | Typed FastAPI parameters; IDs parsed as UUIDs; `?method=`/`?target=` validated against allow-lists (422) · `test_explain.py` |
+| 5.1.3 | All input validated (allow-lists) | Met | Upload type by magic bytes against allow-lists (415); deep checks (422) · `test_api.py`, `test_security_hardening.py` |
 | 5.1.4 | Structured data strongly typed and validated | Met | Pydantic schemas for every response; `check_parity` keeps the frontend types in step |
-| 5.2.6 | Protection against SSRF | Partial | No server-side fetch of user URLs in the host API. The Reddit resolver: https + reddit.com + port 443 + path regex, `--` before the URL, no shell. Generic URL analysis (E4) is not built |
+| 5.2.6 | Protection against SSRF | Met | Link analysis (E4, off unless `MML_URL_FETCH_ENABLED`) and webhooks (E2) go through `core/fetch.py`: HTTPS on 443 only, every resolved address must be public, the connection is pinned to the checked address, redirects re-checked (none for webhooks), size and time caps · `test_fetch.py`, `test_webhooks.py` |
 | 5.3.3 | Output encoding against XSS | Met | React escapes by default; no `dangerouslySetInnerHTML`; error and summary strings are plain text by design |
-| 5.3.8 | Protection against OS command injection | Met | ffmpeg/ffprobe/yt-dlp take fixed argv lists, no shell; paths are server-generated; bandit-clean with reviewed `# nosec` notes |
+| 5.3.8 | Protection against OS command injection | Met | ffmpeg/ffprobe take fixed argv lists, no shell; paths are server-generated |
 | 5.5.1–5.5.3 | Safe deserialisation | Met | JSON only between API, Redis and workers; no `pickle` of user data |
 
 ## V7 Error handling and logging
@@ -38,7 +38,7 @@ The companion threat model is `threat-model.md`.
 |---|---|---|---|
 | 7.1.1 | No credentials or session data in logs | Met | No IPs (HMAC only), no file names, no EXIF/prompts · `test_evidence_api.py::test_no_prompt_exif_or_file_name_is_stored` (DB, storage and logs) |
 | 7.1.2 | No other sensitive data in logs | Met | As above; the C2PA signer common name is dropped |
-| 7.4.1 | Generic error message on unexpected errors, with an id for support | Met | "Internal error during analysis." plus `X-Request-ID`; no stack traces · `test_fuzz_uploads.py`, `test_route_fuzz.py` |
+| 7.4.1 | Generic error message on unexpected errors, with an id for support | Met | "Internal error during analysis." plus `X-Request-ID`; no stack traces · `test_api.py`, `test_security_hardening.py` |
 | 7.3.1 | Log injection prevented | Met | structlog key/value (JSON in production); user strings aren't interpolated into log messages |
 
 ## V8 Data protection
@@ -71,9 +71,9 @@ The companion threat model is `threat-model.md`.
 | 12.1.1 | Large files can't exhaust storage or a DoS | Met | Streamed per-type size caps (413) |
 | 12.1.2 | Compressed files checked for decompression bombs | Met | Pillow pixel cap; RGB-equivalent decode ratio ≤ 2000:1 for decodes ≥ 32 MB; ffmpeg `-max_alloc`; fps and duration caps · `test_abuse.py`, `test_security_hardening.py` |
 | 12.1.3 | Per-user size quota | Partial | Per-client rate limits; per-key quotas need E3 |
-| 12.2.1 | Untrusted files validated by content | Met | Magic bytes, not name or MIME · `test_api.py`, `test_fuzz_uploads.py` |
+| 12.2.1 | Untrusted files validated by content | Met | Magic bytes, not name or MIME · `test_api.py`, `test_batch_url.py` |
 | 12.3.1 | User file names not used for storage paths | Met | Random `uploads/<uuid>` keys; names never stored |
-| 12.3.2 | Path traversal prevented | Met | `LocalStorage._path` resolves under the root · `test_route_fuzz.py` (traversal strings on every route) |
+| 12.3.2 | Path traversal prevented | Met | `LocalStorage._path` resolves under the root; route ids are validated before any storage access |
 | 12.4.1 | Untrusted files stored outside the web root | Met | Docker volume, never served by nginx |
 | 12.5.2 | Untrusted files not executed | Met | Files are only decoded by parsers; nothing is executed |
 
@@ -82,8 +82,8 @@ The companion threat model is `threat-model.md`.
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | 13.1.3 | API URLs don't expose sensitive data | Met | Random IDs only |
-| 13.1.4 | Authorisation decisions at both URI and resource level | Partial | Admin-only routes don't exist yet; `/metrics` and docs are hidden by nginx and settings |
-| 13.2.1 | Only allowed HTTP methods enabled | Met | FastAPI route table; the fuzz test exercises every GET/DELETE |
+| 13.1.4 | Authorisation decisions at both URI and resource level | Partial | Role checks are the team's RBAC work; `/metrics` and docs are hidden by nginx and settings |
+| 13.2.1 | Only allowed HTTP methods enabled | Met | FastAPI route table; CORS allows only GET, POST and DELETE |
 | 13.2.5 | Content type of requests validated | Met | Uploads are content-sniffed; JSON bodies are typed |
 | 13.2.6 | Responses carry a correct content type | Met | JSON / `text/event-stream`; `X-Content-Type-Options: nosniff` (`test_health_and_headers`) |
 
@@ -91,25 +91,19 @@ The companion threat model is `threat-model.md`.
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| 14.1.1 | Build and deploy processes are repeatable and secure | Met | One backend image; CI at the repository root; pinned dependencies |
-| 14.2.1 | Components up to date, no known vulnerabilities | Partial | pip-audit, npm audit and trivy run in CI as **advisory** jobs until the first triage |
-| 14.2.4 | SBOM / third-party component inventory | Met | SPDX SBOM artifact on every security run |
-| 14.4.3 | Content-Security-Policy | Met | **Web app: Met.** A strict CSP in `frontend/nginx.conf` (`default-src 'self'`, `script-src 'self'`, `frame-ancestors 'none'`). The viewers fit it: `blob:` media, `data:` heatmap tiles, same-origin SSE. **Extension: Met (G1).** `manifest.json` sets `script-src 'self'; object-src 'none'; base-uri 'none'` for extension pages; no remote scripts or fonts. Deliberately no `default-src`/`connect-src`: the same policy governs the service worker's provider fetches (a test guards this) |
-| 14.5.3 | CORS allow-list, not `*` | Met | The host pins the web origin plus `chrome-extension://<id>` by regex (pin to the published id in production). `standalone.py` uses `*` but is a dev-only app with the stub brain |
+| 14.1.1 | Build and deploy processes are repeatable and secure | Met | One backend image, built and smoke-tested in CI (`ci.yml` `backend-image-verify`); pinned dependencies |
+| 14.2.1 | Components up to date, no known vulnerabilities | Partial | `pip-audit` and `npm audit` run in the team's `security-audit.yml` as **advisory** jobs |
+| 14.2.4 | SBOM / third-party component inventory | Gap | No SBOM is generated yet; `requirements*.txt` and `package-lock.json` are the inventory |
+| 14.4.3 | Content-Security-Policy | Met | **Web app:** a strict CSP in `frontend/nginx.conf` (laptop) and the same headers in `frontend/vercel.json` (hosted): `default-src 'self'`, `script-src 'self'`, `frame-ancestors 'none'`. On Vercel `connect-src` also allows `https:`, because the external-provider feature calls an HTTPS endpoint the user enters. **Extension:** `manifest.json` sets `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` for extension pages |
+| 14.5.3 | CORS allow-list, not `*` | Met | `MML_CORS_ORIGINS` lists exact origins and `MML_CORS_ORIGIN_REGEX` admits `chrome-extension://<id>`; `Authorization` is an allowed header so cross-origin sign-in works · `test_integration.py` |
 
-## Scanner triage (round 5)
+## Scanner triage
 
-| Tool | Finding | Verdict |
-|---|---|---|
-| bandit | 4 items: subprocess use, `/tmp` default | Reviewed false positives, annotated `# nosec <id> - <reason>`; bandit is a **blocking** CI job |
-| semgrep `insecure-hash-algorithm-sha1` | `forensics/watermark_audio.py` | False positive: reproduces AudioSeal's cache file name (`usedforsecurity=False`); integrity is a SHA-256 pin. Annotated `# nosemgrep` |
-| semgrep `dangerous-subprocess-use-tainted-env-args` | `reddit_extension/.../url_resolver.py:93` | False positive: strict reddit.com permalink validation, `--` before the URL, no shell, `--ignore-config`, timeout, feature off by default. Owner may add a `# nosemgrep` note |
-| semgrep `wildcard-cors` | `reddit_extension/.../standalone.py:15` | Accepted: dev-only stand-alone app with the stub brain, documented in the file |
+No static scanners (`bandit`, `semgrep`) run in CI yet. A few `# nosec` / `# nosemgrep` notes in the code record reviewed false positives from manual runs, e.g. `forensics/watermark_audio.py` uses SHA-1 only to reproduce AudioSeal's cache file name (`usedforsecurity=False`); integrity comes from a SHA-256 pin.
 
 ## Open gaps, in priority order
 
 1. **Seccomp/sandbox for media parsers** (threat model §3; `cap_drop: [ALL]` and `no-new-privileges` are set).
-2. **Accounts, roles, key rotation** (E3): V2, V3, V4, 12.1.3, 13.1.4.
-3. **Turn the advisory scanners into gates** after the first triage (14.2.1).
-4. ~~**Extension CSP** in the G1 manifest (14.4.3).~~ Done in G1 (round 7).
-5. **Branch protection** on `main` with the CI checks required (GitHub setting).
+2. **Per-key quotas and key rotation** (E3): 12.1.3.
+3. **Add `bandit`/`semgrep` and an SBOM to CI**, then turn the advisory audits into gates (14.2.1, 14.2.4).
+4. **Branch protection** on `main` with the CI checks required (GitHub setting).

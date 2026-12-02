@@ -25,6 +25,8 @@ These turn a single-user demo API into a multi-client service. Every endpoint be
 - A client disconnect frees the subscription.
 - Progress semantics (CLAUDE.md rule 6) hold in the stream.
 
+**Status: backend built; the web app still polls.** `GET /jobs/{id}/events` streams `progress`, `done` and `failed` events (`app/services/events.py`, `tests/test_events.py`). The web app's client has `jobEventsUrl`, but its video view keeps polling `GET /jobs/{id}`, which stays the contract.
+
 ---
 
 ## E2. Webhooks for job completion
@@ -69,8 +71,8 @@ These turn a single-user demo API into a multi-client service. Every endpoint be
 - **Deviations, and why:**
   - The timestamp is signed with the body, so receivers can refuse replays (`tolerance_s`, 300 s).
   - Webhooks are for video jobs only, as designed; batch and link jobs don't take a callback.
-- **Clients.** The SDK has `start_video(..., callback_url=)`, `webhook_secret()` and `mml_sdk.webhooks.parse_webhook`. The SDK contract test checks that it verifies exactly what the server signs.
-- **Tests.** `tests/test_webhooks.py` (21 tests) and `sdk/tests/test_webhooks.py`.
+- **Clients.** No client registers webhooks yet; they are for API-key users who run their own receiver.
+- **Tests.** `tests/test_webhooks.py` (21 tests).
 
 ---
 
@@ -99,7 +101,6 @@ These turn a single-user demo API into a multi-client service. Every endpoint be
   - redirect limit 0–2, re-checked per hop;
   - size cap streamed (413);
   - content sniffing (415), as uploads.
-- The Reddit extension already has `/detect-url`. Share the fetcher module with it.
 
 **Privacy.** The URL is not stored, only its hash, for D2 caching. Fetched bytes follow the upload lifecycle (deleted when the task ends).
 
@@ -115,11 +116,10 @@ These turn a single-user demo API into a multi-client service. Every endpoint be
   - At most 2 redirects, each re-checked; connect and overall timeouts; a streamed size cap.
   - Then the same 415/422 checks as uploads.
   - The URL is never stored, logged or traced, and error messages never echo it.
-- **Features.** `GET /features` reports `{api_version, url_analysis, batch_max, aggregation, max_mb}`. The web app shows "Analyse a link" only when `url_analysis` is true, and the CLI sizes its batches from `batch_max`.
-- **Clients.** The web app has a link field. The SDK adds `start_url` / `analyze_url`, `start_batch` / `batch` / `wait_batch` and `features`. `mml check https://…` analyses a link, and `mml batch` uses the batch API (one by one on older servers).
+- **Features.** `GET /features` reports `{api_version, url_analysis, batch_max, aggregation, max_mb, webhooks, browser_model}` so a client can show only what this server allows.
+- **Clients.** API only for now. The web app's API client has `analyzeBatch`, `getBatch` and `analyzeUrl`, but no screen offers batch upload or a link field yet.
 - **Deviations, and why:**
   - **The URL isn't hashed either.** D2 already caches by the downloaded bytes' hash, so a URL hash adds nothing.
-  - **Not shared with the Reddit extension's `/detect-url`.** That route downloads Reddit pages with yt-dlp, which is a different job. Switching its direct-media path to `core/fetch.py` is a change for its owner.
   - **A batch is a Redis record, not a table.** It is only a grouping of ordinary jobs, which keep their PostgreSQL rows. If Redis is flushed, the batch view goes, but every job stays pollable.
 
 ---

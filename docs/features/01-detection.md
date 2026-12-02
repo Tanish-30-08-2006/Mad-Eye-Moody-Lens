@@ -72,7 +72,7 @@ The contract fixes `scores[].task` to three strings, and the verdict is the **ma
   - a stripped copy, expected to report no manifest.
 - Assert no manifest JSON is persisted (scan the DB row and the heatmap store).
 
-**Risks.** Manifests survive only lossless paths. Telegram, WhatsApp and Reddit recompress files, so the bot and Reddit extension will rarely see one.
+**Risks.** Manifests survive only lossless paths. Telegram, WhatsApp and most social platforms recompress files, so the bot and the extension will rarely see one.
 
 ---
 
@@ -176,7 +176,7 @@ The contract fixes `scores[].task` to three strings, and the verdict is the **ma
 
 **Design**
 - `app/forensics/metadata.py` and `container.py`.
-- The generator list lives in `backend/app/forensics/data/generators.yaml`, so it can be updated without code changes.
+- The list of known generators and editing tools lives in one table, `app/forensics/known_tools.py`, separate from the matching logic.
 - Generation-parameter chunks are a **strong** signal (they are rarely added by hand); everything else is weak.
 
 **Tests**
