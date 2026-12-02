@@ -100,3 +100,47 @@ export function audioReportView(report, pcm) {
         : "This report does not provide verified time-localised scores.",
   };
 }
+
+export function audioReportForExport(report, view) {
+  const categories = { fake: "POSSIBLE_SYNTHETIC_SPEECH", uncertain: "UNCERTAIN", real: "LIKELY_NATURAL" };
+  const timeline = view.windows.map(({ start, end, score, band }, window_index) => {
+    const start_sec = start / SAMPLE_RATE, end_sec = end / SAMPLE_RATE;
+    return {
+      window_index,
+      start_sec,
+      end_sec,
+      timestamp_range: `${start_sec}–${end_sec} s`,
+      is_speech: true,
+      p_spoof: score,
+      p_bonafide: 1 - score,
+      cm_score: cmScore(score),
+      category: categories[band],
+      verdict: { fake: "Likely synthetic", uncertain: "Inconclusive", real: "Likely real" }[band],
+    };
+  });
+  const flaggedIncidents = timeline.filter(w => w.category === "POSSIBLE_SYNTHETIC_SPEECH").map(w => ({
+    timestamp_range: w.timestamp_range,
+    description: "Window reached the likely synthetic band.",
+    max_spoof: w.p_spoof,
+    min_cm: w.cm_score,
+  }));
+  return {
+    overallVerdict: Object.hasOwn(verdicts, report.overall_verdict) ? report.overall_verdict : null,
+    verdictLabel: view.label,
+    source: view.provider,
+    engine: view.engine || null,
+    modelName: view.model,
+    durationSec: view.duration,
+    processingTimeMs: view.latency,
+    aiProbability: view.score,
+    confidence: view.confidence,
+    analyzedWindows: positiveNumber(report.analyzed_windows),
+    totalWindows: positiveNumber(report.total_windows),
+    incidentsCount: flaggedIncidents.length,
+    flaggedIncidents,
+    timeline,
+    visuals: null,
+    analysisId: safeText(report.analysis_id) || null,
+    disclaimer: "Detector scores estimate synthetic speech. Interpret them alongside other evidence.",
+  };
+}

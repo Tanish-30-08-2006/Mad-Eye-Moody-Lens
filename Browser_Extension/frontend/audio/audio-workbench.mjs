@@ -4,11 +4,10 @@ import { mountAudioPlots } from "./audio-plots.mjs";
 import { SAMPLE_RATE, formatAudioScore } from "./audio-report.mjs";
 import { audioSelection, formatAudioTime, inspectAudioSelection, positionInRange, sampleAtPointer } from "./audio-timeline.mjs";
 
-export function mountAudioWorkbench(root, view, upload) {
+export function mountAudioWorkbench(root, view, upload, player) {
   const { pcm, controller } = upload;
   const { signal } = controller;
   const byId = id => root.querySelector("#" + id);
-  const player = byId("audioPreviewPlayer");
   const plots = mountAudioPlots(root, pcm, signal);
   const full = { start: 0, end: pcm.length };
   const url = URL.createObjectURL(pcmToWavBlob(pcm, SAMPLE_RATE));

@@ -160,6 +160,12 @@ export async function checkServer(cfg) {
   return { ...ready, models };
 }
 
+/** Grad-CAM spatial attention explanation for a completed Moody Lens analysis. */
+export async function fetchExplanation(analysisId, cfg) {
+  if (!analysisId || typeof analysisId !== "string") throw new Error("Missing analysis ID.");
+  return request(cfg, `/analyses/${encodeURIComponent(analysisId)}/explanation`);
+}
+
 // ---------------------------------------------------------------------------
 // Normalisers to the extension's existing response shapes
 // ---------------------------------------------------------------------------

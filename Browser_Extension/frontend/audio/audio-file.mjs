@@ -7,6 +7,15 @@ const AUDIO_EXTENSION = /\.(wav|mp3|m4a|webm|ogg|flac|aac)$/i;
 // A replaced file may still be decoding. Only one decoder holds buffers at a time.
 let decoding = Promise.resolve();
 
+export function validateAudioFile(file) {
+  if (!file.type.startsWith("audio/") && !AUDIO_EXTENSION.test(file.name)) {
+    throw new Error("Choose an audio file such as WAV, MP3, M4A, WebM, OGG, or FLAC.");
+  }
+  if (!file.size || file.size > MAX_BYTES.audio) {
+    throw new Error("Choose a non-empty audio file up to 25 MB.");
+  }
+}
+
 export function selectedAudioProfileChanged(change, provider) {
   if (!change || (provider !== "custom" && !isProfileSelection(provider))) return false;
   const previous = resolveCustomProfile({ audioProfiles: change.oldValue }, "audio", provider);
@@ -18,12 +27,7 @@ export function selectedAudioProfileChanged(change, provider) {
 export function decodeAudioFile(file, signal) {
   const job = decoding.then(async () => {
     signal.throwIfAborted();
-    if (!file.type.startsWith("audio/") && !AUDIO_EXTENSION.test(file.name)) {
-      throw new Error("Choose an audio file such as WAV, MP3, M4A, WebM, OGG, or FLAC.");
-    }
-    if (!file.size || file.size > MAX_BYTES.audio) {
-      throw new Error("Choose a non-empty audio file up to 25 MB.");
-    }
+    validateAudioFile(file);
     const bytes = await file.arrayBuffer();
     signal.throwIfAborted();
     const context = new AudioContext({ sampleRate: SAMPLE_RATE });

@@ -1082,11 +1082,8 @@ h3 {
 #audioWaveform { height: 64px; }
 #audioSpectrogram { height: 112px; background: var(--ink); }
 
-.audio-workbench audio {
-  display: block;
-  width: 100%;
+#audioPreviewPlayer {
   max-width: 440px;
-  margin-top: 8px;
 }
 
 .audio-workbench h4 { margin: 12px 0 4px; }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toAudioReport } from "../providers/moodylens-client.js";
-import { audioReportView, scoreBand } from "../../frontend/audio/audio-report.mjs";
+import { audioReportForExport, audioReportView, scoreBand } from "../../frontend/audio/audio-report.mjs";
 import { decodeAudioFile, encodeAudioPcm } from "../../frontend/audio/audio-file.mjs";
 
 test("recording verdict and maximum valid original window are independent", () => {
@@ -75,4 +75,22 @@ test("file decode keeps channel zero and closes the context on success and error
   } finally {
     delete globalThis.AudioContext;
   }
+});
+
+test("JSON export preserves validated timestamps and keeps audio-derived visuals opt-in", () => {
+  const report = {
+    engine: "moodylens_server", overall_verdict: "UNCERTAIN", duration_sec: 4,
+    fileName: "private-source.wav", pcm_b64: "private-pcm", apiKey: "private-key",
+    timeline: [{ start_sec: 0, end_sec: 4, is_speech: true, p_spoof: 0.8, category: "POSSIBLE_SYNTHETIC_SPEECH",
+      apiKey: "window-key" }],
+  };
+  const output = audioReportForExport(report, audioReportView(report));
+  assert.equal(output.timeline[0].timestamp_range, "0–4 s");
+  assert.equal(output.timeline[0].p_spoof, 0.8);
+  assert.equal(output.timeline[0].category, "POSSIBLE_SYNTHETIC_SPEECH");
+  assert.equal(output.timeline[0].cm_score, -1.39);
+  assert.equal(output.visuals, null);
+  assert.doesNotMatch(JSON.stringify(output), /private-|window-key/);
+  const custom = { ...report, engine: "custom_audio", providerName: "Custom Audio" };
+  assert.deepEqual(audioReportForExport(custom, audioReportView(custom)).timeline, []);
 });

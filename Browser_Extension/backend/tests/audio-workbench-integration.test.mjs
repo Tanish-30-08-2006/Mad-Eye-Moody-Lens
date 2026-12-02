@@ -3,14 +3,14 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import vm from "node:vm";
 import { encodeAudioPcm, selectedAudioProfileChanged } from "../../frontend/audio/audio-file.mjs";
-import { audioReportView, formatAudioScore, SAMPLE_RATE } from "../../frontend/audio/audio-report.mjs";
+import { audioReportForExport, audioReportView, formatAudioScore, SAMPLE_RATE } from "../../frontend/audio/audio-report.mjs";
 import { EXT_URL, installChromeMock } from "./chrome-mock.mjs";
 import { Element, makeDocument, walk } from "./video-ui-fixture.mjs";
 
 const source = await readFile(new URL("../../frontend/sidepanel.js", import.meta.url), "utf8");
 const pane = source.slice(source.indexOf("function clearAudioReport()"), source.indexOf("const RECENT_HISTORY_LIMIT"))
   .replaceAll('import("./audio/audio-report.mjs")', "Promise.resolve(reportModule)")
-  .replace('import("./audio/audio-file.mjs")', "Promise.resolve(fileModule)")
+  .replaceAll('import("./audio/audio-file.mjs")', "Promise.resolve(fileModule)")
   .replace('import("./audio/audio-workbench.mjs")', "Promise.resolve(workbenchModule)");
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const likelyReal = { overall_verdict: "CLEAN_SPEECH", ai_probability: 0.18, model_name: "<img src=x onerror=alert(1)>" };
@@ -24,7 +24,7 @@ function panelFixture() {
   let listen, onStorage;
   const context = vm.createContext({
     $, document, window, AbortController, crypto, switchTab() {},
-    reportModule: { audioReportView, formatAudioScore, SAMPLE_RATE },
+    reportModule: { audioReportForExport, audioReportView, formatAudioScore, SAMPLE_RATE },
     fileModule: { encodeAudioPcm, selectedAudioProfileChanged, async decodeAudioFile(file) {
       if (file.bad) throw new Error("Invalid fixture audio");
       return file.pcm;

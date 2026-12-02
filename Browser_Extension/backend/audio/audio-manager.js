@@ -33,8 +33,8 @@ import * as MoodyLens from "../providers/moodylens-client.js";
 import "../providers/audio-provider-engine.js";
 import { isProfileSelection, resolveCustomProfile } from "../providers/profile-registry.js";
 
-// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, or the team's Mad-Eye Moody Lens server.
-export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens"];
+// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, Mad-Eye Moody Lens server, or Custom REST API.
+export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens", "custom"];
 
 export function isValidAudioEngineMode(mode) {
   return AUDIO_ENGINE_MODES.includes(mode) || mode === "custom" || isProfileSelection(mode);
@@ -775,11 +775,12 @@ export async function triggerDeepAnalysis(params = 30, context = {}) {
   const isLocalReady = Boolean(_ws && _ws.readyState === WebSocket.OPEN && _wsAuthOk);
   // auto: local model if connected, else ZeroTrue if a key is saved, else the team's server if configured.
   const serverCfg = await MoodyLens.getServerConfig();
+  const serverReady = await MoodyLens.serverIsUsable(serverCfg);
   const useServer = mode === "moodylens" ||
-    (mode === "auto" && !isLocalReady && !ztKey && await MoodyLens.serverIsUsable(serverCfg));
+    (mode === "auto" && !isLocalReady && !ztKey && serverReady);
 
   if (useServer) {
-    if (!(await MoodyLens.serverIsUsable(serverCfg))) {
+    if (!serverReady) {
       throw new Error("Set the Mad-Eye Moody Lens server address in settings and allow the extension to reach it.");
     }
     const float32Data = base64ToFloat32Array(pcm_b64);
