@@ -40,6 +40,20 @@
               <p class="lead">Add an image file, or paste a public link.</p>
             </div>
 
+            <div class="field-group">
+              <div class="field-top">
+                <label for="spImageProviderSelect">Detection service</label>
+                <span id="spImageModelBadge" class="inline-meta">BitMind</span>
+              </div>
+              <select id="spImageProviderSelect">
+                <option value="bitmind">BitMind (Default)</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
+              </select>
+              <div id="spImageProviderNotice" class="provider-notice" style="display: none;"></div>
+            </div>
+
             <div id="dropzone" class="dropzone" tabindex="0">
               <div class="dz-head">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -121,20 +135,6 @@
             <details class="mml-disclosure">
               <summary>More options</summary>
               <div class="mml-disclosure-body">
-                <div class="field-group">
-                  <div class="field-top">
-                    <label for="spImageProviderSelect">Detection service</label>
-                    <span id="spImageModelBadge" class="inline-meta">BitMind</span>
-                  </div>
-                  <select id="spImageProviderSelect">
-                    <option value="bitmind">BitMind (Default)</option>
-                    <option value="zerotrue">ZeroTrue</option>
-                    <option value="moodylens">Mad-Eye Moody Lens server</option>
-                    <option value="custom">Custom connector</option>
-                  </select>
-                  <div id="spImageProviderNotice" class="provider-notice" style="display: none;"></div>
-                </div>
-
                 <div class="switch-row">
                   <span class="switch-label">Check images automatically while browsing</span>
                   <div class="switch-group">
@@ -179,6 +179,19 @@
                   <p class="lead">Record what this tab plays or upload a clip to check for synthetic speech.</p>
                 </div>
                 <span id="audioForensicPill" class="pill muted">Idle</span>
+              </div>
+
+              <div class="field-group">
+                <div class="field-top">
+                  <label for="spAudioProviderSelect">Where audio is checked</label>
+                  <span id="spAudioModelBadge" class="inline-meta mono">Auto</span>
+                </div>
+                <select id="spAudioProviderSelect">
+                  <option value="auto">Automatic (this computer first, then cloud)</option>
+                  <option value="zerotrue">ZeroTrue cloud service</option>
+                  <option value="moodylens">Mad-Eye Moody Lens server</option>
+                  <option value="local">On this computer only (127.0.0.1:8765)</option>
+                </select>
               </div>
 
               <button id="btnStartPlaybackCapture" class="primary pill-cta" type="button">
@@ -283,6 +296,20 @@
               <p class="lead">Add a video file, or paste a direct link.</p>
             </div>
 
+            <div class="field-group">
+              <div class="field-top">
+                <label for="spVideoProviderSelect">Video service</label>
+                <span id="spVideoModelBadge" class="inline-meta mono" hidden></span>
+              </div>
+              <select id="spVideoProviderSelect">
+                <option value="bitmind">BitMind (Default)</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
+              </select>
+              <div id="spBitmindVideoNotice" class="provider-notice" style="display: none;">Supports direct video links and social posts.</div>
+            </div>
+
             <div id="videoDropzone" class="dropzone" tabindex="0">
               <div class="dz-head">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -384,17 +411,6 @@
             <details class="mml-disclosure">
               <summary>More options</summary>
               <div class="mml-disclosure-body">
-                <div class="field-group">
-                  <label for="spVideoProviderSelect">Video service</label>
-                  <select id="spVideoProviderSelect">
-                    <option value="bitmind">BitMind (Default)</option>
-                    <option value="zerotrue">ZeroTrue</option>
-                    <option value="moodylens">Mad-Eye Moody Lens server</option>
-                    <option value="custom">Custom connector</option>
-                  </select>
-                  <div id="spBitmindVideoNotice" class="provider-notice" style="display: none;">Supports direct video links and social posts.</div>
-                </div>
-
                 <div class="switch-row">
                   <span class="switch-label">Check videos automatically while browsing</span>
                   <div class="switch-group">
@@ -442,7 +458,10 @@
                 <span id="spBitmindState" class="pill muted">Not configured</span>
               </summary>
               <div class="conn-body">
-                <label for="spBitmindKeyInput">API key</label>
+                <div class="field-top">
+                  <label for="spBitmindKeyInput">API key</label>
+                  <a href="https://app.bitmind.ai/api" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                </div>
                 <div class="input-with-button">
                   <input id="spBitmindKeyInput" type="password" placeholder="Paste your BitMind API key" autocomplete="off" />
                   <button type="button" id="toggleSpBitmindKey" class="icon-toggle-btn" aria-label="Show or hide BitMind API key">Show</button>
@@ -472,7 +491,10 @@
                   </select>
                 </div>
                 <div class="field-group">
-                  <label for="spZeroTrueKeyInput">ZeroTrue API key</label>
+                  <div class="field-top">
+                    <label for="spZeroTrueKeyInput">ZeroTrue API key</label>
+                    <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                  </div>
                   <div class="input-with-button">
                     <input id="spZeroTrueKeyInput" type="password" placeholder="Paste your ZeroTrue API key" autocomplete="off" />
                     <button type="button" id="toggleSpZeroTrueKey" class="icon-toggle-btn" aria-label="Show or hide ZeroTrue API key">Show</button>

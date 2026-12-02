@@ -630,6 +630,19 @@ textarea::placeholder {
 }
 
 /* Status Messages & Inline Warnings */
+.ext-link {
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.ext-link:hover {
+  color: var(--blue-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .message {
   margin: 0;
   padding: 9px 12px;

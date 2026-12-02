@@ -15,7 +15,23 @@
 
 import "./providers/provider-engine.js";        // globalThis.ProviderEngine (image)
 import "./providers/video-provider-engine.js";  // globalThis.VideoProviderEngine (video); importScripts is unavailable in module workers
+import "./providers/audio-provider-engine.js";  // globalThis.AudioProviderEngine (audio)
 import * as MoodyLens from "./providers/moodylens-client.js";
+import {
+  MODALITIES,
+  LEGACY_IMAGE_PROFILE_ID,
+  LEGACY_VIDEO_PROFILE_ID,
+  isProfileSelection,
+  profileIdFromSelection,
+  selectionFromProfileId,
+  storageKeyForModality,
+  activeKeyForModality,
+  defaultSelectionForModality,
+  validateProfileForModality,
+  sanitizePublicProfile,
+  resolveCustomProfile,
+  migrateLegacyProfilesInStore,
+} from "./providers/profile-registry.js";
 import {
   startMonitoring,
   stopMonitoring,
@@ -28,8 +44,11 @@ import {
   handlePlaybackCaptureFinished,
   handlePlaybackCaptureCancelled,
   isMonitoringTab,
+  callCustomAudioProvider,
   AUDIO_ENGINE_MODES,
+  isValidAudioEngineMode,
 } from "./audio/audio-manager.js";
+import { pcmToWavBlob } from "./audio/zerotrue-client.js";
 import { AudioStorage } from "./audio/audio-storage.js";
 import {
   testZeroTrueApiKey,
@@ -82,6 +101,7 @@ const VIDEO_PROVIDER_DEFAULTS = {
 };
 const MOODYLENS_DEFAULTS = {
   moodyLensServerUrl: MoodyLens.DEFAULT_SERVER_URL, moodyLensApiKey: "", moodyLensUpdatedAt: 0,
+  moodyLensVerificationState: "unverified", moodyLensVerificationError: null,
 };
 
 function moodyLensConfig(settings) {
@@ -107,11 +127,16 @@ export function getProviderVerificationState(settings, provider) {
       error
     };
   }
-  if (provider === "custom") {
-    const ready = customConfigIsReady(settings.customProviderConfig);
+  if (isProfileSelection(provider) || provider === "custom") {
+    const profile = resolveCustomProfile(settings, "image", provider);
+    if (!profile || profile.enabled === false) {
+      return { state: "not_configured", label: "Not configured", error: null };
+    }
+    const ready = customConfigIsReady(profile);
     if (!ready) return { state: "not_configured", label: "Not configured", error: null };
-    const state = settings.customVerificationState || "unverified";
-    const error = settings.customVerificationError || null;
+    if (profile.verified) return { state: "verified", label: "Verified", error: null };
+    const state = provider === "custom" ? (settings.customVerificationState || "unverified") : "unverified";
+    const error = provider === "custom" ? (settings.customVerificationError || null) : null;
     return {
       state,
       label: state === "verified" ? "Verified" : (state === "invalid" ? "Invalid credentials" : "Configured, not verified"),
@@ -157,7 +182,10 @@ export function isBitMindSupportedVideoUrl(urlStr) {
 
 function providerIsReady(settings, provider = settings.activeProvider) {
   if (provider === "zerotrue") return Boolean(String(settings.zeroTrueApiKey || "").trim());
-  if (provider === "custom") return customConfigIsReady(settings.customProviderConfig);
+  if (isProfileSelection(provider) || provider === "custom") {
+    const profile = resolveCustomProfile(settings, "image", provider);
+    return Boolean(profile && profile.enabled !== false && customConfigIsReady(profile));
+  }
   if (provider === MoodyLens.PROVIDER_ID) return MoodyLens.serverUrlIsValid(settings.moodyLensServerUrl);
   return provider === "bitmind" && Boolean(String(settings.apiKey || "").trim());
 }
@@ -168,9 +196,10 @@ async function providerIsUsable(settings, provider = settings.activeProvider) {
   if (readiness.state === "invalid") return false;
   if (provider === "zerotrue") return true;
   if (provider === MoodyLens.PROVIDER_ID) return MoodyLens.serverIsUsable(moodyLensConfig(settings));
-  if (provider !== "custom") return true;
+  if (!isProfileSelection(provider) && provider !== "custom") return true;
   try {
-    const endpoint = new URL(settings.customProviderConfig.endpoint);
+    const profile = resolveCustomProfile(settings, "image", provider);
+    const endpoint = new URL(profile.endpoint);
     return await chrome.permissions.contains({ origins: [`${endpoint.origin}/*`] });
   } catch (_) {
     return false;
@@ -179,7 +208,10 @@ async function providerIsUsable(settings, provider = settings.activeProvider) {
 
 function getProviderVersion(settings, provider) {
   if (provider === "zerotrue") return settings.zeroTrueUpdatedAt || (settings.zeroTrueApiKey ? 1 : 0);
-  if (provider === "custom") return settings.customProviderConfig?.updatedAt || 0;
+  if (isProfileSelection(provider) || provider === "custom") {
+    const profile = resolveCustomProfile(settings, "image", provider);
+    return `${profile?.id || "custom"}:${profile?.updatedAt || 0}`;
+  }
   if (provider === MoodyLens.PROVIDER_ID) return settings.moodyLensUpdatedAt || 0;
   return settings.apiKeyUpdatedAt || 0;
 }
@@ -336,6 +368,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.local.get([
     "apiKey", "apiKeyUpdatedAt", "scanEnabled", "videoScanEnabled", "recentDetections", "scanThreshold",
     "detectionCache", "activeProvider", "customProviderConfig",
+    "imageProfiles", "videoProfiles", "audioProfiles",
     "audioServerToken", "audioServerUrl", "zeroTrueApiKey", "audioEngineMode",
     "videoActiveProvider", "videoCustomProviderConfig", "videoDetectionCache", "videoDetectionHistory",
     "hoverScanEnabled", "autoScanOnHover", "hoverDelayMs",
@@ -355,11 +388,27 @@ chrome.runtime.onInstalled.addListener(async () => {
     if (imageProvider === "custom") imageProvider = "bitmind";
   }
 
+  const migratedProfiles = migrateLegacyProfilesInStore({
+    ...existing,
+    customProviderConfig: imageCustom,
+    videoCustomProviderConfig: videoCustom,
+  });
+
+  const validImageSelection =
+    IMAGE_PROVIDERS.includes(imageProvider) || isProfileSelection(imageProvider);
+  const validVideoSelection =
+    VIDEO_PROVIDERS.includes(videoProvider) || isProfileSelection(videoProvider);
+  const validAudioSelection =
+    isValidAudioEngineMode(existing.audioEngineMode);
+
   await chrome.storage.local.set({
     apiKey: existing.apiKey ?? "",                     // BitMind key: shared by image and video
     apiKeyUpdatedAt: existing.apiKeyUpdatedAt ?? (existing.apiKey ? 1 : 0),
-    activeProvider: IMAGE_PROVIDERS.includes(imageProvider) ? imageProvider : "bitmind",
+    activeProvider: validImageSelection ? imageProvider : "bitmind",
     customProviderConfig: imageCustom,
+    imageProfiles: migratedProfiles.imageProfiles,
+    videoProfiles: migratedProfiles.videoProfiles,
+    audioProfiles: migratedProfiles.audioProfiles,
     scanEnabled: existing.scanEnabled ?? false,
     videoScanEnabled: typeof existing.videoScanEnabled === "boolean" ? existing.videoScanEnabled : false,
     recentDetections: existing.recentDetections ?? [],
@@ -369,8 +418,8 @@ chrome.runtime.onInstalled.addListener(async () => {
     audioServerToken: existing.audioServerToken ?? "madeye-local-dev-token-change-me",
     audioServerUrl:   existing.audioServerUrl   ?? "ws://127.0.0.1:8765",
     zeroTrueApiKey:   existing.zeroTrueApiKey   ?? "",
-    audioEngineMode:  AUDIO_ENGINE_MODES.includes(existing.audioEngineMode) ? existing.audioEngineMode : "auto",
-    videoActiveProvider: VIDEO_PROVIDERS.includes(videoProvider) ? videoProvider : "bitmind",
+    audioEngineMode:  validAudioSelection ? existing.audioEngineMode : "auto",
+    videoActiveProvider: validVideoSelection ? videoProvider : "bitmind",
     videoCustomProviderConfig: videoCustom,
     videoDetectionCache: existing.videoDetectionCache ?? {},
     videoDetectionHistory: existing.videoDetectionHistory ?? [],
@@ -441,6 +490,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 async function getStored() {
   return chrome.storage.local.get({
     apiKey: "", apiKeyUpdatedAt: 0, activeProvider: "bitmind", customProviderConfig: null,
+    imageProfiles: [], videoProfiles: [], audioProfiles: [],
+    audioEngineMode: "auto",
     scanEnabled: false, recentDetections: [], scanThreshold: "standard",
     zeroTrueApiKey: "", zeroTrueUpdatedAt: 0,
     customVerificationState: "unverified", customVerificationError: null,
@@ -713,7 +764,13 @@ async function callCustomProvider(image, rawConfig) {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });
   const raw = await readJsonResponse(response, config.name || "Custom provider");
-  return ProviderEngine.normalizeCustomResponse(raw, config);
+  const normalized = ProviderEngine.normalizeCustomResponse(raw, config);
+  return {
+    ...normalized,
+    provider: rawConfig?.id ? selectionFromProfileId(rawConfig.id) : normalized.provider,
+    profileId: rawConfig?.id || null,
+    providerName: rawConfig?.providerName || normalized.providerName,
+  };
 }
 
 async function callMoodyLensImage(image, settings) {
@@ -788,10 +845,10 @@ async function callZeroTrueImage(image, apiKey) {
 async function analyzeImage(image, source, requestedProvider) {
   if (!image || typeof image !== "string") throw new Error("No image URL or image data was supplied.");
   const settings = await getStored();
-  const provider = (requestedProvider && IMAGE_PROVIDERS.includes(requestedProvider))
+  const provider = (requestedProvider && (IMAGE_PROVIDERS.includes(requestedProvider) || isProfileSelection(requestedProvider)))
     ? requestedProvider
     : (settings.activeProvider || "bitmind");
-  if (!(await providerIsUsable(settings, provider))) throw new Error(providerSetupMessage(provider));
+  if (!(await providerIsUsable(settings, provider))) throw new Error(providerSetupMessage(provider, settings));
 
   trimMemoryCache();
   const cacheKey = await makeCacheKey(image, settings, provider);
@@ -807,13 +864,19 @@ async function analyzeImage(image, source, requestedProvider) {
       return persisted;
     }
     const start = Date.now();
+    let activeProfile = null;
     const response = await withApiConcurrencyLimit(() => {
       if (provider === "zerotrue") return callZeroTrueImage(image, settings.zeroTrueApiKey);
-      if (provider === "custom") return callCustomProvider(image, settings.customProviderConfig);
+      if (isProfileSelection(provider) || provider === "custom") {
+        activeProfile = resolveCustomProfile(settings, "image", provider);
+        if (!activeProfile) throw new Error("The selected custom image model is not configured.");
+        return callCustomProvider(image, activeProfile);
+      }
       if (provider === MoodyLens.PROVIDER_ID) return callMoodyLensImage(image, settings);
       return callBitMind(image, settings.apiKey);
     });
     const result = { ok: true, response, durationMs: Date.now() - start, cached: false, source, provider };
+    await markRuntimeVerification("image", provider, activeProfile);
     if (useCache) {
       cache.set(cacheKey, { time: Date.now(), result });
       await writePersistentCache(image, cacheKey, result);
@@ -839,25 +902,72 @@ async function analyzeImage(image, source, requestedProvider) {
   finally { inFlight.delete(cacheKey); }
 }
 
+function getAudioProviderVerificationState(settings, selection) {
+  const mode = selection || settings.audioEngineMode || "auto";
+  if (mode === "zerotrue") return getProviderVerificationState(settings, "zerotrue");
+  if (mode === MoodyLens.PROVIDER_ID) return getProviderVerificationState(settings, MoodyLens.PROVIDER_ID);
+  if (isProfileSelection(mode) || mode === "custom") {
+    const profile = resolveCustomProfile(settings, "audio", mode);
+    if (!profile || profile.enabled === false) return { state: "not_configured", label: "Not configured", error: null };
+    try {
+      globalThis.AudioProviderEngine.validateCustomConfig(profile);
+      return profile.verified
+        ? { state: "verified", label: "Verified", error: null }
+        : { state: "unverified", label: "Configured, not verified", error: null };
+    } catch {
+      return { state: "not_configured", label: "Not configured", error: null };
+    }
+  }
+  return { state: "unverified", label: "Local / Auto", error: null };
+}
+
 async function getProviderPublicStatus(settings) {
   const activeProvider = settings.activeProvider || "bitmind";
   const videoActiveProvider = settings.videoActiveProvider || "bitmind";
+  const audioEngineMode = settings.audioEngineMode || "auto";
   const imageReadiness = getProviderVerificationState(settings, activeProvider);
   const videoReadiness = getVideoProviderVerificationState(settings, videoActiveProvider);
+  const audioReadiness = getAudioProviderVerificationState(settings, audioEngineMode);
   const bitmindReadiness = getProviderVerificationState(settings, "bitmind");
   const zeroTrueReadiness = getProviderVerificationState(settings, "zerotrue");
   const customReadiness = getProviderVerificationState(settings, "custom");
   const moodyLensReadiness = getProviderVerificationState(settings, MoodyLens.PROVIDER_ID);
 
+  const imageProfiles = (settings.imageProfiles || []).map(p => sanitizePublicProfile(p, "image"));
+  const videoProfiles = (settings.videoProfiles || []).map(p => sanitizePublicProfile(p, "video"));
+  const audioProfiles = (settings.audioProfiles || []).map(p => sanitizePublicProfile(p, "audio"));
+
+  const profileReadinessById = {};
+  for (const p of imageProfiles) {
+    profileReadinessById[p.selectionKey] = getProviderVerificationState(settings, p.selectionKey);
+  }
+  for (const p of videoProfiles) {
+    profileReadinessById[p.selectionKey] = getVideoProviderVerificationState(settings, p.selectionKey);
+  }
+  for (const p of audioProfiles) {
+    profileReadinessById[p.selectionKey] = getAudioProviderVerificationState(settings, p.selectionKey);
+  }
+
+  const activeImgProfile = isProfileSelection(activeProvider) ? resolveCustomProfile(settings, "image", activeProvider) : null;
+  const activeVidProfile = isProfileSelection(videoActiveProvider) ? resolveCustomProfile(settings, "video", videoActiveProvider) : null;
+
   return {
     activeProvider,
     videoActiveProvider,
+    audioEngineMode,
     imageReadiness,
     videoReadiness,
+    audioReadiness,
     bitmindReadiness,
     zeroTrueReadiness,
     customReadiness,
     moodyLensReadiness,
+    imageProfiles,
+    videoProfiles,
+    audioProfiles,
+    profileReadinessById,
+    activeImageProfileName: activeImgProfile?.name || null,
+    activeVideoProfileName: activeVidProfile?.name || null,
     activeProviderConfigured: imageReadiness.state !== "not_configured" && imageReadiness.state !== "invalid",
     activeProviderVerified: imageReadiness.state === "verified",
     videoProviderConfigured: videoReadiness.state !== "not_configured" && videoReadiness.state !== "invalid",
@@ -865,7 +975,7 @@ async function getProviderPublicStatus(settings) {
     bitmindConfigured: bitmindReadiness.state !== "not_configured",
     zeroTrueConfigured: zeroTrueReadiness.state !== "not_configured",
     customConfigured: customReadiness.state !== "not_configured",
-    customProviderName: settings.customProviderConfig?.name || "Custom REST API",
+    customProviderName: activeImgProfile?.name || settings.customProviderConfig?.name || "Custom REST API",
     moodyLensConfigured: moodyLensReadiness.state !== "not_configured",
     scanEnabled: Boolean(settings.scanEnabled),
     videoScanEnabled: Boolean(settings.videoScanEnabled),
@@ -914,6 +1024,58 @@ async function recordSavedKeyVerification(keyField, testedKey, verification) {
   if (applied) await broadcastScannerSettings();
 }
 
+async function markRuntimeVerification(modality, provider, matchedProfile = null) {
+  let changed = false;
+  if (provider === MoodyLens.PROVIDER_ID) {
+    changed = await serializedStorageUpdate(async () => {
+      const saved = await chrome.storage.local.get({ moodyLensVerificationState: "unverified" });
+      if (saved.moodyLensVerificationState === "verified") return false;
+      await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
+      return true;
+    });
+  } else if (provider === "bitmind") {
+    changed = await serializedStorageUpdate(async () => {
+      const saved = await chrome.storage.local.get({ apiKey: "", bitmindVerificationState: "unverified" });
+      if (!String(saved.apiKey || "").trim() || saved.bitmindVerificationState === "verified") return false;
+      await chrome.storage.local.set({ bitmindVerificationState: "verified", bitmindVerificationError: null });
+      return true;
+    });
+  } else if (provider === "zerotrue") {
+    changed = await serializedStorageUpdate(async () => {
+      const saved = await chrome.storage.local.get({ zeroTrueApiKey: "", zeroTrueVerificationState: "unverified" });
+      if (!String(saved.zeroTrueApiKey || "").trim() || saved.zeroTrueVerificationState === "verified") return false;
+      await chrome.storage.local.set({ zeroTrueVerificationState: "verified", zeroTrueVerificationError: null });
+      return true;
+    });
+  } else if (isProfileSelection(provider) || provider === "custom" || matchedProfile) {
+    const listKey = storageKeyForModality(modality);
+    const targetId = matchedProfile?.id || (isProfileSelection(provider) ? profileIdFromSelection(provider) : "");
+    changed = await serializedStorageUpdate(async () => {
+      const stored = await chrome.storage.local.get({ [listKey]: [], customVerificationState: "unverified" });
+      const list = Array.isArray(stored[listKey]) ? [...stored[listKey]] : [];
+      const idx = list.findIndex(p =>
+        (targetId && p.id === targetId) ||
+        (matchedProfile && p.endpoint === matchedProfile.endpoint && (p.modelId || "") === (matchedProfile.modelId || ""))
+      );
+      let didUpdate = false;
+      const updates = {};
+      if (idx >= 0 && !list[idx].verified) {
+        list[idx] = { ...list[idx], verified: true, verifiedAt: Date.now() };
+        updates[listKey] = list;
+        didUpdate = true;
+      }
+      if (modality === "image" && provider === "custom" && stored.customVerificationState !== "verified") {
+        updates.customVerificationState = "verified";
+        updates.customVerificationError = null;
+        didUpdate = true;
+      }
+      if (didUpdate) await chrome.storage.local.set(updates);
+      return didUpdate;
+    });
+  }
+  if (changed) await broadcastScannerSettings();
+}
+
 // ==================================================================
 // VIDEO DEEPFAKE DETECTION (from backend_for_video_testing)
 // ==================================================================
@@ -942,6 +1104,7 @@ async function getVideoSettings() {
   return chrome.storage.local.get({
     apiKey: "", apiKeyUpdatedAt: 0,
     zeroTrueApiKey: "", zeroTrueUpdatedAt: 0,
+    imageProfiles: [], videoProfiles: [], audioProfiles: [],
     ...VIDEO_PROVIDER_DEFAULTS,
     hoverScanEnabled: true, autoScanOnHover: true, hoverDelayMs: 400,
     ...MOODYLENS_DEFAULTS,
@@ -950,16 +1113,23 @@ async function getVideoSettings() {
 
 function videoProviderVersion(settings, provider) {
   if (provider === "zerotrue") return settings.zeroTrueUpdatedAt || (settings.zeroTrueApiKey ? 1 : 0);
-  if (provider === "custom") return settings.videoCustomProviderConfig?.updatedAt || 0;
+  if (isProfileSelection(provider) || provider === "custom") {
+    const profile = resolveCustomProfile(settings, "video", provider);
+    return profile?.updatedAt || settings.videoCustomProviderConfig?.updatedAt || 0;
+  }
   if (provider === MoodyLens.PROVIDER_ID) return settings.moodyLensUpdatedAt || 0;
   return settings.apiKeyUpdatedAt || 0;
 }
 
 function getVideoProviderVerificationState(settings, provider) {
-  if (provider !== "custom") return getProviderVerificationState(settings, provider);
+  if (!isProfileSelection(provider) && provider !== "custom") return getProviderVerificationState(settings, provider);
+  const profile = resolveCustomProfile(settings, "video", provider);
+  if (!profile || profile.enabled === false) return { state: "not_configured", label: "Not configured", error: null };
   try {
-    VideoProviderEngine.validateCustomConfig(settings.videoCustomProviderConfig);
-    return { state: "unverified", label: "Configured, not verified", error: null };
+    VideoProviderEngine.validateCustomConfig(profile);
+    return profile.verified
+      ? { state: "verified", label: "Verified", error: null }
+      : { state: "unverified", label: "Configured, not verified", error: null };
   } catch {
     return { state: "not_configured", label: "Not configured", error: null };
   }
@@ -971,9 +1141,11 @@ async function videoProviderIsUsable(settings, provider = settings.videoActivePr
   if (provider === "zerotrue") return true;
   if (provider === "bitmind") return true;
   if (provider === MoodyLens.PROVIDER_ID) return MoodyLens.serverIsUsable(moodyLensConfig(settings));
-  if (provider === "custom") {
+  if (isProfileSelection(provider) || provider === "custom") {
     try {
-      const endpoint = new URL(settings.videoCustomProviderConfig.endpoint);
+      const profile = resolveCustomProfile(settings, "video", provider);
+      if (!profile || profile.enabled === false) return false;
+      const endpoint = new URL(profile.endpoint);
       return await chrome.permissions.contains({ origins: [`${endpoint.origin}/*`] });
     } catch (_) {
       return false;
@@ -989,10 +1161,14 @@ function videoSetupMessage(provider, settings) {
     if (provider === "zerotrue") return `ZeroTrue API key failed validation${errText}. Update your key in Settings → Providers.`;
     if (provider === "bitmind") return `BitMind API key failed validation${errText}. Update your key in Settings → Providers.`;
     if (provider === MoodyLens.PROVIDER_ID) return `Mad-Eye Moody Lens server failed validation${errText}. Update address in Settings.`;
-    return `Custom Video REST API failed validation${errText}. Update configuration in Settings.`;
+    const profileName = resolveCustomProfile(settings, "video", provider)?.name || "Custom Video REST API";
+    return `${profileName} failed validation${errText}. Update configuration in Settings.`;
   }
   if (provider === "zerotrue") return "ZeroTrue is not configured. Add your API key in Settings → Providers to enable detection.";
-  if (provider === "custom") return "Configure the Custom Video REST API and grant its API host permission in settings.";
+  if (isProfileSelection(provider) || provider === "custom") {
+    const profileName = resolveCustomProfile(settings, "video", provider)?.name || "Custom Video REST API";
+    return `Configure ${profileName} and grant its API host permission in settings.`;
+  }
   if (provider === MoodyLens.PROVIDER_ID) return "Set the Mad-Eye Moody Lens server address in settings and allow the extension to reach it.";
   return "BitMind is not configured. Add your API key in Settings → Providers to enable detection.";
 }
@@ -1015,7 +1191,8 @@ function videoFrames(payload) {
   if (!frames.length && isImageData(payload.frameDataUri)) {
     frames.push({ dataUri: payload.frameDataUri, timestamp: payload.timestamp ?? 0 });
   }
-  return frames.slice(0, VIDEO_MAX_FRAMES);
+  const limit = payload.explicitFrameExtraction ? 8 : VIDEO_MAX_FRAMES;
+  return frames.slice(0, limit);
 }
 
 function dataUriToBlob(dataUri, maxBytes) {
@@ -1041,45 +1218,157 @@ async function videoCacheIdentity(payload) {
   return null;
 }
 
-async function callCustomVideoProvider(payload, rawConfig) {
+async function callCustomVideoProvider(payload, rawConfig, selectionId = "custom") {
   const config = VideoProviderEngine.validateCustomConfig(rawConfig);
-  const headers = new Headers(JSON.parse(config.additionalHeaders || "{}"));
-  if (config.authType === "bearer") headers.set("Authorization", `Bearer ${config.apiKey.trim()}`);
-  if (config.authType === "header") headers.set(config.authHeaderName.trim(), config.apiKey.trim());
-
-  const frameUri = videoFrames(payload)[0]?.dataUri || null;
-  // Same rule as the image engine: private/local URLs are never sent to a remote provider.
-  const publicUrl = payload.videoUrl && isPublicHttpUrl(payload.videoUrl) ? payload.videoUrl : null;
+  const videoMode = config.videoMode || "auto";
   const modelFields = config.modelId && config.modelField ? { [config.modelField]: config.modelId } : {};
-  let body;
 
+  async function postCustomVideoRequest(body, contentType = null, withModelHeader = false) {
+    const headers = new Headers(JSON.parse(config.additionalHeaders || "{}"));
+    if (config.authType === "bearer") headers.set("Authorization", `Bearer ${config.apiKey.trim()}`);
+    if (config.authType === "header") headers.set(config.authHeaderName.trim(), config.apiKey.trim());
+    if (contentType) headers.set("Content-Type", contentType);
+    if (withModelHeader && config.modelId && config.modelHeaderName) {
+      headers.set(config.modelHeaderName, config.modelId);
+    }
+    const response = await fetch(config.endpoint, {
+      method: "POST", headers, body, credentials: "omit", redirect: "error",
+      signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS)
+    });
+    const rawData = await readJsonResponse(response, config.name);
+    const normalized = VideoProviderEngine.normalizeCustomResponse(rawData, config);
+    return {
+      ...normalized,
+      provider: selectionId || "custom",
+      providerName: config.name,
+    };
+  }
+
+  async function sendBlobOrFrame(blob, filename = "frame.jpg") {
+    if (config.videoTransport === "base64_json") {
+      const dataUri = await blobToDataUri(blob);
+      return postCustomVideoRequest(JSON.stringify({ [config.videoField]: dataUri, ...modelFields }), "application/json");
+    }
+    if (config.videoTransport === "multipart") {
+      const form = new FormData();
+      form.append(config.videoField, blob, filename);
+      for (const [name, value] of Object.entries(modelFields)) form.append(name, value);
+      return postCustomVideoRequest(form, null, true);
+    }
+    if (config.videoTransport === "binary") {
+      return postCustomVideoRequest(blob, blob.type || "application/octet-stream", true);
+    }
+    throw new Error(`Provider "${config.name}" is configured for URL JSON and cannot upload a binary video file.`);
+  }
+
+  const frames = videoFrames(payload);
+  const publicUrl = payload.videoUrl && isPublicHttpUrl(payload.videoUrl) ? payload.videoUrl : null;
+  const hasVideoFile = Boolean(payload.videoFileIsVideo && payload.videoFile instanceof Blob);
+
+  // Explicit direct-video mode never silently substitutes extracted frames.
+  if (videoMode === "direct_video") {
+    if (config.videoTransport === "url_json") {
+      if (!publicUrl) throw new Error(`Provider "${config.name}" requires a public video URL in direct-video mode.`);
+      const res = await postCustomVideoRequest(JSON.stringify({ [config.videoField]: publicUrl, ...modelFields }), "application/json");
+      return { ...res, evidenceSource: "whole_video" };
+    }
+    if (hasVideoFile) {
+      const res = await sendBlobOrFrame(payload.videoFile, payload.videoFileName || "video.mp4");
+      return { ...res, evidenceSource: "whole_video" };
+    }
+    if (publicUrl) {
+      const blob = await fetchPublicVideo(publicUrl, { referrerUrl: payload.referrerUrl, includeSession: true });
+      const res = await sendBlobOrFrame(blob, "video.mp4");
+      return { ...res, evidenceSource: "whole_video" };
+    }
+    throw new Error(`Provider "${config.name}" is set to direct-video mode and requires a video file or public video URL.`);
+  }
+
+  // Direct uploaded file in auto mode (when transport supports files).
+  if (hasVideoFile && videoMode === "auto" && (!payload.explicitFrameExtraction || !frames.length)) {
+    const res = await sendBlobOrFrame(payload.videoFile, payload.videoFileName || "video.mp4");
+    return { ...res, evidenceSource: "whole_video" };
+  }
+
+  // Explicit extracted-frames or multi-frame fallback.
+  if (frames.length > 1 || (videoMode === "extracted_frames" && frames.length >= 1)) {
+    if (config.videoTransport === "url_json" && videoMode === "extracted_frames") {
+      throw new Error(`Provider "${config.name}" uses URL JSON transport and cannot analyse extracted frames as URLs.`);
+    }
+    if (frames.length === 1) {
+      const frame = frames[0];
+      let res;
+      if (config.videoTransport === "base64_json") {
+        res = await postCustomVideoRequest(JSON.stringify({ [config.videoField]: frame.dataUri, ...modelFields }), "application/json");
+      } else {
+        res = await sendBlobOrFrame(dataUriToBlob(frame.dataUri, MAX_UPLOAD_BYTES), "frame.jpg");
+      }
+      return {
+        ...res,
+        frameBreakdown: [{ timestamp: frame.timestamp ?? 0, isAI: res.isAI, confidence: res.confidence }],
+        evidenceSource: "captured_frames",
+        evidenceTimeUnit: "seconds",
+        evidenceScoreType: "provider_score",
+      };
+    }
+
+    const frameResults = [];
+    for (const frame of frames) {
+      try {
+        let norm;
+        if (config.videoTransport === "base64_json") {
+          norm = await postCustomVideoRequest(JSON.stringify({ [config.videoField]: frame.dataUri, ...modelFields }), "application/json");
+        } else {
+          norm = await sendBlobOrFrame(dataUriToBlob(frame.dataUri, MAX_UPLOAD_BYTES), "frame.jpg");
+        }
+        frameResults.push({ timestamp: frame.timestamp ?? 0, isAI: norm.isAI, confidence: norm.confidence });
+      } catch (err) {
+        console.warn("Error scanning frame with custom provider at " + frame.timestamp, err);
+      }
+    }
+    if (!frameResults.length) {
+      throw new Error(`Provider "${config.name}" failed to analyse any captured video frames.`);
+    }
+    const aiCount = frameResults.filter(f => f.isAI).length;
+    const avgConfidence = Number((frameResults.reduce((acc, f) => acc + (f.confidence ?? 0.5), 0) / frameResults.length).toFixed(4));
+    const isAI = aiCount >= (frameResults.length / 2);
+    return {
+      provider: selectionId || "custom",
+      providerName: config.name,
+      model: config.modelId || config.name,
+      isAI,
+      confidence: avgConfidence,
+      similarity: null,
+      verdict: avgConfidence < 0.58 ? "uncertain" : (isAI ? "likely_ai" : "likely_not_ai"),
+      frameBreakdown: frameResults,
+      evidenceSource: "captured_frames",
+      evidenceTimeUnit: "seconds",
+      evidenceScoreType: "provider_score",
+      explanation: isAI
+        ? `${config.name} detected deepfake artifacts across ${aiCount}/${frameResults.length} analyzed frames.`
+        : `${config.name} evaluated the video as authentic across ${frameResults.length} analyzed frames.`,
+      rawResponse: { frameResults },
+    };
+  }
+
+  const frameUri = frames[0]?.dataUri || null;
   if (config.videoTransport === "url_json" || config.videoTransport === "base64_json") {
     const target = config.videoTransport === "url_json" ? (publicUrl || frameUri) : (frameUri || publicUrl);
     if (!target) throw new Error("This video has no public URL or captured frame to send to the provider.");
-    headers.set("Content-Type", "application/json");
-    body = JSON.stringify({ [config.videoField]: target, ...modelFields });
-  } else if (config.videoTransport === "multipart") {
-    const form = new FormData();
-    if (frameUri) form.append(config.videoField, dataUriToBlob(frameUri, MAX_UPLOAD_BYTES), "frame.jpg");
-    else if (publicUrl) form.append(config.videoField, publicUrl);
-    else throw new Error("This video has no public URL or captured frame to send to the provider.");
-    for (const [name, value] of Object.entries(modelFields)) form.append(name, value);
-    body = form;
-  } else {
-    // binary: the captured frame's own bytes and type (the old code sent the data-URI *text* as video/mp4).
-    if (!frameUri) throw new Error("Binary transport needs a captured frame. Play the video for a moment and scan again.");
-    const blob = dataUriToBlob(frameUri, MAX_UPLOAD_BYTES);
-    headers.set("Content-Type", blob.type || "application/octet-stream");
-    if (config.modelId && config.modelHeaderName) headers.set(config.modelHeaderName, config.modelId);
-    body = blob;
+    return postCustomVideoRequest(JSON.stringify({ [config.videoField]: target, ...modelFields }), "application/json");
   }
-
-  const response = await fetch(config.endpoint, {
-    method: "POST", headers, body, credentials: "omit", redirect: "error",
-    signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS)
-  });
-  const rawData = await readJsonResponse(response, config.name);
-  return VideoProviderEngine.normalizeCustomResponse(rawData, config);
+  if (config.videoTransport === "multipart") {
+    if (frameUri) return sendBlobOrFrame(dataUriToBlob(frameUri, MAX_UPLOAD_BYTES), "frame.jpg");
+    if (publicUrl) {
+      const form = new FormData();
+      form.append(config.videoField, publicUrl);
+      for (const [name, value] of Object.entries(modelFields)) form.append(name, value);
+      return postCustomVideoRequest(form, null, true);
+    }
+    throw new Error("This video has no public URL or captured frame to send to the provider.");
+  }
+  if (!frameUri) throw new Error("Binary transport needs a captured frame. Play the video for a moment and scan again.");
+  return sendBlobOrFrame(dataUriToBlob(frameUri, MAX_UPLOAD_BYTES), "frame.jpg");
 }
 
 function safeVideoReferrer(value) {
@@ -1556,7 +1845,8 @@ async function readVideoCache(cacheKey) {
 async function scanVideo(payload, sender) {
   if (!payload || typeof payload !== "object") throw new Error("No video was supplied for analysis.");
   const settings = await getVideoSettings();
-  const provider = (payload?.provider && VIDEO_PROVIDERS.includes(payload.provider))
+  const isAllowedVideoProvider = p => VIDEO_PROVIDERS.includes(p) || isProfileSelection(p);
+  const provider = (payload?.provider && isAllowedVideoProvider(payload.provider))
     ? payload.provider
     : settings.videoActiveProvider;
   if (!(await videoProviderIsUsable(settings, provider))) throw new Error(videoSetupMessage(provider, settings));
@@ -1574,10 +1864,16 @@ async function scanVideo(payload, sender) {
   const task = withVideoConcurrencyLimit(async () => {
     const startTime = Date.now();
     let result;
+    let activeVideoProfile = null;
     if (provider === "zerotrue") result = await callZeroTrueVideo(payload, settings.zeroTrueApiKey);
-    else if (provider === "custom") result = await callCustomVideoProvider(payload, settings.videoCustomProviderConfig);
+    else if (provider === "custom" || isProfileSelection(provider)) {
+      activeVideoProfile = resolveCustomProfile(settings, "video", provider);
+      result = await callCustomVideoProvider(payload, activeVideoProfile, provider);
+    }
     else if (provider === MoodyLens.PROVIDER_ID) result = await callMoodyLensVideo(payload, settings);
     else result = await callBitMindVideo(payload, settings.apiKey);
+
+    await markRuntimeVerification("video", provider, activeVideoProfile);
 
     // Provider indexes and arbitrary model names never establish media positions.
     result.evidenceSource ||= "provider_breakdown";
@@ -1646,13 +1942,27 @@ const VIDEO_HANDLERS = {
 
   async VIDEO_CHECK_PROVIDER_CONFIG() {
     const settings = await getVideoSettings();
+    const videoProfiles = (settings.videoProfiles || []).map(p => sanitizePublicProfile(p, "video"));
+    const profileReadinessById = {};
+    for (const p of videoProfiles) {
+      profileReadinessById[p.selectionKey] = getVideoProviderVerificationState(settings, p.selectionKey);
+    }
+    const anyCustomProfileUsable = await (async () => {
+      if (await videoProviderIsUsable(settings, "custom")) return true;
+      for (const p of videoProfiles) {
+        if (p.enabled && await videoProviderIsUsable(settings, p.selectionKey)) return true;
+      }
+      return false;
+    })();
     return {
       activeProvider: settings.videoActiveProvider,
       isConfigured: await videoProviderIsUsable(settings),
       bitmindConfigured: await videoProviderIsUsable(settings, "bitmind"),
       zeroTrueConfigured: await videoProviderIsUsable(settings, "zerotrue"),
-      customConfigured: await videoProviderIsUsable(settings, "custom"),
+      customConfigured: anyCustomProfileUsable,
       moodyLensConfigured: await videoProviderIsUsable(settings, MoodyLens.PROVIDER_ID),
+      videoProfiles,
+      profileReadinessById,
     };
   },
 
@@ -1706,7 +2016,16 @@ const VIDEO_HANDLERS = {
   async VIDEO_SET_ACTIVE_PROVIDER(message, sender) {
     requireExtensionPage(sender);
     const provider = message.provider;
-    if (!VIDEO_PROVIDERS.includes(provider)) throw new Error("Choose a supported video detection provider.");
+    if (!VIDEO_PROVIDERS.includes(provider) && !isProfileSelection(provider)) {
+      throw new Error("Choose a supported video detection provider.");
+    }
+    if (isProfileSelection(provider)) {
+      const settings = await getVideoSettings();
+      const profile = resolveCustomProfile(settings, "video", provider);
+      if (!profile || profile.enabled === false) {
+        throw new Error("The selected video model profile is missing or disabled.");
+      }
+    }
     await chrome.storage.local.set({ videoActiveProvider: provider });
     await broadcastScannerSettings();
     return { provider };
@@ -1714,8 +2033,9 @@ const VIDEO_HANDLERS = {
 
   async VIDEO_GET_CUSTOM_PROVIDER_CONFIG(message, sender) {
     requireExtensionPage(sender);
-    const { videoCustomProviderConfig } = await chrome.storage.local.get("videoCustomProviderConfig");
-    return { config: videoCustomProviderConfig || VideoProviderEngine.DEFAULT_CUSTOM_CONFIG };
+    const settings = await getVideoSettings();
+    const profile = resolveCustomProfile(settings, "video", settings.videoActiveProvider);
+    return { config: profile || settings.videoCustomProviderConfig || VideoProviderEngine.DEFAULT_CUSTOM_CONFIG };
   },
 
   async VIDEO_SAVE_CUSTOM_PROVIDER_CONFIG(message, sender) {
@@ -1723,9 +2043,24 @@ const VIDEO_HANDLERS = {
     const config = VideoProviderEngine.validateCustomConfig(message.config);
     const granted = await chrome.permissions.contains({ origins: [`${new URL(config.endpoint).origin}/*`] });
     if (!granted) throw new Error("API host permission is missing. Save the provider from its settings page and approve access.");
-    const { videoCustomProviderConfig: current } = await chrome.storage.local.get("videoCustomProviderConfig");
-    const updatedAt = Math.max(Date.now(), Number(current?.updatedAt || 0) + 1);
-    await chrome.storage.local.set({ videoCustomProviderConfig: { ...config, updatedAt } });
+    await serializedStorageUpdate(async () => {
+      const stored = await chrome.storage.local.get({ videoCustomProviderConfig: null, videoProfiles: [] });
+      const updatedAt = Math.max(Date.now(), Number(stored.videoCustomProviderConfig?.updatedAt || 0) + 1);
+      const savedConfig = { ...config, updatedAt };
+      const list = Array.isArray(stored.videoProfiles) ? [...stored.videoProfiles] : [];
+      const idx = list.findIndex(p => p.id === LEGACY_VIDEO_PROFILE_ID);
+      const profileEntry = validateProfileForModality({
+        ...(idx >= 0 ? list[idx] : {}),
+        ...savedConfig,
+        id: LEGACY_VIDEO_PROFILE_ID,
+        modality: "video",
+        enabled: true,
+        updatedAt,
+      }, "video");
+      if (idx >= 0) list[idx] = profileEntry;
+      else list.unshift(profileEntry);
+      await chrome.storage.local.set({ videoCustomProviderConfig: savedConfig, videoProfiles: list });
+    });
     return { saved: true };
   },
 };
@@ -1803,9 +2138,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const originPattern = `${endpoint.origin}/*`;
       const granted = await chrome.permissions.contains({ origins: [originPattern] });
       if (!granted) throw new Error("API host permission is missing. Save the provider from its settings page and approve access.");
-      const current = await getStored();
-      const updatedAt = Math.max(Date.now(), Number(current.customProviderConfig?.updatedAt || 0) + 1);
-      await chrome.storage.local.set({ customProviderConfig: { ...config, updatedAt } });
+      await serializedStorageUpdate(async () => {
+        const current = await getStored();
+        const updatedAt = Math.max(Date.now(), Number(current.customProviderConfig?.updatedAt || 0) + 1);
+        const savedConfig = { ...config, updatedAt };
+        const list = Array.isArray(current.imageProfiles) ? [...current.imageProfiles] : [];
+        const idx = list.findIndex(p => p.id === LEGACY_IMAGE_PROFILE_ID);
+        const profileEntry = validateProfileForModality({
+          ...(idx >= 0 ? list[idx] : {}),
+          ...savedConfig,
+          id: LEGACY_IMAGE_PROFILE_ID,
+          modality: "image",
+          enabled: true,
+          updatedAt,
+        }, "image");
+        if (idx >= 0) list[idx] = profileEntry;
+        else list.unshift(profileEntry);
+        await chrome.storage.local.set({ customProviderConfig: savedConfig, imageProfiles: list });
+      });
       await broadcastScannerSettings();
       return { ok: true };
     })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
@@ -1816,7 +2166,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
     (async () => {
       const provider = message.provider;
-      if (!IMAGE_PROVIDERS.includes(provider)) throw new Error("Choose a supported detection provider.");
+      if (!IMAGE_PROVIDERS.includes(provider) && !isProfileSelection(provider)) {
+        throw new Error("Choose a supported detection provider.");
+      }
+      if (isProfileSelection(provider)) {
+        const settings = await getStored();
+        const profile = resolveCustomProfile(settings, "image", provider);
+        if (!profile || profile.enabled === false) {
+          throw new Error("The selected image model profile is missing or disabled.");
+        }
+      }
       await chrome.storage.local.set({ activeProvider: provider });
       await broadcastScannerSettings();
       return { ok: true, provider };
@@ -1995,9 +2354,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
     (async () => {
       const settings = await getStored();
-      if (!(await providerIsUsable(settings, "custom"))) throw new Error("Save a valid Custom REST API configuration and approve its API host permission first.");
+      const targetSelection = message.provider || "custom";
+      if (!(await providerIsUsable(settings, targetSelection))) {
+        throw new Error("Save a valid Custom REST API configuration and approve its API host permission first.");
+      }
+      const profile = resolveCustomProfile(settings, "image", targetSelection);
       let testImage;
-      if (settings.customProviderConfig.imageTransport === "url_json") {
+      if (profile.imageTransport === "url_json") {
         testImage = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=480";
       } else {
         const asset = await fetch(chrome.runtime.getURL("assets/provider-test-image.png"));
@@ -2005,7 +2368,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         testImage = await blobToDataUri(await asset.blob());
       }
       const start = Date.now();
-      const response = await withApiConcurrencyLimit(() => callCustomProvider(testImage, settings.customProviderConfig));
+      const response = await withApiConcurrencyLimit(() => callCustomProvider(testImage, profile, targetSelection));
+      await markRuntimeVerification("image", targetSelection, profile);
       return { ok: true, response, durationMs: Date.now() - start };
     })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -2023,7 +2387,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const granted = await chrome.permissions.contains({ origins: [MoodyLens.originPattern(url)] });
       if (!granted) throw new Error("Server access permission is missing. Save the server from the settings page and approve access.");
       const current = await chrome.storage.local.get(MOODYLENS_DEFAULTS);
-      const update = { moodyLensServerUrl: url, moodyLensUpdatedAt: Math.max(Date.now(), Number(current.moodyLensUpdatedAt || 0) + 1) };
+      const update = {
+        moodyLensServerUrl: url,
+        moodyLensUpdatedAt: Math.max(Date.now(), Number(current.moodyLensUpdatedAt || 0) + 1),
+        moodyLensVerificationState: "unverified",
+        moodyLensVerificationError: null,
+      };
       if (typeof message.apiKey === "string") update.moodyLensApiKey = message.apiKey.trim();
       await chrome.storage.local.set(update);
       await broadcastScannerSettings();
@@ -2051,7 +2420,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const cfg = moodyLensConfig(await chrome.storage.local.get(MOODYLENS_DEFAULTS));
       if (!(await MoodyLens.serverIsUsable(cfg))) throw new Error(providerSetupMessage(MoodyLens.PROVIDER_ID));
-      return { ok: true, ...(await MoodyLens.checkServer(cfg)) };
+      let checkResult;
+      try {
+        checkResult = await MoodyLens.checkServer(cfg);
+      } catch (err) {
+        await serializedStorageUpdate(() =>
+          chrome.storage.local.set({ moodyLensVerificationState: "invalid", moodyLensVerificationError: err.message })
+        );
+        await broadcastScannerSettings();
+        throw err;
+      }
+      await markRuntimeVerification("image", MoodyLens.PROVIDER_ID);
+      return { ok: true, ...checkResult, state: "verified" };
     })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
@@ -2213,25 +2593,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "SAVE_ZEROTRUE_CONFIG") {
     if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
-    if (message.engineMode && !AUDIO_ENGINE_MODES.includes(message.engineMode)) {
+    if (message.engineMode && !isValidAudioEngineMode(message.engineMode)) {
       sendResponse({ ok: false, error: "Choose a supported audio engine." });
       return false;
     }
-    const toSave = {};
-    let zeroTrueVerificationState = "unverified";
-    if (message.apiKey != null) {
-      const cleanKey = String(message.apiKey).trim();
-      toSave.zeroTrueApiKey = cleanKey;
-      toSave.zeroTrueUpdatedAt = Date.now();
-      zeroTrueVerificationState = cleanKey ? "unverified" : "not_configured";
-      toSave.zeroTrueVerificationState = zeroTrueVerificationState;
-      toSave.zeroTrueVerificationError = null;
-    }
-    if (message.engineMode) toSave.audioEngineMode = message.engineMode;
-    serializedStorageUpdate(() => chrome.storage.local.set(toSave))
-      .then(() => broadcastScannerSettings())
-      .then(() => sendResponse({ ok: true, state: zeroTrueVerificationState }))
-      .catch(error => sendResponse({ ok: false, error: error.message }));
+    (async () => {
+      if (message.engineMode && isProfileSelection(message.engineMode)) {
+        const settings = await getStored();
+        const profile = resolveCustomProfile(settings, "audio", message.engineMode);
+        if (!profile || profile.enabled === false) {
+          throw new Error("The selected audio model profile is missing or disabled.");
+        }
+      }
+      const toSave = {};
+      let zeroTrueVerificationState = "unverified";
+      if (message.apiKey != null) {
+        const cleanKey = String(message.apiKey).trim();
+        toSave.zeroTrueApiKey = cleanKey;
+        toSave.zeroTrueUpdatedAt = Date.now();
+        zeroTrueVerificationState = cleanKey ? "unverified" : "not_configured";
+        toSave.zeroTrueVerificationState = zeroTrueVerificationState;
+        toSave.zeroTrueVerificationError = null;
+      }
+      if (message.engineMode) toSave.audioEngineMode = message.engineMode;
+      await serializedStorageUpdate(() => chrome.storage.local.set(toSave));
+      await getAudioStatus().catch(() => {});
+      await broadcastScannerSettings();
+      return { ok: true, state: zeroTrueVerificationState };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
 
@@ -2272,8 +2661,196 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         audioEngineMode: cfg.audioEngineMode || "auto",
         zeroTrueApiKey: cfg.zeroTrueApiKey || "",
         moodyLensConfigured: await providerIsUsable(settings, MoodyLens.PROVIDER_ID),
+        audioProfiles: (settings.audioProfiles || []).map(p => sanitizePublicProfile(p, "audio")),
       }))
       .catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // MULTI-MODEL EXTERNAL API REGISTRY (Image, Audio, Video profiles)
+  // ------------------------------------------------------------------
+
+  if (message.type === "GET_EXTERNAL_PROFILES") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "Provider settings are available only inside the extension." }); return false; }
+    getStored().then(settings => {
+      const mapProfile = (p, modality) => message.includeSecrets ? { ...p, modality } : sanitizePublicProfile(p, modality);
+      sendResponse({
+        ok: true,
+        imageProfiles: (settings.imageProfiles || []).map(p => mapProfile(p, "image")),
+        audioProfiles: (settings.audioProfiles || []).map(p => mapProfile(p, "audio")),
+        videoProfiles: (settings.videoProfiles || []).map(p => mapProfile(p, "video")),
+        activeProvider: settings.activeProvider || "bitmind",
+        videoActiveProvider: settings.videoActiveProvider || "bitmind",
+        audioEngineMode: settings.audioEngineMode || "auto",
+      });
+    }).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "SAVE_EXTERNAL_PROFILE") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
+    (async () => {
+      const modality = String(message.profile?.modality || message.modality || "image").toLowerCase();
+      if (!MODALITIES.includes(modality)) throw new Error("Choose a valid modality (image, audio, or video).");
+      const profile = validateProfileForModality(message.profile, modality);
+      const endpointUrl = new URL(profile.endpoint);
+      const granted = await chrome.permissions.contains({ origins: [`${endpointUrl.origin}/*`] });
+      if (!granted) throw new Error("API host permission is missing. Save from Settings and approve host access.");
+      const listKey = storageKeyForModality(modality);
+      const saved = await serializedStorageUpdate(async () => {
+        const stored = await chrome.storage.local.get({
+          [listKey]: [],
+          customProviderConfig: null,
+          videoCustomProviderConfig: null,
+        });
+        const list = Array.isArray(stored[listKey]) ? [...stored[listKey]] : [];
+        const existingIdx = list.findIndex(item => item.id === profile.id);
+        const now = Date.now();
+        const existingItem = existingIdx >= 0 ? list[existingIdx] : null;
+        const prevUpdatedAt = existingItem ? Number(existingItem?.updatedAt || 0) : 0;
+        const sameConfig = Boolean(
+          existingItem &&
+          existingItem.endpoint === profile.endpoint &&
+          existingItem.authType === profile.authType &&
+          (existingItem.modelId || "") === (profile.modelId || "") &&
+          (existingItem.apiKey || "") === (profile.apiKey || "")
+        );
+        const verified = Boolean(message.profile?.verified) || (sameConfig && Boolean(existingItem?.verified));
+        const entry = {
+          ...profile,
+          verified,
+          ...(verified ? { verifiedAt: existingItem?.verifiedAt || now } : {}),
+          updatedAt: Math.max(now, prevUpdatedAt + 1),
+        };
+        if (existingIdx >= 0) list[existingIdx] = entry;
+        else list.push(entry);
+        const updates = { [listKey]: list };
+        if (modality === "image" && (entry.id === LEGACY_IMAGE_PROFILE_ID || !stored.customProviderConfig)) {
+          updates.customProviderConfig = entry;
+        }
+        if (modality === "video" && (entry.id === LEGACY_VIDEO_PROFILE_ID || !stored.videoCustomProviderConfig)) {
+          updates.videoCustomProviderConfig = entry;
+        }
+        if (message.setActive && entry.enabled !== false) {
+          updates[activeKeyForModality(modality)] = selectionFromProfileId(entry.id);
+        }
+        await chrome.storage.local.set(updates);
+        return entry;
+      });
+      await broadcastScannerSettings();
+      return { ok: true, profile: sanitizePublicProfile(saved, modality) };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "DELETE_EXTERNAL_PROFILE") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
+    (async () => {
+      const modality = String(message.modality || "").toLowerCase();
+      const id = String(message.id || "").trim();
+      if (!MODALITIES.includes(modality) || !id) throw new Error("Specify a valid profile modality and id.");
+      const listKey = storageKeyForModality(modality);
+      const activeKey = activeKeyForModality(modality);
+      const result = await serializedStorageUpdate(async () => {
+        const stored = await chrome.storage.local.get({
+          [listKey]: [],
+          [activeKey]: defaultSelectionForModality(modality),
+        });
+        const list = (Array.isArray(stored[listKey]) ? stored[listKey] : []).filter(p => p.id !== id);
+        const updates = { [listKey]: list };
+        if (stored[activeKey] === selectionFromProfileId(id)) {
+          updates[activeKey] = defaultSelectionForModality(modality);
+        }
+        if (modality === "image" && id === LEGACY_IMAGE_PROFILE_ID) updates.customProviderConfig = null;
+        if (modality === "video" && id === LEGACY_VIDEO_PROFILE_ID) updates.videoCustomProviderConfig = null;
+        await chrome.storage.local.set(updates);
+        return { deleted: true, activeSelection: updates[activeKey] || stored[activeKey] };
+      });
+      await broadcastScannerSettings();
+      return { ok: true, ...result };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "TOGGLE_EXTERNAL_PROFILE") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
+    (async () => {
+      const modality = String(message.modality || "").toLowerCase();
+      const id = String(message.id || "").trim();
+      const enabled = Boolean(message.enabled);
+      if (!MODALITIES.includes(modality) || !id) throw new Error("Specify a valid profile modality and id.");
+      const listKey = storageKeyForModality(modality);
+      const activeKey = activeKeyForModality(modality);
+      const updated = await serializedStorageUpdate(async () => {
+        const stored = await chrome.storage.local.get({
+          [listKey]: [],
+          [activeKey]: defaultSelectionForModality(modality),
+        });
+        const list = Array.isArray(stored[listKey]) ? [...stored[listKey]] : [];
+        const idx = list.findIndex(p => p.id === id);
+        if (idx < 0) throw new Error("Model profile not found.");
+        list[idx] = { ...list[idx], enabled, updatedAt: Math.max(Date.now(), Number(list[idx].updatedAt || 0) + 1) };
+        const updates = { [listKey]: list };
+        if (!enabled && stored[activeKey] === selectionFromProfileId(id)) {
+          updates[activeKey] = defaultSelectionForModality(modality);
+        }
+        await chrome.storage.local.set(updates);
+        return list[idx];
+      });
+      await broadcastScannerSettings();
+      return { ok: true, profile: sanitizePublicProfile(updated, modality) };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "TEST_EXTERNAL_PROFILE") {
+    if (!isExtensionPage(sender)) { sendResponse({ ok: false, error: "This action is available only inside the extension." }); return false; }
+    (async () => {
+      const modality = String(message.profile?.modality || message.modality || "image").toLowerCase();
+      if (!MODALITIES.includes(modality)) throw new Error("Specify a valid profile modality.");
+      const settings = await getStored();
+      let profile;
+      if (message.profile && typeof message.profile === "object") {
+        profile = validateProfileForModality(message.profile, modality);
+      } else {
+        profile = resolveCustomProfile(settings, modality, message.id ? selectionFromProfileId(message.id) : null);
+      }
+      if (!profile) throw new Error("Model profile not found.");
+      const originPattern = `${new URL(profile.endpoint).origin}/*`;
+      const granted = await chrome.permissions.contains({ origins: [originPattern] });
+      if (!granted) throw new Error("API host permission is missing. Save/test from Settings and approve host access.");
+
+      const start = Date.now();
+      let response;
+      if (modality === "image") {
+        let testImage;
+        if (profile.imageTransport === "url_json") {
+          testImage = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=480";
+        } else {
+          const asset = await fetch(chrome.runtime.getURL("assets/provider-test-image.png"));
+          if (!asset.ok) throw new Error("Could not load the bundled provider test image.");
+          testImage = await blobToDataUri(await asset.blob());
+        }
+        response = await withApiConcurrencyLimit(() => callCustomProvider(testImage, profile, selectionFromProfileId(profile.id)));
+      } else if (modality === "audio") {
+        const silentWav = pcmToWavBlob(new Float32Array(16000), 16000);
+        response = await callCustomAudioProvider(silentWav, profile, 1.0);
+      } else {
+        const frameDataUri = await loadBundledTestFrame();
+        if (profile.videoMode === "direct_video" && profile.videoTransport === "url_json") {
+          throw new Error("Direct-video URL endpoints cannot be verified with a bundled local frame; configure url_json auto mode or test on a live video URL.");
+        }
+        response = await callCustomVideoProvider({
+          frameDataUri,
+          timestamp: 0,
+          videoFileIsVideo: false,
+        }, { ...profile, videoMode: profile.videoTransport === "url_json" ? "auto" : "extracted_frames" }, selectionFromProfileId(profile.id));
+      }
+
+      await markRuntimeVerification(modality, profile.id ? selectionFromProfileId(profile.id) : "custom", profile);
+      return { ok: true, response, durationMs: Date.now() - start, verified: true };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
 });
