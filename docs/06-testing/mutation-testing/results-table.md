@@ -1,5 +1,7 @@
 # Historical mutation results by file
 
+The follow-up measurements refer to the historical run with 19 additional tests. The configurations in this branch run against the existing suites.
+
 Historical mutation measurements from `1473604952a9f5e39b3b81560503111f5fb8e613`. See [snapshot and validation](README.md#snapshot-and-method).
 
 | File | G | Ignored | K before → after | S before → after | NC before → after | T before → after | Score before → after |

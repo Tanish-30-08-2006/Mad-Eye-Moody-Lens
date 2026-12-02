@@ -36,8 +36,7 @@
     "testFiles": [
       "functional-ui-models-backend/frontend/tests/hexViewer.test.mjs",
       "functional-ui-models-backend/frontend/tests/fileSignatureAnalyzer.test.mjs",
-      "functional-ui-models-backend/frontend/tests/sha256.test.mjs",
-      "functional-ui-models-backend/frontend/tests/forensic-mutation.test.mjs"
+      "functional-ui-models-backend/frontend/tests/sha256.test.mjs"
     ]
   },
   "jsonReporter": {

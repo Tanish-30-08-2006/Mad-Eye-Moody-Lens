@@ -21,7 +21,6 @@
   "cleanTempDir": true,
   "files": [
     "Browser_Extension/**/*",
-    "docs/06-testing/mutation-testing/extension-tests/*.test.mjs",
     "functional-ui-models-backend/frontend/**/*",
     "!**/node_modules/**/*",
     "!**/reports/**/*",
@@ -33,8 +32,6 @@
   ],
   "tap": {
     "testFiles": [
-      "docs/06-testing/mutation-testing/extension-tests/audio-risk-mutation.test.mjs",
-      "docs/06-testing/mutation-testing/extension-tests/zerotrue-mutation.test.mjs",
       "Browser_Extension/backend/tests/audio-*.test.mjs",
       "Browser_Extension/backend/tests/zerotrue-*.test.mjs",
       "Browser_Extension/backend/tests/url-privacy-and-cache.test.mjs"

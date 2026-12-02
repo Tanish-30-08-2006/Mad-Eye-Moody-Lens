@@ -1,5 +1,7 @@
 # Survivor triage
 
+The follow-up measurements refer to the historical run with 19 additional tests. The configurations in this branch run against the existing suites.
+
 The ledger contains 1393 records: every baseline survivor/not-covered mutant and any new final survivor. See [survivor-ledger.csv](survivor-ledger.csv) and [survivor-changes.md](survivor-changes.md) for each exact code change, explanation, category and final status. This is not a sample-only audit.
 
 | Category | All ledger entries | Still survived/not covered |

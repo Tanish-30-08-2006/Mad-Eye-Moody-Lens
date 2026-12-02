@@ -1,5 +1,7 @@
 # Five-minute presentation
 
+The follow-up measurements refer to the historical run with 19 additional tests. The configurations in this branch run against the existing suites.
+
 | Time | Slide | What to say |
 |---|---|---|
 | 0:00–0:45 | What mutation testing means | We deliberately change one small behavior and check whether a passing test fails. Coverage says a line ran; mutation testing asks whether tests notice a fault. |

@@ -1,8 +1,8 @@
-# Final results
+# Historical follow-up results
 
 Historical mutation measurements from `1473604952a9f5e39b3b81560503111f5fb8e613`. See [snapshot and validation](README.md#snapshot-and-method).
 
-Production implementation files are unchanged. Six new test files add 19 test cases: nine Python, seven extension, three frontend. The frontend package test script registers the new file. The same files/operators were mutated before and after; the final measurements follow iterative assertion refinement.
+The follow-up used 19 additional tests across Python, the extension, and the frontend. These cases are outside the scope of this branch. The study kept the same mutation targets and operators for both runs.
 
 | Suite | Passed | Failed | Skipped |
 |---|---:|---:|---:|
