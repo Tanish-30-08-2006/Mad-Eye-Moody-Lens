@@ -190,6 +190,7 @@
               </div>
 
               <div id="audioForensicStatusBanner" class="playback-status-banner" style="display: none;"></div>
+              <button id="audioClearFile" class="text-button" type="button" hidden>Clear audio file</button>
 
               <!-- Full Deep Forensic Audio Report Container -->
               <div id="audioReportCard" class="audio-report-card" style="display: none;">
@@ -233,14 +234,47 @@
                 <section id="audioAcousticEvidence" class="audio-workbench" aria-labelledby="audioEvidenceHeading" hidden>
                   <h3 id="audioEvidenceHeading">Acoustic Evidence</h3>
                   <p class="hint">Analysed signal · channel 1 (first channel) · 16 kHz</p>
+                  <audio id="audioPreviewPlayer" controls controlslist="nodownload" preload="metadata" aria-label="Play the analysed channel"></audio>
+                  <p id="audioPlaybackStatus" class="hint" role="status"></p>
                   <div class="audio-plots">
                     <div class="audio-plot-label">Waveform <span>Peak amplitude</span></div>
-                    <canvas id="audioWaveform" aria-label="Min and max amplitudes over time" role="img"></canvas>
+                    <div class="audio-track" data-audio-track>
+                      <canvas id="audioWaveform" aria-label="Min and max amplitudes over time" role="img"></canvas>
+                    </div>
                     <div class="audio-plot-label">Spectrogram <span>8 kHz at top · 0 Hz at bottom</span></div>
-                    <canvas id="audioSpectrogram" aria-label="Frequency magnitude over time, from 0 to 8 kilohertz" role="img"></canvas>
+                    <div class="audio-track" data-audio-track>
+                      <canvas id="audioSpectrogram" aria-label="Frequency magnitude over time, from 0 to 8 kilohertz" role="img"></canvas>
+                    </div>
+                    <div class="audio-plot-label">Original detector scores <span>0–100%</span></div>
+                    <div class="audio-track" data-audio-track>
+                      <div id="audioScoreLane" aria-hidden="true"></div>
+                    </div>
+                    <div class="audio-axis mono" aria-label="Visible time range">
+                      <span id="audioViewStart"></span><span id="audioViewMiddle"></span><span id="audioViewEnd"></span>
+                    </div>
                   </div>
                   <p id="audioPlotsStatus" class="hint mono" role="status"></p>
-                  <p class="hint">The spectrogram shows signal magnitude. Detector scores are shown separately.</p>
+                  <p class="hint">The spectrogram shows signal magnitude. Click a plot to seek or drag to select a passage.</p>
+                  <div class="audio-selection-fields">
+                    <label>Start (s) <input id="audioSelectionStart" type="number" step="any" min="0"></label>
+                    <label>End (s) <input id="audioSelectionEnd" type="number" step="any" min="0"></label>
+                  </div>
+                  <div class="audio-actions">
+                    <button id="audioPlaySelection" type="button" class="secondary" disabled>Play passage</button>
+                    <button id="audioFocusSelection" type="button" class="secondary" disabled>Focus passage</button>
+                    <button id="audioClearSelection" type="button" class="text-button" disabled>Clear selection</button>
+                    <button id="audioResetView" type="button" class="text-button" disabled>Full view</button>
+                  </div>
+                  <p id="audioPassageInspection" class="hint mono" role="status"></p>
+
+                  <h4>Most Suspicious Passages</h4>
+                  <p id="audioSuspiciousNote" class="hint"></p>
+                  <ol id="audioSuspiciousList" class="audio-window-list mono"></ol>
+                  <p id="audioScoreNote" class="hint"></p>
+                  <details id="audioScoreTable">
+                    <summary>Read original detector intervals</summary>
+                    <ul id="audioWindowList" class="audio-window-list mono"></ul>
+                  </details>
                 </section>
 
                 <div class="audio-report-explanation">

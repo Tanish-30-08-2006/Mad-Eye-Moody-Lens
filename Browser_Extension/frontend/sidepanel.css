@@ -966,6 +966,91 @@ input::placeholder {
 #audioWaveform { height: 64px; }
 #audioSpectrogram { height: 112px; background: var(--ink); }
 
+.audio-workbench audio {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin-top: 8px;
+}
+
+.audio-workbench h4 { margin: 12px 0 4px; }
+.audio-workbench p:empty, .audio-window-list:empty { display: none; }
+
+.audio-track {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.audio-track::before, .audio-track::after {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+}
+
+.audio-workbench.has-selection .audio-track::before {
+  content: "";
+  left: var(--audio-selection-start);
+  right: calc(100% - var(--audio-selection-end));
+  background: var(--blue-tint-strong);
+  border-inline: 1px solid var(--blue-soft);
+  z-index: 1;
+}
+
+.audio-workbench.has-playhead .audio-track::after {
+  content: "";
+  left: clamp(0px, var(--audio-playhead), calc(100% - 2px));
+  width: 2px;
+  background: var(--ink);
+  border-right: 1px solid var(--on-ink);
+  z-index: 2;
+}
+
+#audioScoreLane {
+  position: relative;
+  height: 36px;
+  background: var(--paper-soft);
+  border-bottom: 1px dashed var(--hairline-strong);
+}
+
+.audio-score-bar {
+  position: absolute;
+  bottom: 0;
+  background: var(--uncertain);
+  border-inline-end: 1px solid var(--paper-soft);
+}
+
+.audio-score-bar[data-band="fake"] { background: var(--fake); }
+.audio-score-bar[data-band="real"] { background: var(--real); }
+
+.audio-axis, .audio-actions, .audio-selection-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.audio-axis { justify-content: space-between; font-size: 11px; }
+.audio-actions, .audio-selection-fields { margin: 8px 0; }
+.audio-actions button, .audio-window-list button { min-height: 30px; }
+
+.audio-selection-fields label {
+  flex: 1 1 105px;
+  min-width: 0;
+  font: 400 11px var(--font-mono);
+}
+
+.audio-selection-fields input { display: block; width: 100%; min-width: 0; }
+.audio-window-list { padding-inline-start: 20px; }
+.audio-window-list li { margin-block: 4px; overflow-wrap: anywhere; }
+
+.audio-workbench :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.audio-report-footer span { overflow-wrap: anywhere; }
+
 .audio-report-explanation {
   display: flex;
   flex-direction: column;

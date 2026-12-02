@@ -755,6 +755,7 @@ function clearAudioReport() {
   currentAudioUpload?.controller.abort();
   currentAudioUpload = null;
   $("audioAcousticEvidence").hidden = true;
+  $("audioClearFile").hidden = true;
   const reportCard = $("audioReportCard");
   const banner = $("audioForensicStatusBanner");
   if (reportCard) reportCard.style.display = "none";
@@ -821,7 +822,7 @@ const audioVerdictStyles = {
 
 async function renderCompleteAudioReport(rep, upload = null) {
   const { audioReportView, formatAudioScore, SAMPLE_RATE } = await import("./audio/audio-report.mjs");
-  const plots = upload && await import("./audio/audio-plots.mjs");
+  const workbench = upload && await import("./audio/audio-workbench.mjs");
   if (upload !== currentAudioUpload) return;
   const view = audioReportView(rep, upload?.pcm);
   const [tone, icon] = audioVerdictStyles[view.label];
@@ -848,8 +849,8 @@ async function renderCompleteAudioReport(rep, upload = null) {
 
   const incidents = $("reportIncidentsList");
   incidents.replaceChildren();
-  incidents.style.display = view.suspicious.length ? "block" : "none";
-  for (const window of view.suspicious) {
+  incidents.style.display = !upload && view.suspicious.length ? "block" : "none";
+  for (const window of upload ? [] : view.suspicious) {
     const line = document.createElement("p");
     line.textContent = (window.start / SAMPLE_RATE).toFixed(2) + "–"
       + (window.end / SAMPLE_RATE).toFixed(2) + " s · " + formatAudioScore(window.score);
@@ -859,7 +860,7 @@ async function renderCompleteAudioReport(rep, upload = null) {
   if (upload) {
     const evidence = $("audioAcousticEvidence");
     evidence.hidden = false;
-    plots.mountAudioPlots(evidence, upload.pcm, upload.controller.signal).setRange({ start: 0, end: upload.pcm.length });
+    workbench.mountAudioWorkbench(evidence, view, upload);
   }
 }
 
@@ -869,6 +870,7 @@ async function processSharedAudioFile(file) {
   showPlaybackCaptureUI(false);
   const upload = { id: crypto.randomUUID(), controller: new AbortController() };
   currentAudioUpload = upload;
+  $("audioClearFile").hidden = false;
   const { signal } = upload.controller;
   const pill = $("audioForensicPill");
   const banner = $("audioForensicStatusBanner");
@@ -902,6 +904,8 @@ async function processSharedAudioFile(file) {
     if (!signal.aborted) showPlaybackCaptureError(error.message);
   }
 }
+
+$("audioClearFile").addEventListener("click", clearAudioReport);
 
 $("audioFileInput")?.addEventListener("change", () => {
   const input = $("audioFileInput");
