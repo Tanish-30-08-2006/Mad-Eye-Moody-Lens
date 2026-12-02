@@ -5,7 +5,7 @@
 * decompression bombs: a tiny file that decodes to a huge image is refused (422), a normal
   photo of the same size and a small flat screenshot are not;
 * frame-rate bombs: video above MML_MAX_VIDEO_FPS is refused (422);
-* the Reddit host brain's call (no ``anonymous`` flag) is never shed.
+* an in-process call (no ``anonymous`` flag) is never shed.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def test_shedding_can_be_disabled(client, infra, monkeypatch, mp4_bytes):
 
 def test_internal_callers_are_not_shed(workers_up, infra):
     _fill_queue(infra, dispatch.VIDEO, settings.max_queue_depth - 1)
-    dispatch.ensure_capacity(dispatch.VIDEO)  # Reddit host brain: no anonymous flag -> no 503
+    dispatch.ensure_capacity(dispatch.VIDEO)  # in-process caller: no anonymous flag -> no 503
     with pytest.raises(Exception, match="busy"):
         dispatch.ensure_capacity(dispatch.VIDEO, anonymous=True)
 

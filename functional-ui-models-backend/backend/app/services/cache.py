@@ -4,7 +4,7 @@ The API already reads every upload once (size cap), so it hashes it on the way
 (``SavedUpload.sha256``). If the same bytes were analysed with the same models,
 pipeline and settings within retention, the stored result is returned at once with
 ``details.cached = true`` and no worker task runs. Viral media (the same file sent by
-many Reddit and Telegram users) is the main win.
+many Telegram and extension users) is the main win.
 
 Privacy and correctness decisions:
 

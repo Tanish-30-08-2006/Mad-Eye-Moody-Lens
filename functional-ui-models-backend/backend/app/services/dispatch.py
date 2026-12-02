@@ -65,7 +65,7 @@ def ensure_capacity(queue: str, anonymous: bool = False) -> None:
 
     E8: ``anonymous`` callers of the video queue are shed first, at
     ``MML_ANON_VIDEO_SHED_FRACTION`` of the cap, so API-key clients keep working while
-    the queue drains. Callers that don't say (the Reddit host brain) are not shed.
+    the queue drains. In-process callers that don't pass ``anonymous`` are not shed.
     """
     ready = refresh_gauges()
     if ready.get(queue, 0) == 0:
@@ -162,7 +162,7 @@ def start_job(saved: SavedUpload, webhook: dict[str, str] | None = None) -> JobS
 
 
 def start_video(saved: SavedUpload, webhook: dict[str, str] | None = None) -> JobStatus:
-    """POST /analyze/video (and the Reddit host brain): a video job, optionally with an E2 webhook."""
+    """POST /analyze/video: a video job, optionally with an E2 webhook."""
     return start_job(saved, webhook)
 
 
@@ -175,4 +175,3 @@ def cancel_job(job_id: str) -> None:
         celery_app.control.revoke(task_id)
 
 
-cancel_video = cancel_job  # name kept for the Reddit host brain

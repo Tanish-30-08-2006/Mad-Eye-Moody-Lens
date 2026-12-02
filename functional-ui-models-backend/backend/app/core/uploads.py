@@ -61,8 +61,8 @@ class SavedUpload:
     kind: str
     mime: str
     size: int
-    # Hex SHA-256 of the bytes (D2 cache). Optional: callers that build a SavedUpload
-    # themselves (the Reddit host brain) leave it None and dispatch hashes the file.
+    # Hex SHA-256 of the bytes (D2 cache). Optional: an in-process caller that builds a
+    # SavedUpload itself may leave it None, and dispatch hashes the file.
     sha256: str | None = None
 
 

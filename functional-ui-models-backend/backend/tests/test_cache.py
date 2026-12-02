@@ -149,8 +149,8 @@ def test_video_hit_returns_a_done_job(client, runs, mp4_bytes):
     assert polled["result"]["analysis_id"] == done["result"]["analysis_id"]
 
 
-def test_reddit_style_caller_without_a_hash(client, runs, tmp_path):
-    """The Reddit host brain builds SavedUpload itself (no sha256): dispatch hashes the file."""
+def test_in_process_caller_without_a_hash(client, runs, tmp_path):
+    """An in-process caller builds SavedUpload itself (no sha256): dispatch hashes the file."""
     from app.core.uploads import SavedUpload
     from app.services import dispatch
 

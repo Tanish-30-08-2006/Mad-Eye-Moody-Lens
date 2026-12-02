@@ -91,7 +91,7 @@ class Settings(BaseSettings):
     # 4K = 3840 x 2160 in EITHER orientation: the shorter side may be up to max_video_height and
     # the longer side up to max_video_long_side. (Earlier, only the height was checked, so a
     # phone's portrait 4K video, 2160 x 3840, was refused while the same video in landscape passed.)
-    max_video_height: int = 2160  # name kept: it is the SHORT side (the Reddit host brain reads it)
+    max_video_height: int = 2160  # name kept for .env compatibility (MML_MAX_VIDEO_HEIGHT): it is the SHORT side
     max_video_long_side: int = 3840
 
     # ------------------------------------------- pipelines (frontend parity)
