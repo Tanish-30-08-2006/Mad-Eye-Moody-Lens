@@ -31,7 +31,7 @@ Run on a MacBook Air (Apple silicon, macOS) with the full stack (`dev.sh`) and t
 | **Optional models (3.3)** | AASIST and SyncNet weights fetched and checksum-verified; with upstream's `AASIST.conf` and `example.avi` in place, `test_aasist.py` + `test_lip_sync.py`: 27 passed, 0 skipped. In the app: a second speech score (AASIST) and lip-sync evidence ("offset +120 ms", matching upstream) |
 | **Load test (3.8)** | 50 users × 90 s, two scenarios, 0 failures: [`docs/benchmarks/2026-12-03-load/report.md`](../benchmarks/2026-12-03-load/report.md) |
 | **Docker images (3.4)** | both backend images build and pass `/api/v1/health` in CI (`backend-image-verify`); the full compose stack was not started locally (8 GB free disk) |
-| **Windows (3.6)** | CI job `backend-windows` runs the benchmark and model-card tests on `windows-latest` |
+| **Windows (3.6)** | CI job `backend-windows` on `windows-latest`: 71 passed, 9 skipped (ffmpeg is not installed on that runner). Its first run found three Windows bugs, now fixed: peak memory read as 0, `check_parity` reading files in the Windows default encoding, and a path test that assumed `/` |
 
 **Not verified:**
 - **Hosted deployment (3.5):** the Vercel preview of this pull request deployed successfully, but it is protected by the team's Vercel login, so its headers could not be read from outside. Someone with access to the team's Vercel and Render accounts must do 3.5.
