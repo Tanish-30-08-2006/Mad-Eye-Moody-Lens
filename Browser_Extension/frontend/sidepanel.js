@@ -81,7 +81,18 @@ setupSidepanelTabs();
 // IMAGE FORENSICS (Intake, Dropzone, Providers & Analysis)
 // ─────────────────────────────────────────────────────────────────────────────
 
+function clearSelectedImageState() {
+  selectedImage = "";
+  $("preview").removeAttribute("src");
+  $("preview").classList.remove("visible");
+  lastImageResult = null;
+  lastImageExplanation = null;
+  hideGradcam();
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = true;
+}
+
 function setImage(value, label = "") {
+  clearErrorBanner("imageErrorBanner");
   selectedImage = value || "";
   if (selectedImage.startsWith("data:image/") || selectedImage.startsWith("https://") || selectedImage.startsWith("http://")) {
     $("preview").src = selectedImage;
@@ -140,6 +151,7 @@ function readFile(file) {
   const mimeType = getImageMimeType(file);
   if (!mimeType) {
     $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "Unsupported image file";
     $("status").className = "pill bad";
     $("explanation").textContent = "Use a JPEG, PNG, WebP or GIF image.";
@@ -148,6 +160,7 @@ function readFile(file) {
   }
   if (file.size > 8 * 1024 * 1024) {
     $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "File exceeds 8 MB";
     $("status").className = "pill bad";
     $("explanation").textContent = "Choose an image smaller than 8 MB.";
@@ -483,16 +496,18 @@ function hideGradcam() {
 }
 
 function loadImageElement(src) {
-  return new Promise((resolve, reject) => {
+  const attempt = (withCors) => new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (withCors) img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("Could not load image for heatmap overlay."));
     img.src = src;
   });
+  const isHttp = typeof src === "string" && (src.startsWith("http://") || src.startsWith("https://"));
+  return isHttp ? attempt(true).catch(() => attempt(false)) : attempt(false);
 }
 
-async function drawGradcamOverlay(explanation) {
+async function drawGradcamOverlay(explanation, expectedAnalysisId = null) {
   const sec = $("gradcamSection");
   const canvas = $("gradcamCanvas");
   const meta = $("gradcamMeta");
@@ -503,6 +518,7 @@ async function drawGradcamOverlay(explanation) {
     return;
   }
   const baseImg = await loadImageElement(selectedImage);
+  if (expectedAnalysisId && lastImageResult?.normalizedResult?.analysisId !== expectedAnalysisId) return;
   const w = baseImg.naturalWidth || baseImg.width;
   const h = baseImg.naturalHeight || baseImg.height;
   if (!w || !h) return;
@@ -552,12 +568,13 @@ async function loadAndRenderGradcam(analysisId) {
   try {
     const res = await send({ type: "GET_MOODYLENS_EXPLANATION", analysisId });
     if (!res?.ok || !res.explanation) return;
+    if (lastImageResult?.normalizedResult?.analysisId !== analysisId) return;
     lastImageExplanation = res.explanation;
     if (lastImageResult) {
       lastImageResult.gradcam = res.explanation;
       $("raw").textContent = JSON.stringify(lastImageResult, null, 2);
     }
-    await drawGradcamOverlay(res.explanation);
+    await drawGradcamOverlay(res.explanation, analysisId);
   } catch (err) {
     console.warn("Grad-CAM explanation unavailable:", err);
   }
@@ -746,33 +763,10 @@ async function extractVideoFrames(videoEl, duration, signal) {
   return frames;
 }
 
-function readVideoStill(file, signal) {
-  const mime = getImageMimeType(file);
-  const image = mime && file.type !== mime ? file.slice(0, file.size, mime) : file;
-  return new Promise(resolve => {
-    const reader = new FileReader();
-    const abort = () => reader.abort();
-    signal.addEventListener("abort", abort, { once: true });
-    reader.onloadend = () => {
-      signal.removeEventListener("abort", abort);
-      resolve(reader.result);
-    };
-    reader.readAsDataURL(image);
-  });
-}
-
 async function prepareVideoFile(selection) {
-  const { file, isVideo, controller: { signal } } = selection;
+  const { file, controller: { signal } } = selection;
   const fileMeta = $("videoFileMeta");
   const size = formatBytes(file.size);
-  if (!isVideo) {
-    const dataUri = await readVideoStill(file, signal);
-    signal.throwIfAborted();
-    if (typeof dataUri !== "string" || !dataUri.startsWith("data:image/")) throw new Error("Could not read the selected image.");
-    selection.frames = [{ dataUri, timestamp: 0 }];
-    fileMeta.textContent = `Frame Image • ${size}`;
-    return;
-  }
 
   const player = $("videoPreviewPlayer");
   selection.objectUrl = URL.createObjectURL(file);
@@ -990,6 +984,7 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 
 function clearAudioReport() {
   lastAudioReport = null;
+  lastAudioPcm = null;
   lastAudioVisualData = null;
   const dlBtn = $("downloadAudioReport");
   if (dlBtn) dlBtn.disabled = true;
@@ -1320,11 +1315,11 @@ function renderCompleteAudioReport(rep) {
   lastAudioVisualData = null;
   lastAudioReport = sanitizeAudioReportForExport(rep, null);
   const dlBtn = $("downloadAudioReport");
-  if (dlBtn) dlBtn.disabled = false;
 
   reportCard.style.display = "block";
 
   if (lastAudioPcm && lastAudioPcm.length >= 512 && $("audioVisualSection")) {
+    if (dlBtn) dlBtn.disabled = true;
     const pcmSnapshot = lastAudioPcm;
     import("./audio/audio-visuals.mjs")
       .then(({ renderAudioVisuals }) => {
@@ -1343,7 +1338,10 @@ function renderCompleteAudioReport(rep) {
         $("audioVisualSection").style.display = "block";
         lastAudioReport = sanitizeAudioReportForExport(rep, visuals);
       })
-      .catch(err => console.warn("Could not render audio visuals:", err));
+      .catch(err => console.warn("Could not render audio visuals:", err))
+      .finally(() => { if (dlBtn) dlBtn.disabled = false; });
+  } else {
+    if (dlBtn) dlBtn.disabled = false;
   }
 }
 

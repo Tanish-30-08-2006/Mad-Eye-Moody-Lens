@@ -202,6 +202,20 @@ async function loadMoodyConfig() {
 async function requestMoodyOriginPermission(rawUrl) {
   let url;
   try { url = new URL(rawUrl); } catch { throw new Error("Enter a valid absolute server URL, e.g. http://127.0.0.1:8080"); }
+  if (url.username || url.password) {
+    throw new Error("Server URL must not include embedded credentials.");
+  }
+  if (url.search || url.hash) {
+    throw new Error("Server URL must not include query parameters or fragments.");
+  }
+  const hostname = url.hostname.toLowerCase();
+  const isLoopback = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback)) {
+    throw new Error("Use https:// for remote servers (http:// is only allowed for localhost/127.0.0.1).");
+  }
+  if (!url.origin || url.origin === "null") {
+    throw new Error("Enter a valid server origin.");
+  }
   const originPattern = `${url.origin}/*`;
   const granted = await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) throw new Error("Server host access was not granted.");
