@@ -199,6 +199,15 @@ async function loadMoodyConfig() {
   } catch (_) {}
 }
 
+async function requestMoodyOriginPermission(rawUrl) {
+  let url;
+  try { url = new URL(rawUrl); } catch { throw new Error("Enter a valid absolute server URL, e.g. http://127.0.0.1:8080"); }
+  const originPattern = `${url.origin}/*`;
+  const granted = await chrome.permissions.request({ origins: [originPattern] });
+  if (!granted) throw new Error("Server host access was not granted.");
+  return url;
+}
+
 $("saveMoodyConfig")?.addEventListener("click", async () => {
   const btn = $("saveMoodyConfig");
   btn.disabled = true;
@@ -206,11 +215,7 @@ $("saveMoodyConfig")?.addEventListener("click", async () => {
   try {
     const rawUrl = $("moodyServerUrl").value.trim();
     const apiKey = $("moodyApiKey")?.value?.trim() || "";
-    let url;
-    try { url = new URL(rawUrl); } catch { throw new Error("Enter a valid absolute server URL, e.g. http://127.0.0.1:8080"); }
-    const originPattern = `${url.origin}/*`;
-    const granted = await chrome.permissions.request({ origins: [originPattern] });
-    if (!granted) throw new Error("Server host access was not granted. Configuration not saved.");
+    await requestMoodyOriginPermission(rawUrl);
     const res = await send({ type: "SAVE_MOODYLENS_SERVER_CONFIG", url: rawUrl, apiKey });
     if (!res?.ok) throw new Error(res?.error || "Could not save server settings.");
     showMoodyMessage(`Moody Lens server saved (${res.url}).`, "good");
@@ -226,8 +231,11 @@ $("testMoodyConfig")?.addEventListener("click", async () => {
   btn.disabled = true;
   showMoodyMessage("Testing connection to Moody Lens server…");
   try {
-    const res = await send({ type: "TEST_MOODYLENS_SERVER" });
-    if (!res?.ok) throw new Error(res?.error || "Server connection failed.");
+    const rawUrl = $("moodyServerUrl").value.trim();
+    const apiKey = $("moodyApiKey")?.value?.trim() || "";
+    await requestMoodyOriginPermission(rawUrl);
+    const res = await send({ type: "TEST_MOODYLENS_SERVER", url: rawUrl, apiKey });
+    if (!res?.ok || !res.ready) throw new Error(res?.error || "Server connection failed.");
     const modelNames = (res.models || []).map(m => m.name || m.id || m.model).filter(Boolean);
     const count = modelNames.length;
     showMoodyMessage(`Server ready! Discovered ${count} model(s): ${modelNames.join(", ") || "Active pipelines"}.`, "good");

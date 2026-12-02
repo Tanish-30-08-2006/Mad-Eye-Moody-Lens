@@ -413,6 +413,8 @@ test("Active image, audio (#205), and video (direct_video & extracted_frames) pr
   assert.equal(store.moodyLensVerificationState, "unverified");
 
   route("https://moodylens.example.test/api/v1/health", () => json({ status: "ok", models: [] }));
+  route("https://moodylens.example.test/api/v1/ready", () => json({ status: "ready" }));
+  route("https://moodylens.example.test/api/v1/models", () => json([]));
   const testedMoody = await send({ type: "TEST_MOODYLENS_SERVER" });
   assert.equal(testedMoody.ok, true);
   assert.equal(store.moodyLensVerificationState, "verified");

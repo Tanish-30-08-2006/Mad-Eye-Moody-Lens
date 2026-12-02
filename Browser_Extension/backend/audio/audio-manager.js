@@ -33,8 +33,8 @@ import * as MoodyLens from "../providers/moodylens-client.js";
 import "../providers/audio-provider-engine.js";
 import { isProfileSelection, resolveCustomProfile } from "../providers/profile-registry.js";
 
-// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, or the team's Mad-Eye Moody Lens server.
-export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens"];
+// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, Mad-Eye Moody Lens server, or Custom REST API.
+export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens", "custom"];
 
 export function isValidAudioEngineMode(mode) {
   return AUDIO_ENGINE_MODES.includes(mode) || mode === "custom" || isProfileSelection(mode);
@@ -771,11 +771,12 @@ export async function triggerDeepAnalysis(params = 30) {
   const isLocalReady = Boolean(_ws && _ws.readyState === WebSocket.OPEN && _wsAuthOk);
   // auto: local model if connected, else ZeroTrue if a key is saved, else the team's server if configured.
   const serverCfg = await MoodyLens.getServerConfig();
+  const serverReady = await MoodyLens.serverIsUsable(serverCfg);
   const useServer = mode === "moodylens" ||
-    (mode === "auto" && !isLocalReady && !ztKey && await MoodyLens.serverIsUsable(serverCfg));
+    (mode === "auto" && !isLocalReady && !ztKey && serverReady);
 
   if (useServer) {
-    if (!(await MoodyLens.serverIsUsable(serverCfg))) {
+    if (!serverReady) {
       throw new Error("Set the Mad-Eye Moody Lens server address in settings and allow the extension to reach it.");
     }
     const float32Data = base64ToFloat32Array(pcm_b64);
@@ -787,6 +788,74 @@ export async function triggerDeepAnalysis(params = 30) {
     try {
       await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
     } catch {}
+    await handleDeepAnalysisResult(report, historySource);
+    return report;
+  }
+
+  const useCustom = mode === "custom" || (mode === "auto" && !isLocalReady && !ztKey && !serverReady && customReady);
+  if (useCustom) {
+    if (!customReady) {
+      throw new Error("Custom REST API is not configured. Open Provider Settings to configure an endpoint.");
+    }
+    const endpoint = new URL(customCfg.endpoint);
+    const granted = await chrome.permissions.contains({ origins: [`${endpoint.origin}/*`] });
+    if (!granted) {
+      throw new Error("Host permission for the Custom REST API is missing. Save it in Provider Settings.");
+    }
+    const float32Data = base64ToFloat32Array(pcm_b64);
+    const rate = sample_rate || 16000;
+    const wavBlob = pcmToWavBlob(float32Data, rate);
+    const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / rate).toFixed(2));
+    const headers = ProviderEngine.parseAdditionalHeaders(customCfg.additionalHeaders);
+    if (customCfg.authType === "bearer" && customCfg.apiKey) {
+      headers.Authorization = `Bearer ${customCfg.apiKey}`;
+    } else if (customCfg.authType === "header" && customCfg.apiKey) {
+      headers[customCfg.authHeaderName || "x-api-key"] = customCfg.apiKey;
+    }
+    let body;
+    if (customCfg.imageTransport === "raw_bytes") {
+      headers["Content-Type"] = "audio/wav";
+      body = wavBlob;
+    } else {
+      const form = new FormData();
+      form.append(customCfg.imageField || "file", wavBlob, "audio.wav");
+      if (customCfg.modelField && customCfg.modelId) form.append(customCfg.modelField, customCfg.modelId);
+      body = form;
+    }
+    const startMs = Date.now();
+    const res = await fetch(customCfg.endpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(45000) });
+    if (!res.ok) throw new Error(`Custom REST API returned HTTP ${res.status}.`);
+    const rawJson = await res.json();
+    const norm = ProviderEngine.normalizeCustomResponse(rawJson, customCfg);
+    const prob = norm.confidence ?? (norm.isAI ? 0.85 : 0.15);
+    const isAi = norm.verdict === "likely_ai" || norm.isAI === true;
+    const report = {
+      status: "success",
+      source: customCfg.name || "Custom REST API",
+      duration_sec: durNum,
+      overall_verdict: isAi ? "SUSPICIOUS_AUDIO_DETECTED" : (norm.verdict === "likely_not_ai" ? "CLEAN_SPEECH" : "UNCERTAIN"),
+      verdict_label: isAi ? "Synthetic Speech Detected" : (norm.verdict === "likely_not_ai" ? "Verified Genuine Speech" : "Inconclusive"),
+      incidents_count: isAi ? 1 : 0,
+      analyzed_windows: 1,
+      total_windows: 1,
+      model_name: norm.model || customCfg.modelId || "Custom REST API",
+      engine: "custom",
+      processing_time_ms: Date.now() - startMs,
+      ai_probability: prob,
+      timeline: [{
+        window_index: 0, start_sec: 0, end_sec: durNum,
+        timestamp_range: `00:00.0 - 00:${String(Math.round(durNum)).padStart(2, "0")}.0`,
+        is_speech: true,
+        category: isAi ? "POSSIBLE_SYNTHETIC_SPEECH" : (norm.verdict === "likely_not_ai" ? "LIKELY_NATURAL" : "UNCERTAIN"),
+        verdict: isAi ? "Synthetic Speech" : (norm.verdict === "likely_not_ai" ? "Verified Genuine" : "Uncertain"),
+        p_spoof: prob, p_bonafide: 1 - prob, cm_score: null,
+      }],
+      flagged_incidents: isAi ? [{
+        timestamp_range: `00:00.0 - 00:${String(Math.round(durNum)).padStart(2, "0")}.0`,
+        description: norm.explanation || `Custom REST API classified audio as synthetic (${(prob * 100).toFixed(1)}%).`,
+        max_spoof: prob, min_cm: null,
+      }] : [],
+    };
     await handleDeepAnalysisResult(report, historySource);
     return report;
   }
