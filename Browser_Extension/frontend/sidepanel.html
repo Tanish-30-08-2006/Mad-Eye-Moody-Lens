@@ -65,6 +65,7 @@
               <span>JPEG, PNG, WebP, or GIF up to 8 MB</span>
               <input id="fileInput" type="file" accept="image/*" />
             </div>
+            <div id="imageErrorBanner" class="playback-status-banner" style="display: none;"></div>
 
             <div class="field-group">
               <label for="imageUrl">Or paste a link</label>
@@ -106,10 +107,23 @@
 
               <p id="explanation" class="explanation">Choose a file or paste an image link above to run a check.</p>
 
+              <div id="gradcamSection" style="display: none; margin-top: 10px;">
+                <div class="result-heading" style="margin-bottom: 6px;">
+                  <span class="mml-eyebrow">Grad-CAM Spatial Attention</span>
+                  <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; cursor: pointer;">
+                    <input id="gradcamToggle" type="checkbox" checked />
+                    <span>Overlay heatmap</span>
+                  </label>
+                </div>
+                <canvas id="gradcamCanvas" style="width: 100%; border-radius: 6px; border: 1px solid var(--border, #e5e4de); display: block;"></canvas>
+                <p id="gradcamMeta" class="hint" style="margin-top: 4px;"></p>
+              </div>
+
               <section id="provenancePanel" class="provenance-panel" aria-live="polite" hidden></section>
 
               <div class="result-actions">
                 <button id="copy" class="secondary btn-sm" type="button">Copy summary</button>
+                <button id="downloadImageReport" type="button" class="secondary btn-sm" disabled>Download report (JSON)</button>
               </div>
 
               <details class="mml-disclosure">
@@ -230,6 +244,17 @@
                 <input id="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg,.flac" />
               </div>
 
+              <audio id="audioPreviewPlayer" controls style="display: none; width: 100%; margin-top: 8px;"></audio>
+              <div id="audioFileInfo" class="file-info-chip" style="display: none;">
+                <span id="audioFileName" class="file-name"></span>
+                <span id="audioFileMeta" class="file-meta mono"></span>
+              </div>
+
+              <div class="actions">
+                <button id="btnAnalyzeAudio" class="primary pill-cta" type="button" disabled>Analyze Audio</button>
+                <button id="btnClearAudio" class="secondary" type="button">Clear</button>
+              </div>
+
               <div id="audioForensicStatusBanner" class="playback-status-banner" style="display: none;"></div>
 
               <!-- Audio Result Summary -->
@@ -253,6 +278,18 @@
                     <span>Duration</span>
                     <strong id="reportDuration" class="metric-val">—</strong>
                   </div>
+                </div>
+
+                <div id="audioVisualSection" style="display: none; margin-top: 12px;">
+                  <div class="result-heading" style="margin-bottom: 6px;">
+                    <span class="mml-eyebrow">Waveform &amp; Spectrogram (0&ndash;8 kHz)</span>
+                    <span id="audioVisualMeta" class="inline-meta"></span>
+                  </div>
+                  <canvas id="audioWaveformCanvas" width="320" height="86" style="width: 100%; height: 86px; border-radius: 6px; border: 1px solid var(--border, #e5e4de); display: block; background: #0d1320;"></canvas>
+                  <canvas id="audioSpectrogramCanvas" width="320" height="120" style="width: 100%; height: 120px; border-radius: 6px; border: 1px solid var(--border, #e5e4de); display: block; margin-top: 8px; background: #0d1320;"></canvas>
+                  <p class="hint" style="margin-top: 6px;">
+                    <strong>Waveform</strong> shows loudness over time; <strong>Spectrogram</strong> maps frequency (0&ndash;8 kHz, blue = quiet, orange/red = strong energy). Colored bands &amp; percentages show each window&rsquo;s AI-speech probability (green = genuine, amber = uncertain, red = suspicious).
+                  </p>
                 </div>
 
                 <div class="sub-block">
@@ -285,6 +322,11 @@
                     <p class="hint">This is an estimate, not proof.</p>
                   </div>
                 </details>
+
+                <div class="result-actions">
+                  <button id="downloadAudioReport" type="button" class="secondary btn-sm" disabled>Download report (JSON)</button>
+                </div>
+                <p class="hint" style="margin-top: 4px;">The JSON contains only structured forensic results (no raw audio or API keys).</p>
               </div>
             </div>
           </div>
@@ -317,9 +359,10 @@
                 </svg>
                 <strong>Drop a video here or choose a file</strong>
               </div>
-              <span>MP4, WebM, MOV</span>
-              <input id="videoFileInput" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" />
+              <span>MP4, WebM, MOV, M4V, AVI, or MKV</span>
+              <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-msvideo,video/x-matroska,.mp4,.webm,.mov,.m4v,.avi,.mkv" />
             </div>
+            <div id="videoErrorBanner" class="playback-status-banner" style="display: none;"></div>
 
             <video id="videoPreviewPlayer" controls style="display: none;"></video>
             <div id="videoFileInfo" class="file-info-chip" style="display: none;">

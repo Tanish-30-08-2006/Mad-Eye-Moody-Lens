@@ -541,12 +541,15 @@ function renderAudioStatus(status) {
     if (mode === "zerotrue") {
       modeBadge.textContent = "ZeroTrue Cloud";
       modeBadge.className = "audio-stat-value good";
-    } else if (mode === "local") {
-      modeBadge.textContent = "Local Model Only";
-      modeBadge.className = "audio-stat-value";
     } else if (mode === "moodylens") {
       modeBadge.textContent = "Moody Lens Server";
       modeBadge.className = "audio-stat-value good";
+    } else if (mode === "custom") {
+      modeBadge.textContent = "Custom REST API";
+      modeBadge.className = "audio-stat-value good";
+    } else if (mode === "local") {
+      modeBadge.textContent = "Local Model Only";
+      modeBadge.className = "audio-stat-value";
     } else if (typeof mode === "string" && mode.startsWith("profile:")) {
       modeBadge.textContent = status.audioProfileName || status.customAudioName || "Custom REST";
       modeBadge.className = "audio-stat-value good";

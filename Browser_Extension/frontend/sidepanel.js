@@ -81,7 +81,18 @@ setupSidepanelTabs();
 // IMAGE FORENSICS (Intake, Dropzone, Providers & Analysis)
 // ─────────────────────────────────────────────────────────────────────────────
 
+function clearSelectedImageState() {
+  selectedImage = "";
+  $("preview").removeAttribute("src");
+  $("preview").classList.remove("visible");
+  lastImageResult = null;
+  lastImageExplanation = null;
+  hideGradcam();
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = true;
+}
+
 function setImage(value, label = "") {
+  clearErrorBanner("imageErrorBanner");
   selectedImage = value || "";
   if (selectedImage.startsWith("data:image/") || selectedImage.startsWith("https://") || selectedImage.startsWith("http://")) {
     $("preview").src = selectedImage;
@@ -113,6 +124,24 @@ function getImageMimeType(file) {
   return SUPPORTED_IMAGE_MIME_BY_EXTENSION[extension] || "";
 }
 
+function showErrorBanner(bannerId, prefix, message) {
+  const banner = $(bannerId);
+  if (!banner) return;
+  banner.style.display = "block";
+  banner.className = "playback-status-banner status-banner--error";
+  banner.replaceChildren();
+  const strong = document.createElement("strong");
+  strong.textContent = prefix;
+  banner.append(strong, document.createTextNode(String(message || "")));
+}
+
+function clearErrorBanner(bannerId) {
+  const banner = $(bannerId);
+  if (!banner) return;
+  banner.style.display = "none";
+  banner.replaceChildren();
+}
+
 function readFile(file) {
   if (!file) {
     $("status").textContent = "No file received";
@@ -121,19 +150,31 @@ function readFile(file) {
   }
   const mimeType = getImageMimeType(file);
   if (!mimeType) {
+    $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "Unsupported image file";
+    $("status").className = "pill bad";
     $("explanation").textContent = "Use a JPEG, PNG, WebP or GIF image.";
+    showErrorBanner("imageErrorBanner", "⚠️ Unsupported File: ", "Selected file is not an image (.jpg, .jpeg, .png, .webp, .gif).");
     return;
   }
   if (file.size > 8 * 1024 * 1024) {
+    $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "File exceeds 8 MB";
+    $("status").className = "pill bad";
     $("explanation").textContent = "Choose an image smaller than 8 MB.";
+    showErrorBanner("imageErrorBanner", "⚠️ File Too Large: ", "Choose an image smaller than 8 MB.");
     return;
   }
+  clearErrorBanner("imageErrorBanner");
   const imageBlob = file.type === mimeType ? file : file.slice(0, file.size, mimeType);
   const reader = new FileReader();
   reader.onload = () => setImage(reader.result, file.name || "Dropped image");
-  reader.onerror = () => { $("status").textContent = "Could not read file"; };
+  reader.onerror = () => {
+    $("status").textContent = "Could not read file";
+    showErrorBanner("imageErrorBanner", "⚠️ Read Error: ", "Could not read the selected image file.");
+  };
   reader.readAsDataURL(imageBlob);
 }
 
@@ -419,6 +460,17 @@ function renderResult(result) {
   }
   const explanation = data.explanation ? ` Note: ${data.explanation}.` : "";
   $("explanation").textContent = `${providerName} · ${modelName}. ${assessment}${explanation}`;
+  lastImageResult = {
+    exportedAt: new Date().toISOString(),
+    provider: providerName,
+    model: modelName,
+    normalizedResult: data,
+    cached: Boolean(result.cached),
+    durationMs: result.durationMs,
+    gradcam: null,
+  };
+  lastImageExplanation = null;
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = false;
   $("raw").textContent = JSON.stringify({
     provider: providerName,
     model: modelName,
@@ -426,12 +478,137 @@ function renderResult(result) {
     cached: Boolean(result.cached),
     durationMs: result.durationMs
   }, null, 2);
+
+  hideGradcam();
+  if (data.provider === "moodylens" && data.explanationAvailable && data.analysisId) {
+    loadAndRenderGradcam(data.analysisId);
+  }
 }
+
+let lastImageResult = null;
+let lastImageExplanation = null;
+
+function hideGradcam() {
+  const sec = $("gradcamSection");
+  if (sec) sec.style.display = "none";
+  const meta = $("gradcamMeta");
+  if (meta) meta.textContent = "";
+}
+
+function loadImageElement(src) {
+  const attempt = (withCors) => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (withCors) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not load image for heatmap overlay."));
+    img.src = src;
+  });
+  const isHttp = typeof src === "string" && (src.startsWith("http://") || src.startsWith("https://"));
+  return isHttp ? attempt(true).catch(() => attempt(false)) : attempt(false);
+}
+
+async function drawGradcamOverlay(explanation, expectedAnalysisId = null) {
+  const sec = $("gradcamSection");
+  const canvas = $("gradcamCanvas");
+  const meta = $("gradcamMeta");
+  if (!sec || !canvas || !selectedImage) return;
+  const items = Array.isArray(explanation?.items) ? explanation.items : [];
+  if (!items.length) {
+    hideGradcam();
+    return;
+  }
+  const baseImg = await loadImageElement(selectedImage);
+  if (expectedAnalysisId && lastImageResult?.normalizedResult?.analysisId !== expectedAnalysisId) return;
+  const w = baseImg.naturalWidth || baseImg.width;
+  const h = baseImg.naturalHeight || baseImg.height;
+  if (!w || !h) return;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(baseImg, 0, 0, w, h);
+
+  const showOverlay = $("gradcamToggle") ? $("gradcamToggle").checked : true;
+  if (showOverlay) {
+    for (const item of items) {
+      const [x0, y0, x1, y1] = Array.isArray(item.box) ? item.box : [0, 0, w, h];
+      const bw = Math.max(1, x1 - x0);
+      const bh = Math.max(1, y1 - y0);
+      if (item.heatmap_png) {
+        const hmImg = await loadImageElement(`data:image/png;base64,${item.heatmap_png}`);
+        const off = document.createElement("canvas");
+        off.width = hmImg.width || 224;
+        off.height = hmImg.height || 224;
+        const octx = off.getContext("2d");
+        octx.drawImage(hmImg, 0, 0, off.width, off.height);
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const px = imgData.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const v = px[i] / 255;
+          px[i] = 255;
+          px[i + 1] = Math.round(255 * Math.max(0, 1 - v * 1.3));
+          px[i + 2] = 0;
+          px[i + 3] = Math.round(v * 180);
+        }
+        octx.putImageData(imgData, 0, 0);
+        ctx.drawImage(off, x0, y0, bw, bh);
+      }
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.004));
+      ctx.strokeRect(x0, y0, bw, bh);
+    }
+  }
+  if (meta) {
+    meta.textContent = `${items.length} face(s) · ${explanation.model || "face detector"} (${explanation.method || "grad-cam"})`;
+  }
+  sec.style.display = "block";
+}
+
+async function loadAndRenderGradcam(analysisId) {
+  try {
+    const res = await send({ type: "GET_MOODYLENS_EXPLANATION", analysisId });
+    if (!res?.ok || !res.explanation) return;
+    if (lastImageResult?.normalizedResult?.analysisId !== analysisId) return;
+    lastImageExplanation = res.explanation;
+    if (lastImageResult) {
+      lastImageResult.gradcam = res.explanation;
+      $("raw").textContent = JSON.stringify(lastImageResult, null, 2);
+    }
+    await drawGradcamOverlay(res.explanation, analysisId);
+  } catch (err) {
+    console.warn("Grad-CAM explanation unavailable:", err);
+  }
+}
+
+$("gradcamToggle")?.addEventListener("change", () => {
+  if (lastImageExplanation) drawGradcamOverlay(lastImageExplanation).catch(() => {});
+});
+
+$("downloadImageReport")?.addEventListener("click", () => {
+  if (!lastImageResult) return;
+  const blob = new Blob([JSON.stringify(lastImageResult, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "image-forensic-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
 
 $("clear").addEventListener("click", () => {
   selectedImage = "";
+  lastImageResult = null;
+  lastImageExplanation = null;
+  hideGradcam();
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = true;
   $("imageUrl").value = "";
   $("fileInput").value = "";
+  clearErrorBanner("imageErrorBanner");
   $("preview").removeAttribute("src");
   $("preview").classList.remove("visible");
   $("status").textContent = "Not analyzed";
@@ -511,6 +688,7 @@ function clearSelectedVideo() {
   }
   $("videoFileInput").value = "";
   $("videoFileInfo").style.display = "none";
+  clearErrorBanner("videoErrorBanner");
 }
 
 function selectVideoUrl(url) {
@@ -585,33 +763,10 @@ async function extractVideoFrames(videoEl, duration, signal) {
   return frames;
 }
 
-function readVideoStill(file, signal) {
-  const mime = getImageMimeType(file);
-  const image = mime && file.type !== mime ? file.slice(0, file.size, mime) : file;
-  return new Promise(resolve => {
-    const reader = new FileReader();
-    const abort = () => reader.abort();
-    signal.addEventListener("abort", abort, { once: true });
-    reader.onloadend = () => {
-      signal.removeEventListener("abort", abort);
-      resolve(reader.result);
-    };
-    reader.readAsDataURL(image);
-  });
-}
-
 async function prepareVideoFile(selection) {
-  const { file, isVideo, controller: { signal } } = selection;
+  const { file, controller: { signal } } = selection;
   const fileMeta = $("videoFileMeta");
   const size = formatBytes(file.size);
-  if (!isVideo) {
-    const dataUri = await readVideoStill(file, signal);
-    signal.throwIfAborted();
-    if (typeof dataUri !== "string" || !dataUri.startsWith("data:image/")) throw new Error("Could not read the selected image.");
-    selection.frames = [{ dataUri, timestamp: 0 }];
-    fileMeta.textContent = `Frame Image • ${size}`;
-    return;
-  }
 
   const player = $("videoPreviewPlayer");
   selection.objectUrl = URL.createObjectURL(file);
@@ -631,16 +786,20 @@ function handleVideoFile(file) {
   selectVideoUrl("");
   const ext = file.name.split(".").pop().toLowerCase();
   const isVideo = String(file.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(ext);
-  const isImage = String(file.type || "").startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(ext);
-  if (!isVideo && !isImage) {
-    showVideoStatus("Unsupported file", "Choose a video or still image", "Use a video file such as MP4 or WebM, or a still image.", "warn");
+  if (!isVideo) {
+    clearSelectedVideo();
+    showErrorBanner("videoErrorBanner", "⚠️ Unsupported File: ", "Selected file is not a video (.mp4, .webm, .mov, .m4v, .avi, .mkv).");
+    showVideoStatus("Unsupported file", "Choose a video file", "Use a video file such as MP4, WebM, MOV, M4V, AVI, or MKV.", "bad");
     return;
   }
   if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
-    showVideoStatus("File too large", "Choose a smaller file", "Video uploads are limited to 100 MB.", "warn");
+    clearSelectedVideo();
+    showErrorBanner("videoErrorBanner", "⚠️ File Too Large: ", "Video uploads are limited to 100 MB.");
+    showVideoStatus("File too large", "Choose a smaller file", "Video uploads are limited to 100 MB.", "bad");
     return;
   }
-  const selection = { file, isVideo, controller: new AbortController(), objectUrl: "", duration: 0, frames: [] };
+  clearErrorBanner("videoErrorBanner");
+  const selection = { file, isVideo: true, controller: new AbortController(), objectUrl: "", duration: 0, frames: [] };
   selectedVideo = selection;
   $("videoFileInfo").style.display = "block";
   $("videoFileName").textContent = file.name;
@@ -824,6 +983,13 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 // ─────────────────────────────────────────────────────────────────────────────
 
 function clearAudioReport() {
+  lastAudioReport = null;
+  lastAudioPcm = null;
+  lastAudioVisualData = null;
+  const dlBtn = $("downloadAudioReport");
+  if (dlBtn) dlBtn.disabled = true;
+  const visSec = $("audioVisualSection");
+  if (visSec) visSec.style.display = "none";
   const reportCard = $("audioReportCard");
   const banner = $("audioForensicStatusBanner");
   if (reportCard) reportCard.style.display = "none";
@@ -833,6 +999,33 @@ function clearAudioReport() {
     pill.textContent = "Idle";
     pill.className = "pill muted";
   }
+}
+
+let lastAudioReport = null;
+let lastAudioPcm = null;
+let lastAudioVisualData = null;
+
+function sanitizeAudioReportForExport(rep, visuals = null) {
+  return {
+    exportedAt: new Date().toISOString(),
+    overallVerdict: rep.overall_verdict ?? null,
+    verdictLabel: rep.verdict_label ?? null,
+    source: rep.source ?? null,
+    engine: rep.engine ?? null,
+    modelName: rep.model_name ?? null,
+    durationSec: typeof rep.duration_sec === "number" ? rep.duration_sec : null,
+    processingTimeMs: typeof rep.processing_time_ms === "number" ? rep.processing_time_ms : null,
+    aiProbability: typeof rep.ai_probability === "number" ? rep.ai_probability : null,
+    confidence: typeof rep.confidence === "number" ? rep.confidence : null,
+    analyzedWindows: typeof rep.analyzed_windows === "number" ? rep.analyzed_windows : null,
+    totalWindows: typeof rep.total_windows === "number" ? rep.total_windows : null,
+    incidentsCount: typeof rep.incidents_count === "number" ? rep.incidents_count : 0,
+    flaggedIncidents: Array.isArray(rep.flagged_incidents) ? rep.flagged_incidents : [],
+    timeline: Array.isArray(rep.timeline) ? rep.timeline : [],
+    visuals,
+    analysisId: rep.analysis_id ?? null,
+    disclaimer: rep.disclaimer ?? null,
+  };
 }
 
 function showPlaybackCaptureUI(visible) {
@@ -1112,10 +1305,107 @@ function renderCompleteAudioReport(rep) {
 
   const engineBadge = $("reportEngineBadge");
   if (engineBadge) {
-    engineBadge.textContent = isZeroTrue ? "ZeroTrue Cloud API" : (isCustomRest ? customProviderLabel : "Local Engine (CUDA)");
+    if (isZeroTrue) engineBadge.textContent = "ZeroTrue Cloud API";
+    else if (isCustomRest) engineBadge.textContent = customProviderLabel;
+    else if (rep.engine === "moodylens_server") engineBadge.textContent = "Moody Lens Server";
+    else if (rep.engine === "custom") engineBadge.textContent = "Custom REST API";
+    else engineBadge.textContent = rep.source || "Local Engine (CUDA)";
   }
 
+  lastAudioVisualData = null;
+  lastAudioReport = sanitizeAudioReportForExport(rep, null);
+  const dlBtn = $("downloadAudioReport");
+
   reportCard.style.display = "block";
+
+  if (lastAudioPcm && lastAudioPcm.length >= 512 && $("audioVisualSection")) {
+    if (dlBtn) dlBtn.disabled = true;
+    const pcmSnapshot = lastAudioPcm;
+    import("./audio/audio-visuals.mjs")
+      .then(({ renderAudioVisuals }) => {
+        const visuals = renderAudioVisuals({
+          pcm: pcmSnapshot,
+          sampleRate: 16000,
+          timeline: rep.timeline || [],
+          durationSec: rep.duration_sec ?? (pcmSnapshot.length / 16000),
+          waveformCanvas: $("audioWaveformCanvas"),
+          spectrogramCanvas: $("audioSpectrogramCanvas"),
+        });
+        lastAudioVisualData = visuals;
+        if ($("audioVisualMeta")) {
+          $("audioVisualMeta").textContent = `${visuals.spectrogramFrames} frames · 0–8 kHz`;
+        }
+        $("audioVisualSection").style.display = "block";
+        lastAudioReport = sanitizeAudioReportForExport(rep, visuals);
+      })
+      .catch(err => console.warn("Could not render audio visuals:", err))
+      .finally(() => { if (dlBtn) dlBtn.disabled = false; });
+  } else {
+    if (dlBtn) dlBtn.disabled = false;
+  }
+}
+
+$("downloadAudioReport")?.addEventListener("click", () => {
+  if (!lastAudioReport) return;
+  const blob = new Blob([JSON.stringify(lastAudioReport, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "audio-forensic-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+
+let selectedAudioFile = null;
+let selectedAudioObjectUrl = "";
+
+function clearSelectedAudio() {
+  selectedAudioFile = null;
+  lastAudioPcm = null;
+  lastAudioVisualData = null;
+  const player = $("audioPreviewPlayer");
+  if (player) {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    player.style.display = "none";
+  }
+  if (selectedAudioObjectUrl) {
+    URL.revokeObjectURL(selectedAudioObjectUrl);
+    selectedAudioObjectUrl = "";
+  }
+  if ($("audioFileInput")) $("audioFileInput").value = "";
+  if ($("audioFileInfo")) $("audioFileInfo").style.display = "none";
+  if ($("btnAnalyzeAudio")) $("btnAnalyzeAudio").disabled = true;
+}
+
+function selectAudioFile(file) {
+  if (!file) return;
+  const validExts = [".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac", ".aac"];
+  const name = file.name.toLowerCase();
+  if (!file.type.startsWith("audio/") && !validExts.some(ext => name.endsWith(ext))) {
+    clearSelectedAudio();
+    showPlaybackCaptureError("Selected file is not an audio file (.wav, .mp3, .m4a, .webm).");
+    return;
+  }
+  clearSelectedAudio();
+  clearAudioReport();
+  selectedAudioFile = file;
+  selectedAudioObjectUrl = URL.createObjectURL(file);
+  const player = $("audioPreviewPlayer");
+  if (player) {
+    player.src = selectedAudioObjectUrl;
+    player.style.display = "block";
+  }
+  if ($("audioFileInfo")) $("audioFileInfo").style.display = "block";
+  if ($("audioFileName")) $("audioFileName").textContent = file.name;
+  if ($("audioFileMeta")) $("audioFileMeta").textContent = formatBytes(file.size);
+  if ($("btnAnalyzeAudio")) $("btnAnalyzeAudio").disabled = false;
 }
 
 async function processSharedAudioFile(file) {
@@ -1151,6 +1441,7 @@ async function processSharedAudioFile(file) {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
     const pcm = audioBuffer.getChannelData(0);
+    lastAudioPcm = new Float32Array(pcm);
 
     let binary = "";
     const bytes = new Uint8Array(pcm.buffer);
@@ -1180,7 +1471,7 @@ async function processSharedAudioFile(file) {
 }
 
 $("audioFileInput")?.addEventListener("change", () => {
-  if ($("audioFileInput").files?.length) processSharedAudioFile($("audioFileInput").files[0]);
+  if ($("audioFileInput").files?.length) selectAudioFile($("audioFileInput").files[0]);
 });
 
 const audioDropzone = $("audioFileDropzone");
@@ -1190,9 +1481,36 @@ if (audioDropzone) {
   audioDropzone.addEventListener("drop", e => {
     e.preventDefault();
     audioDropzone.classList.remove("dragover");
-    if (e.dataTransfer?.files?.length) processSharedAudioFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer?.files?.length) selectAudioFile(e.dataTransfer.files[0]);
   });
 }
+
+$("btnAnalyzeAudio")?.addEventListener("click", async () => {
+  if (!selectedAudioFile) return;
+  const btn = $("btnAnalyzeAudio");
+  btn.disabled = true;
+  btn.textContent = "Analyzing...";
+  try {
+    const provider = $("spAudioProviderSelect")?.value;
+    if (provider) await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: provider });
+    await processSharedAudioFile(selectedAudioFile);
+  } finally {
+    btn.textContent = "Analyze Audio";
+    btn.disabled = !selectedAudioFile;
+  }
+});
+
+$("btnClearAudio")?.addEventListener("click", () => {
+  clearSelectedAudio();
+  clearAudioReport();
+});
+
+window.addEventListener("pagehide", () => {
+  if (selectedAudioObjectUrl) {
+    URL.revokeObjectURL(selectedAudioObjectUrl);
+    selectedAudioObjectUrl = "";
+  }
+});
 
 $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
   const btn = $("btnStartPlaybackCapture");

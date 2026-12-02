@@ -1,0 +1,49 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "tap",
+  "coverageAnalysis": "off",
+  "plugins": [
+    "@stryker-mutator/tap-runner"
+  ],
+  "reporters": [
+    "clear-text",
+    "json",
+    "html"
+  ],
+  "concurrency": 4,
+  "timeoutMS": 3000,
+  "timeoutFactor": 2,
+  "mutator": {
+    "excludedMutations": [
+      "StringLiteral"
+    ]
+  },
+  "cleanTempDir": true,
+  "files": [
+    "Browser_Extension/**/*",
+    "functional-ui-models-backend/frontend/**/*",
+    "!**/node_modules/**/*",
+    "!**/reports/**/*",
+    "!**/.stryker-tmp/**/*"
+  ],
+  "mutate": [
+    "functional-ui-models-backend/frontend/src/features/forensic-utilities/file-signature-analyzer/utils/mime-matcher.ts",
+    "functional-ui-models-backend/frontend/src/features/forensic-utilities/hex-viewer/services/hex-reader.service.ts",
+    "functional-ui-models-backend/frontend/src/features/forensic-utilities/hex-viewer/services/hex-search.service.ts",
+    "functional-ui-models-backend/frontend/src/features/forensic-utilities/sha256/services/sha256.service.ts"
+  ],
+  "tap": {
+    "testFiles": [
+      "functional-ui-models-backend/frontend/tests/hexViewer.test.mjs",
+      "functional-ui-models-backend/frontend/tests/fileSignatureAnalyzer.test.mjs",
+      "functional-ui-models-backend/frontend/tests/sha256.test.mjs"
+    ]
+  },
+  "jsonReporter": {
+    "fileName": "reports/forensic/mutation.json"
+  },
+  "htmlReporter": {
+    "fileName": "reports/forensic/mutation.html"
+  },
+  "disableTypeChecks": false
+}
