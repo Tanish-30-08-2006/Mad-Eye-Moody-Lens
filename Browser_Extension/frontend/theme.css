@@ -1,0 +1,677 @@
+/* ==========================================================================
+   Mad-Eye Moody Lens — Extension Shared Theme (theme.css)
+   Derived directly from the merged website (src/design/*) at extension scale.
+   Local self-hosted WOFF2 fonts; zero external CDN/font requests.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/inter-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/inter-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/inter-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surface & Ink — exact website tokens */
+  --paper: #f4f4f1;
+  --paper-soft: #ecece8;
+  --ink: #0d0d12;
+  --ink-soft: #6b6b6b;
+  --ink-faint: #9a9a96;
+  --hairline: #dcdcd6;
+  --hairline-strong: #c8c8c0;
+  --on-ink: #f4f4f1;
+  --on-ink-soft: #b9b9c2;
+
+  /* Brand & Actions */
+  --blue: #0a33b5;
+  --blue-hover: #082a96;
+  --blue-soft: #8a9bd0;
+  --blue-tint: rgba(10, 51, 181, 0.08);
+
+  /* Inputs & Cards */
+  --field-bg: #ffffff;
+  --field-border: #dcdcd6;
+
+  /* Semantic Verdicts — AA contrast + paired with CSS geometric shapes */
+  --real: #2f6b4f;
+  --real-bg: #e6efe9;
+  --real-border: #bfd4c6;
+  --real-on-dark: #73c69c;
+  --uncertain: #7c5c12;
+  --uncertain-bg: #f3ecd9;
+  --uncertain-border: #dfd1ab;
+  --uncertain-on-dark: #e4be66;
+  --fake: #a33a2a;
+  --fake-bg: #f3dfdb;
+  --fake-border: #debab3;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-sharp: 2px;
+  --radius-field: 8px;
+  --radius-dropzone: 12px;
+  --radius-pill: 9999px;
+  --radius-thumb: 4px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms;
+
+  /* Legacy compatibility aliases */
+  --bg: var(--paper);
+  --bg-elevated: var(--field-bg);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-subtle: var(--ink-soft);
+  --border: var(--hairline);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+strong,
+b {
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.tabular,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wordmark & Brand Square */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.logo-mark,
+.mark {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sharp);
+  background-color: var(--ink);
+  color: var(--on-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Editorial Eyebrow with 1px leading rule */
+.mml-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mml-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 0.95em;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+/* Buttons — Pill CTA (main Check action) + Square Primary + Secondary (inverted hover) + Text */
+.primary,
+.secondary,
+.pill-cta,
+.text-btn,
+.icon-btn,
+.eye-btn,
+.icon-toggle-btn,
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sharp);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primary {
+  background-color: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.primary:hover:not(:disabled) {
+  background-color: var(--blue-hover);
+  border-color: var(--blue-hover);
+}
+
+.primary.pill-cta {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+}
+
+.secondary {
+  background-color: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.secondary:hover:not(:disabled) {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.text-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.full {
+  width: 100%;
+}
+
+.text-btn,
+.text-button,
+.link-btn {
+  height: auto;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.text-btn:hover:not(:disabled),
+.text-button:hover:not(:disabled),
+.link-btn:hover:not(:disabled) {
+  color: var(--blue-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.icon-btn,
+.eye-btn,
+.icon-toggle-btn {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sharp);
+  background-color: var(--field-bg);
+  color: var(--ink);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover,
+.eye-btn:hover,
+.icon-toggle-btn:hover {
+  border-color: var(--ink);
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+/* Soft White Fields */
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input:not([type]),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background-color: var(--field-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+textarea {
+  height: auto;
+  min-height: 68px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  resize: vertical;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--hairline-strong);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-faint);
+}
+
+/* Shape-coded Status Indicators (CSS geometric shapes + text — zero emoji) */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sharp);
+  border: 1px solid var(--hairline);
+  background-color: var(--field-bg);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pill::before {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pill.muted,
+.pill.off {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.pill.muted::before,
+.pill.off::before {
+  width: 6px;
+  height: 6px;
+  background-color: var(--ink-soft);
+}
+
+.pill.good {
+  background-color: var(--real-bg);
+  border-color: var(--real-border);
+  color: var(--real);
+}
+
+.pill.good::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--real);
+}
+
+.pill.warn {
+  background-color: var(--uncertain-bg);
+  border-color: var(--uncertain-border);
+  color: var(--uncertain);
+}
+
+.pill.warn::before {
+  width: 6px;
+  height: 6px;
+  background-color: var(--uncertain);
+  transform: rotate(45deg);
+}
+
+.pill.bad {
+  background-color: var(--fake-bg);
+  border-color: var(--fake-border);
+  color: var(--fake);
+}
+
+.pill.bad::before {
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-bottom: 6px solid var(--fake);
+}
+
+/* Auto-Scan Switch Button Pattern (#toggleScan, #toggleVideoScan, #spToggle*)
+   Keeps <button> element and JS text/class updates intact while visually rendering a 32x18 switch. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  height: auto;
+  padding: 2px 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ink-soft) !important;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.switch-btn::before {
+  content: "";
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--hairline);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: inset 12px 0 0 var(--field-bg);
+  flex-shrink: 0;
+}
+
+.switch-btn.is-on::before,
+.switch-btn[aria-pressed="true"]::before,
+.switch-btn.secondary:not(.primary)::before {
+  /* popup.js sets className = scanEnabled ? "secondary full" : "primary full" when enabled! */
+  background-color: var(--blue);
+  border-color: var(--blue);
+  box-shadow: inset -12px 0 0 #ffffff;
+}
+
+.switch-btn.primary::before {
+  /* Disabled scan uses class "primary full" on initial / Off state */
+  background-color: var(--hairline);
+  border-color: var(--hairline-strong);
+  box-shadow: inset 12px 0 0 var(--field-bg);
+}
+
+/* Quiet Progressive Disclosures */
+.mml-disclosure {
+  border-top: 1px solid var(--hairline);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.mml-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  user-select: none;
+}
+
+.mml-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mml-disclosure > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--ink-soft);
+  border-bottom: 1.5px solid var(--ink-soft);
+  transform: rotate(45deg);
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+.mml-disclosure[open] > summary::after {
+  transform: rotate(-135deg);
+  border-color: var(--blue);
+}
+
+.mml-disclosure > summary:hover {
+  color: var(--blue);
+}
+
+.mml-disclosure-body {
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Dropzone — soft white box matching website */
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 96px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-dropzone);
+  background-color: var(--field-bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropzone:hover,
+.dropzone:focus-within,
+.dropzone.drag,
+.dropzone.dragover {
+  border-color: var(--blue);
+}
+
+.dropzone.drag,
+.dropzone.dragover {
+  background-color: var(--blue-tint);
+}
+
+.dropzone strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.dropzone span {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.dropzone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+/* Status Messages & Inline Warnings */
+.message {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  background-color: var(--field-bg);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.message.good {
+  border-color: var(--real-border);
+  border-left: 3px solid var(--real);
+  background-color: var(--real-bg);
+  color: var(--real);
+}
+
+.message.error {
+  border-color: var(--fake-border);
+  border-left: 3px solid var(--fake);
+  background-color: var(--fake-bg);
+  color: var(--fake);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .primary,
+  .secondary,
+  .icon-btn,
+  .eye-btn,
+  .icon-toggle-btn,
+  .dropzone,
+  .tab-btn,
+  .sp-tab-btn,
+  .sub-tab-btn,
+  .mml-disclosure > summary::after,
+  .switch-btn::before {
+    transition:
+      background-color var(--t-fast) var(--ease),
+      border-color var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease),
+      box-shadow var(--t-fast) var(--ease),
+      transform var(--t-fast) var(--ease);
+  }
+}

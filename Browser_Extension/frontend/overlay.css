@@ -1,84 +1,122 @@
 /* ==========================================================================
-   Mad-Eye Moody Lens — In-Page Overlay Badges (Surface D)
-   Editorial light-paper & ink pills with crisp semantic hairlines.
-   Self-contained font stack because host pages do not expose extension fonts.
+   Mad-Eye Moody Lens — In-Page Overlay Badges (overlay.css)
+   Restrained light-paper badges legible on both white and dark websites.
+   System font stack required because host pages cannot load extension fonts.
    ========================================================================== */
 
 .ds-image-badge,
 .ds-video-badge {
-  position: fixed;
-  z-index: 2147483647;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 2px;
-  border: 1px solid #dcdcd6;
-  background-color: #f4f4f1;
-  color: #0d0d12;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  box-shadow: 0 4px 14px rgba(13, 13, 18, 0.16);
-  pointer-events: none;
-  user-select: none;
-  max-width: 240px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 22px !important;
+  max-width: 240px !important;
+  padding: 0 8px !important;
+  border-radius: 2px !important;
+  border: 1px solid #dcdcd6 !important;
+  background-color: #f4f4f1 !important;
+  color: #0d0d12 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  letter-spacing: 0.01em !important;
+  box-shadow: 0 1px 2px rgba(13, 13, 18, 0.08) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  contain: layout style !important;
+  box-sizing: border-box !important;
 }
 
 .ds-image-badge .ds-text,
 .ds-video-badge .ds-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* CSS 6px indicator shape before verdict text */
+.ds-image-badge:not(.ds-loading)::before,
+.ds-video-badge:not(.ds-loading)::before {
+  content: "" !important;
+  display: inline-block !important;
+  flex-shrink: 0 !important;
 }
 
 /* Queued */
 .ds-image-badge.ds-queued,
 .ds-video-badge.ds-queued {
-  background-color: #f4f4f1;
-  border-color: #dcdcd6;
-  border-left: 3px solid #6b6b6b;
-  color: #0d0d12;
+  background-color: #f4f4f1 !important;
+  border-color: #dcdcd6 !important;
+  color: #0d0d12 !important;
+}
+
+.ds-image-badge.ds-queued::before,
+.ds-video-badge.ds-queued::before {
+  width: 6px !important;
+  height: 6px !important;
+  background-color: #6b6b6b !important;
 }
 
 /* Loading */
 .ds-image-badge.ds-loading,
 .ds-video-badge.ds-loading {
-  background-color: #f4f4f1;
-  border-color: #8a9bd0;
-  border-left: 3px solid #0a33b5;
-  color: #0d0d12;
+  background-color: #f4f4f1 !important;
+  border-color: #8a9bd0 !important;
+  color: #0a33b5 !important;
 }
 
-/* Authentic / Likely Human */
+/* Likely authentic */
 .ds-image-badge.ds-real,
 .ds-video-badge.ds-real {
-  background-color: #e6efe9;
-  border-color: #bfd4c6;
-  border-left: 3px solid #2f6b4f;
-  color: #1f4b37;
+  background-color: #e6efe9 !important;
+  border-color: #bfd4c6 !important;
+  color: #2f6b4f !important;
 }
 
-/* AI-Generated / Synthetic */
+.ds-image-badge.ds-real::before,
+.ds-video-badge.ds-real::before {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background-color: #2f6b4f !important;
+}
+
+/* Likely AI-generated */
 .ds-image-badge.ds-ai,
 .ds-video-badge.ds-ai {
-  background-color: #f3dfdb;
-  border-color: #debab3;
-  border-left: 3px solid #a33a2a;
-  color: #7d281b;
+  background-color: #f3dfdb !important;
+  border-color: #debab3 !important;
+  color: #a33a2a !important;
+}
+
+.ds-image-badge.ds-ai::before,
+.ds-video-badge.ds-ai::before {
+  width: 0 !important;
+  height: 0 !important;
+  border-left: 3.5px solid transparent !important;
+  border-right: 3.5px solid transparent !important;
+  border-bottom: 6px solid #a33a2a !important;
 }
 
 /* Uncertain / Inconclusive */
 .ds-image-badge.ds-uncertain,
 .ds-video-badge.ds-uncertain {
-  background-color: #f3ecd9;
-  border-color: #dfd1ab;
-  border-left: 3px solid #7c5c12;
-  color: #5c430c;
+  background-color: #f3ecd9 !important;
+  border-color: #dfd1ab !important;
+  color: #7c5c12 !important;
+}
+
+.ds-image-badge.ds-uncertain::before,
+.ds-video-badge.ds-uncertain::before {
+  width: 6px !important;
+  height: 6px !important;
+  background-color: #7c5c12 !important;
+  transform: rotate(45deg) !important;
 }
 
 /* Unsupported / Not Configured / Error */
@@ -89,30 +127,40 @@
 .ds-image-badge.ds-error,
 .ds-video-badge.ds-error,
 .ds-video-badge.ds-video-badge-error {
-  background-color: #ecece8;
-  border-color: #c8c8c0;
-  border-left: 3px solid #6b6b6b;
-  color: #0d0d12;
+  background-color: #ecece8 !important;
+  border-color: #c8c8c0 !important;
+  color: #0d0d12 !important;
+}
+
+.ds-image-badge.ds-unsupported::before,
+.ds-video-badge.ds-unsupported::before,
+.ds-image-badge.ds-not-configured::before,
+.ds-video-badge.ds-not-configured::before,
+.ds-image-badge.ds-error::before,
+.ds-video-badge.ds-error::before,
+.ds-video-badge.ds-video-badge-error::before {
+  width: 6px !important;
+  height: 6px !important;
+  background-color: #6b6b6b !important;
 }
 
 .ds-spinner {
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid rgba(10, 51, 181, 0.25);
-  border-top-color: #0a33b5;
-  border-radius: 50%;
-  flex-shrink: 0;
-  animation: ds-spin 0.75s linear infinite;
+  width: 10px !important;
+  height: 10px !important;
+  border: 1.5px solid rgba(10, 51, 181, 0.25) !important;
+  border-top-color: #0a33b5 !important;
+  border-radius: 50% !important;
+  flex-shrink: 0 !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ds-spinner {
+    animation: ds-spin 0.75s linear infinite !important;
+  }
 }
 
 @keyframes ds-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ds-spinner {
-    animation: none;
   }
 }

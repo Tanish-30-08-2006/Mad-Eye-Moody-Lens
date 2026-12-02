@@ -385,8 +385,8 @@ $("copy").addEventListener("click", async () => {
   ].join("\n\n");
   try {
     await navigator.clipboard.writeText(text);
-    $("copy").textContent = "Copied!";
-    setTimeout(() => $("copy").textContent = "Copy Report", 1300);
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy summary", 1300);
   } catch {
     $("copy").textContent = "Copy unavailable";
   }
@@ -772,7 +772,7 @@ function showPlaybackCaptureUI(visible) {
     clearAudioReport();
     const pill = $("audioForensicPill");
     if (pill) {
-      pill.textContent = "● RECORDING";
+      pill.textContent = "Recording";
       pill.className = "pill good";
     }
   }
@@ -1045,7 +1045,7 @@ async function processSharedAudioFile(file) {
   const pill = $("audioForensicPill");
   const banner = $("audioForensicStatusBanner");
   if (pill) {
-    pill.textContent = "● ANALYZING";
+    pill.textContent = "Checking";
     pill.className = "pill good";
   }
   if (banner) {
@@ -1171,7 +1171,7 @@ chrome.runtime.onMessage.addListener(msg => {
     clearAudioReport();
     const pill = $("audioForensicPill");
     const banner = $("audioForensicStatusBanner");
-    if (pill) { pill.textContent = "● ANALYZING"; pill.className = "pill good"; }
+    if (pill) { pill.textContent = "Checking"; pill.className = "pill good"; }
     if (banner) {
       banner.style.display = "block";
       banner.className = "playback-status-banner status-banner--info";

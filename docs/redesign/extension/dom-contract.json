@@ -1,0 +1,1883 @@
+{
+  "generatedAt": "2026-12-02T07:01:53.206Z",
+  "surfaces": {
+    "popup": {
+      "html": "popup.html",
+      "css": "popup.css",
+      "elements": {
+        "openReview": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "tabBtnAnalyse": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {
+            "data-target": "tabAnalyse"
+          }
+        },
+        "tabBtnHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {
+            "data-target": "tabHistory"
+          }
+        },
+        "tabBtnSettings": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {
+            "data-target": "tabSettings"
+          }
+        },
+        "tabAnalyse": {
+          "tag": "section",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subImage": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageProviderWarning": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageProviderWarningText": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageGoToSettings": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "providerState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "scanNow": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageModelBadge": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "providerSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "providerNotice": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "scanState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleScan": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "thresholdSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "diagnostics": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subAudio": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioMonitoringState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioModelName": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioModelStatus": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioDeviceStatus": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioEngineModeBadge": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnPlaybackCapture": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioCurrentStatus": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "goToAudioSettings": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subVideo": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoProviderState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoProviderSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "bitmindVideoNotice": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoProviderWarning": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoProviderWarningText": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoGoToSettings": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnOpenVideoSidepanel": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoScanState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleVideoScan": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "tabHistory": {
+          "tag": "section",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "refreshHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "popupHistoryList": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "clearHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "tabSettings": {
+          "tag": "section",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "bitmindSettingsCard": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "keyState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "apiKey": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleBitmindKeyVisibility": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "saveKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "removeBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "testKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "keyMessage": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "zeroTrueSettingsCard": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "zeroTrueState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioEngineSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "zeroTrueKeyInput": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleZeroTrueKeyVisibility": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnSaveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnRemoveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnTestZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "zeroTrueKeyMsg": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "manageProviders": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        }
+      },
+      "dataHooks": [
+        "data-sub=\"subAudio\"",
+        "data-sub=\"subImage\"",
+        "data-sub=\"subVideo\"",
+        "data-target=\"tabAnalyse\"",
+        "data-target=\"tabHistory\"",
+        "data-target=\"tabSettings\""
+      ],
+      "requiredSelectors": [
+        ".tab-nav.main-tabs .tab-btn",
+        ".tab-viewport > .tab-pane",
+        ".sub-nav .sub-tab-btn",
+        "#tabAnalyse .sub-pane"
+      ],
+      "referencedIds": [
+        "apiKey",
+        "audioCurrentStatus",
+        "audioDeviceStatus",
+        "audioEngineModeBadge",
+        "audioEngineSelect",
+        "audioModelName",
+        "audioModelStatus",
+        "audioMonitoringState",
+        "bitmindVideoNotice",
+        "btnOpenVideoSidepanel",
+        "btnPlaybackCapture",
+        "btnRemoveZeroTrueKey",
+        "btnSaveZeroTrueKey",
+        "btnTestZeroTrueKey",
+        "clearHistory",
+        "diagnostics",
+        "goToAudioSettings",
+        "imageGoToSettings",
+        "imageModelBadge",
+        "imageProviderWarning",
+        "imageProviderWarningText",
+        "keyMessage",
+        "keyState",
+        "manageProviders",
+        "openReview",
+        "popupHistoryList",
+        "providerNotice",
+        "providerSelect",
+        "providerState",
+        "refreshHistory",
+        "removeBitmindKey",
+        "saveKey",
+        "scanNow",
+        "scanState",
+        "testKey",
+        "thresholdSelect",
+        "toggleBitmindKeyVisibility",
+        "toggleScan",
+        "toggleVideoScan",
+        "toggleZeroTrueKeyVisibility",
+        "videoGoToSettings",
+        "videoProviderSelect",
+        "videoProviderState",
+        "videoProviderWarning",
+        "videoProviderWarningText",
+        "videoScanState",
+        "zeroTrueKeyInput",
+        "zeroTrueKeyMsg",
+        "zeroTrueSettingsCard",
+        "zeroTrueState"
+      ],
+      "toggledClasses": [
+        "active"
+      ],
+      "styleProps": [
+        "display"
+      ]
+    },
+    "sidepanel": {
+      "html": "sidepanel.html",
+      "css": "sidepanel.css",
+      "elements": {
+        "paneAnalyse": {
+          "tag": "section",
+          "type": null,
+          "role": "tabpanel",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subPaneImage": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "dropzone": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "fileInput": {
+          "tag": "input",
+          "type": "file",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageUrl": {
+          "tag": "input",
+          "type": "url",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "preview": {
+          "tag": "img",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageModelBadge": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageProviderSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageProviderNotice": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageProviderWarning": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageProviderWarningText": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageGoToSettings": {
+          "tag": "a",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "analyze": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "clear": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageScanState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spToggleImageScan": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spImageScanMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "status": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "verdict": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "confidence": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "similarity": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "duration": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "explanation": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "provenancePanel": {
+          "tag": "section",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "raw": {
+          "tag": "pre",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "copy": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageBatch": {
+          "tag": "details",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchLimits": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchDropzone": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchChoose": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchInput": {
+          "tag": "input",
+          "type": "file",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchStatus": {
+          "tag": "p",
+          "type": null,
+          "role": "status",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchProgress": {
+          "tag": "progress",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchNotice": {
+          "tag": "p",
+          "type": null,
+          "role": "alert",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchFiles": {
+          "tag": "ul",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchStart": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchStop": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchRetry": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchExport": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "batchClear": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subPaneAudio": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioForensicSection": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioForensicPill": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnStartPlaybackCapture": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackLiveBox": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackLiveStatus": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackLiveBadge": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackProgressBar": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackTimerText": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "playbackSpeechIndicator": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnStopAndAnalyzePlayback": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioFileDropzone": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioFileInput": {
+          "tag": "input",
+          "type": "file",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioForensicStatusBanner": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "audioReportCard": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportVerdictBanner": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportVerdictIcon": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportVerdictTitle": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportVerdictSub": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportConfidence": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportCmScore": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportDuration": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportLatency": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportExplanationText": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportIncidentsList": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportModelInfo": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "reportEngineBadge": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "subPaneVideo": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoDropzone": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoFileInput": {
+          "tag": "input",
+          "type": "file",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoPreviewPlayer": {
+          "tag": "video",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoFileInfo": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoFileName": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoFileMeta": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoUrlInput": {
+          "tag": "input",
+          "type": "url",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoProviderSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBitmindVideoNotice": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoProviderWarning": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoProviderWarningText": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoGoToSettings": {
+          "tag": "a",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnAnalyzeVideo": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "btnClearVideo": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoScanState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spToggleVideoScan": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spVideoScanMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoResultCard": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoStatusPill": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoVerdict": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoConfidence": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoDuration": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoProviderName": {
+          "tag": "strong",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoExplanation": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidence": {
+          "tag": "section",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceTitle": {
+          "tag": "h3",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceInput": {
+          "tag": "dd",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceModel": {
+          "tag": "dd",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceCoverage": {
+          "tag": "p",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceDetails": {
+          "tag": "details",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceScore": {
+          "tag": "th",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "downloadVideoReport": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "videoEvidenceStatus": {
+          "tag": "p",
+          "type": null,
+          "role": "status",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "paneHistory": {
+          "tag": "section",
+          "type": null,
+          "role": "tabpanel",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "refreshHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spToggleHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "history": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spClearHistory": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "paneSettings": {
+          "tag": "section",
+          "type": null,
+          "role": "tabpanel",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBitmindState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBitmindKeyInput": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleSpBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnSaveBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnRemoveBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnTestBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBitmindKeyMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spZeroTrueState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spAudioEngineSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spZeroTrueKeyInput": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "toggleSpZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnSaveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnRemoveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spBtnTestZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spZeroTrueKeyMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "spOpenOptions": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        }
+      },
+      "dataHooks": [
+        "data-pane=\"paneAnalyse\"",
+        "data-pane=\"paneHistory\"",
+        "data-pane=\"paneSettings\"",
+        "data-sub=\"subPaneAudio\"",
+        "data-sub=\"subPaneImage\"",
+        "data-sub=\"subPaneVideo\""
+      ],
+      "requiredSelectors": [
+        ".sp-tabs.main-tabs .sp-tab-btn",
+        ".pane-container > .sp-pane",
+        ".sub-nav .sub-tab-btn",
+        "#paneAnalyse .sub-pane",
+        "#provenancePanel",
+        "#imageBatch",
+        "#videoEvidence",
+        "#videoEvidenceDetails"
+      ],
+      "referencedIds": [
+        "analyze",
+        "audioFileDropzone",
+        "audioFileInput",
+        "audioForensicPill",
+        "audioForensicStatusBanner",
+        "audioReportCard",
+        "btnAnalyzeVideo",
+        "btnClearVideo",
+        "btnStartPlaybackCapture",
+        "btnStopAndAnalyzePlayback",
+        "clear",
+        "confidence",
+        "copy",
+        "downloadVideoReport",
+        "dropzone",
+        "duration",
+        "explanation",
+        "fileInput",
+        "history",
+        "imageBatch",
+        "imageUrl",
+        "playbackLiveBox",
+        "playbackLiveStatus",
+        "playbackProgressBar",
+        "playbackSpeechIndicator",
+        "playbackTimerText",
+        "preview",
+        "raw",
+        "refreshHistory",
+        "reportCmScore",
+        "reportConfidence",
+        "reportDuration",
+        "reportEngineBadge",
+        "reportExplanationText",
+        "reportIncidentsList",
+        "reportLatency",
+        "reportModelInfo",
+        "reportVerdictBanner",
+        "reportVerdictIcon",
+        "reportVerdictSub",
+        "reportVerdictTitle",
+        "similarity",
+        "spAudioEngineSelect",
+        "spBitmindKeyInput",
+        "spBitmindKeyMsg",
+        "spBitmindState",
+        "spBitmindVideoNotice",
+        "spBtnRemoveBitmindKey",
+        "spBtnRemoveZeroTrueKey",
+        "spBtnSaveBitmindKey",
+        "spBtnSaveZeroTrueKey",
+        "spBtnTestBitmindKey",
+        "spBtnTestZeroTrueKey",
+        "spClearHistory",
+        "spImageGoToSettings",
+        "spImageModelBadge",
+        "spImageProviderNotice",
+        "spImageProviderSelect",
+        "spImageProviderWarning",
+        "spImageProviderWarningText",
+        "spImageScanState",
+        "spOpenOptions",
+        "spToggleHistory",
+        "spToggleImageScan",
+        "spToggleVideoScan",
+        "spVideoGoToSettings",
+        "spVideoProviderSelect",
+        "spVideoProviderWarning",
+        "spVideoProviderWarningText",
+        "spVideoScanState",
+        "spVideoUrlInput",
+        "spZeroTrueKeyInput",
+        "spZeroTrueKeyMsg",
+        "spZeroTrueState",
+        "status",
+        "toggleSpBitmindKey",
+        "toggleSpZeroTrueKey",
+        "verdict",
+        "videoConfidence",
+        "videoDropzone",
+        "videoDuration",
+        "videoEvidence",
+        "videoEvidenceCoverage",
+        "videoEvidenceDetails",
+        "videoEvidenceInput",
+        "videoEvidenceModel",
+        "videoEvidenceScore",
+        "videoEvidenceStatus",
+        "videoExplanation",
+        "videoFileInfo",
+        "videoFileInput",
+        "videoFileMeta",
+        "videoFileName",
+        "videoPreviewPlayer",
+        "videoProviderName",
+        "videoResultCard",
+        "videoStatusPill",
+        "videoVerdict"
+      ],
+      "toggledClasses": [
+        "active",
+        "dragover",
+        "visible"
+      ],
+      "styleProps": [
+        "color",
+        "display",
+        "fontSize",
+        "width"
+      ]
+    },
+    "options": {
+      "html": "options.html",
+      "css": "options.css",
+      "elements": {
+        "optBitmindState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optBitmindKey": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optToggleBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optSaveBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optRemoveBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optTestBitmindKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optBitmindMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optZeroTrueState": {
+          "tag": "span",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optAudioEngineSelect": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optZeroTrueKey": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optToggleZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optSaveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optRemoveZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optTestZeroTrueKey": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "optZeroTrueMsg": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "moodyServerUrl": {
+          "tag": "input",
+          "type": "url",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "moodyApiKey": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "saveMoodyConfig": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "testMoodyConfig": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "moodyMessage": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "providerForm": {
+          "tag": "form",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "providerName": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "endpoint": {
+          "tag": "input",
+          "type": "url",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "authType": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "authFields": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "apiKey": {
+          "tag": "input",
+          "type": "password",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "authHeaderWrap": {
+          "tag": "div",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "authHeaderName": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "additionalHeaders": {
+          "tag": "textarea",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageTransport": {
+          "tag": "select",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "imageField": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "modelId": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "modelField": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "modelHeaderName": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "isAIPath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "labelPath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "confidencePath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "similarityPath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "explanationPath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "modelPath": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "aiLabels": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "realLabels": {
+          "tag": "input",
+          "type": null,
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "saveConfig": {
+          "tag": "button",
+          "type": "submit",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "testConfig": {
+          "tag": "button",
+          "type": "button",
+          "role": null,
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        },
+        "message": {
+          "tag": "p",
+          "type": null,
+          "role": "status",
+          "hasAriaSelected": false,
+          "dataAttrs": {}
+        }
+      },
+      "dataHooks": [],
+      "requiredSelectors": [
+        "#providerForm",
+        "#authFields",
+        "#authHeaderWrap"
+      ],
+      "referencedIds": [
+        "additionalHeaders",
+        "aiLabels",
+        "apiKey",
+        "authFields",
+        "authHeaderName",
+        "authHeaderWrap",
+        "authType",
+        "confidencePath",
+        "endpoint",
+        "explanationPath",
+        "imageField",
+        "imageTransport",
+        "isAIPath",
+        "labelPath",
+        "message",
+        "modelField",
+        "modelHeaderName",
+        "modelId",
+        "modelPath",
+        "moodyApiKey",
+        "moodyMessage",
+        "moodyServerUrl",
+        "optAudioEngineSelect",
+        "optBitmindKey",
+        "optBitmindMsg",
+        "optBitmindState",
+        "optRemoveBitmindKey",
+        "optRemoveZeroTrueKey",
+        "optSaveBitmindKey",
+        "optSaveZeroTrueKey",
+        "optTestBitmindKey",
+        "optTestZeroTrueKey",
+        "optToggleBitmindKey",
+        "optToggleZeroTrueKey",
+        "optZeroTrueKey",
+        "optZeroTrueMsg",
+        "optZeroTrueState",
+        "providerForm",
+        "providerName",
+        "realLabels",
+        "saveConfig",
+        "saveMoodyConfig",
+        "similarityPath",
+        "testConfig",
+        "testMoodyConfig"
+      ],
+      "toggledClasses": [],
+      "styleProps": [
+        "display"
+      ]
+    }
+  }
+}

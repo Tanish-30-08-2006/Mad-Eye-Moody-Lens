@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Mad-Eye</title>
-    <link rel="stylesheet" href="design-tokens.css" />
+    <title>Mad-Eye Moody Lens</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -12,240 +12,293 @@
       <header class="header">
         <div class="brand">
           <div class="logo-mark" aria-hidden="true">M</div>
-          <div class="brand-meta">
-            <h1>Mad-Eye</h1>
-            <span class="brand-tag mono">Lens</span>
-          </div>
+          <span class="wordmark">Mad-Eye Moody Lens</span>
         </div>
-        <button id="openReview" class="ghost-btn" type="button" title="Open Side Panel Workbench">Side Panel ↗</button>
+        <button id="openReview" class="text-btn" type="button" title="Open side panel workspace">
+          <span>Open side panel</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M5 11L11 5M6 5h5v5" />
+          </svg>
+        </button>
       </header>
 
-      <!-- Main Navigation Tabs -->
-      <nav class="tab-nav main-tabs" aria-label="Main views">
-        <button id="tabBtnAnalyse" class="tab-btn active" data-target="tabAnalyse" type="button">Analyse</button>
-        <button id="tabBtnHistory" class="tab-btn" data-target="tabHistory" type="button">History</button>
-        <button id="tabBtnSettings" class="tab-btn" data-target="tabSettings" type="button">Settings</button>
-      </nav>
+      <!-- Active Provider Summary Strip -->
+      <div class="status-strip">
+        <span id="providerState" class="pill muted">Not configured</span>
+        <span id="imageModelBadge" class="status-meta">BitMind</span>
+      </div>
 
-      <!-- Tab Content Area -->
+      <!-- Main Tab Content Viewport -->
       <div class="tab-viewport">
-        <!-- ANALYSE TAB -->
+        <!-- CHECK / ANALYSE WORKSPACE (Default) -->
         <section id="tabAnalyse" class="tab-pane active">
-          <!-- Sub-Navigation for Image / Audio / Video -->
+          <!-- Streamlined Image / Audio / Video Navigation -->
           <div class="sub-nav" role="tablist" aria-label="Media type">
             <button class="sub-tab-btn active" data-sub="subImage" type="button" role="tab" aria-selected="true">Image</button>
             <button class="sub-tab-btn" data-sub="subAudio" type="button" role="tab" aria-selected="false">Audio</button>
             <button class="sub-tab-btn" data-sub="subVideo" type="button" role="tab" aria-selected="false">Video</button>
           </div>
 
-          <!-- IMAGE ANALYSE SUB-PANE -->
+          <!-- IMAGE SUB-PANE -->
           <div id="subImage" class="sub-pane active">
             <div id="imageProviderWarning" class="warning-banner" style="display: none;">
-              <span id="imageProviderWarningText" class="warning-text">Provider key not configured.</span>
-              <button id="imageGoToSettings" class="warning-action" type="button">Settings</button>
+              <svg class="warn-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M8 2L14.5 13.5H1.5L8 2zM8 6.5v3.5M8 11.75v.25" />
+              </svg>
+              <span id="imageProviderWarningText" class="warning-text">Detection service needs setup.</span>
+              <button id="imageGoToSettings" class="text-btn warn-link" type="button">Set up</button>
             </div>
 
-            <div class="surface-block">
-              <div class="block-head">
-                <span class="mml-eyebrow">Active Page Scan</span>
-                <span id="providerState" class="pill muted">Not set</span>
+            <div class="hero-action">
+              <div class="title-block">
+                <h1 class="screen-title">Check this page's images.</h1>
+                <p class="lead">Inspects visible images on the page you are viewing.</p>
               </div>
-              <button id="scanNow" class="primary full" type="button">Scan Page Images</button>
+              <button id="scanNow" class="primary pill-cta" type="button">
+                <span>Check this page</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
             </div>
 
-            <div class="surface-block">
-              <div class="field-row">
-                <label for="providerSelect">Detection Provider</label>
-                <span id="imageModelBadge" class="inline-meta mono">BitMind · Cloud</span>
-              </div>
-              <select id="providerSelect">
-                <option value="bitmind">BitMind (Default)</option>
-              </select>
-              <p id="providerNotice" class="hint-text" style="display: none;"></p>
-            </div>
-
-            <div class="surface-block">
-              <div class="block-head">
-                <div>
-                  <div class="row-title">Auto-Scan Page</div>
-                  <div class="row-sub">Scan visible images automatically</div>
-                </div>
+            <div class="switch-row">
+              <span class="switch-label">Check automatically while I browse</span>
+              <div class="switch-group">
+                <button id="toggleScan" class="primary full" type="button">Enable image auto-scan</button>
                 <span id="scanState" class="pill muted">Off</span>
               </div>
-              <button id="toggleScan" class="secondary full" type="button">Enable Auto-Scan</button>
+            </div>
 
-              <details class="mml-disclosure">
-                <summary>Scan threshold &amp; diagnostics</summary>
-                <div class="mml-disclosure-body">
+            <details class="mml-disclosure">
+              <summary>More options</summary>
+              <div class="mml-disclosure-body">
+                <div class="field-group">
+                  <label for="providerSelect">Detection service</label>
+                  <select id="providerSelect">
+                    <option value="bitmind">BitMind (Default)</option>
+                    <option value="zerotrue">ZeroTrue</option>
+                    <option value="moodylens">Mad-Eye Moody Lens server</option>
+                    <option value="custom">Custom connector</option>
+                  </select>
+                  <p id="providerNotice" class="hint-text" style="display: none;"></p>
+                </div>
+
+                <div class="field-group">
+                  <label for="thresholdSelect">Minimum image size</label>
+                  <select id="thresholdSelect">
+                    <option value="standard" selected>Standard</option>
+                    <option value="large">Large images only</option>
+                    <option value="xlarge">Hero and featured images</option>
+                  </select>
+                </div>
+
+                <div id="diagnostics" class="diag-bar tabular">Open a webpage tab to inspect scan activity.</div>
+              </div>
+            </details>
+          </div>
+
+          <!-- AUDIO SUB-PANE -->
+          <div id="subAudio" class="sub-pane">
+            <div class="hero-action">
+              <div class="title-block">
+                <h1 class="screen-title">Check this tab's audio.</h1>
+                <p class="lead">Records up to 30 seconds of what this tab plays to check for synthetic speech.</p>
+              </div>
+              <button id="btnPlaybackCapture" class="primary pill-cta" type="button">
+                <span>Record and check (30 s)</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
+            </div>
+
+            <div id="audioCurrentStatus" class="audio-current-status" style="display: none;">
+              Ready to capture tab audio.
+            </div>
+
+            <div class="inline-row">
+              <span id="audioMonitoringState" class="pill muted">Idle</span>
+              <button id="goToAudioSettings" class="text-btn" type="button">Audio settings</button>
+            </div>
+
+            <details class="mml-disclosure">
+              <summary>Details</summary>
+              <div class="mml-disclosure-body">
+                <div class="kv-grid tabular">
+                  <div class="kv-row">
+                    <span class="kv-label">Service mode</span>
+                    <span id="audioEngineModeBadge" class="kv-value">Auto</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-label">Model</span>
+                    <span id="audioModelName" class="kv-value">Default</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-label">Status</span>
+                    <span id="audioModelStatus" class="kv-value audio-stat-value">Checking</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-label">Environment</span>
+                    <span id="audioDeviceStatus" class="kv-value audio-stat-value">Ready</span>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- VIDEO SUB-PANE -->
+          <div id="subVideo" class="sub-pane">
+            <div id="videoProviderWarning" class="warning-banner" style="display: none;">
+              <svg class="warn-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M8 2L14.5 13.5H1.5L8 2zM8 6.5v3.5M8 11.75v.25" />
+              </svg>
+              <span id="videoProviderWarningText" class="warning-text">Video service needs setup.</span>
+              <button id="videoGoToSettings" class="text-btn warn-link" type="button">Set up</button>
+            </div>
+
+            <div class="hero-action">
+              <div class="title-block">
+                <h1 class="screen-title">Check a video.</h1>
+                <p class="lead">Inspects video files, web links, and paused players in the side panel.</p>
+              </div>
+              <button id="btnOpenVideoSidepanel" class="primary pill-cta" type="button">
+                <span>Open video checker</span>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="switch-row">
+              <span class="switch-label">Check videos automatically while browsing</span>
+              <div class="switch-group">
+                <button id="toggleVideoScan" class="primary full" type="button">Enable video auto-scan</button>
+                <span id="videoScanState" class="pill muted">Off</span>
+              </div>
+            </div>
+
+            <details class="mml-disclosure">
+              <summary>More options</summary>
+              <div class="mml-disclosure-body">
+                <div class="field-group">
+                  <div class="field-top">
+                    <label for="videoProviderSelect">Video service</label>
+                    <span id="videoProviderState" class="pill muted">Not set</span>
+                  </div>
+                  <select id="videoProviderSelect">
+                    <option value="bitmind">BitMind</option>
+                    <option value="zerotrue">ZeroTrue</option>
+                    <option value="moodylens">Mad-Eye Moody Lens server</option>
+                    <option value="custom">Custom connector</option>
+                  </select>
+                  <p id="bitmindVideoNotice" class="hint-text" style="display: none;">Supports direct video links and social posts.</p>
+                </div>
+                <p class="hint-text">You can also right-click any video on a webpage and choose Analyze video.</p>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- RECENT / HISTORY PANE (Secondary Navigation) -->
+        <section id="tabHistory" class="tab-pane">
+          <div class="pane-head">
+            <h1 class="screen-title">Recent checks.</h1>
+            <button id="refreshHistory" class="text-btn" type="button">Refresh</button>
+          </div>
+
+          <div id="popupHistoryList" class="history-list">
+            <p class="empty-note">Loading recent checks…</p>
+          </div>
+
+          <div class="pane-actions">
+            <button id="clearHistory" class="secondary full" type="button">Clear history</button>
+            <p class="hint-text">Results are stored only on this device.</p>
+          </div>
+        </section>
+
+        <!-- CONNECTIONS / SETTINGS PANE (Secondary Navigation) -->
+        <section id="tabSettings" class="tab-pane">
+          <div class="pane-head">
+            <h1 class="screen-title">Connections.</h1>
+            <span class="status-meta">Keys stay in this browser</span>
+          </div>
+
+          <div class="conn-list">
+            <div id="bitmindSettingsCard">
+              <details class="conn-row" name="popup-conn" open>
+                <summary class="conn-summary">
+                  <span class="conn-name">BitMind</span>
+                  <span id="keyState" class="pill muted">Not configured</span>
+                </summary>
+                <div class="conn-body">
+                  <label for="apiKey">API key</label>
+                  <div class="input-group">
+                    <input id="apiKey" type="password" placeholder="Paste your BitMind API key" autocomplete="off" />
+                    <button id="toggleBitmindKeyVisibility" class="eye-btn" type="button" aria-label="Show or hide BitMind API key">Show</button>
+                  </div>
+                  <div class="btn-row">
+                    <button id="saveKey" class="primary flex-1" type="button">Save</button>
+                    <button id="removeBitmindKey" class="secondary" type="button">Remove</button>
+                    <button id="testKey" class="secondary" type="button">Test</button>
+                  </div>
+                  <p id="keyMessage" class="message" aria-live="polite"></p>
+                </div>
+              </details>
+            </div>
+
+            <div id="zeroTrueSettingsCard">
+              <details class="conn-row" name="popup-conn">
+                <summary class="conn-summary">
+                  <span class="conn-name">ZeroTrue &amp; audio</span>
+                  <span id="zeroTrueState" class="pill muted">Not configured</span>
+                </summary>
+                <div class="conn-body">
                   <div class="field-group">
-                    <label for="thresholdSelect">Scan Interval</label>
-                    <select id="thresholdSelect">
-                      <option value="0.0">Instant</option>
-                      <option value="1.0" selected>Balanced (1s)</option>
-                      <option value="2.5">Relaxed (2.5s)</option>
+                    <label for="audioEngineSelect">Where audio is checked</label>
+                    <select id="audioEngineSelect">
+                      <option value="auto">Automatic (this computer first, then cloud)</option>
+                      <option value="zerotrue">ZeroTrue cloud service</option>
+                      <option value="moodylens">Mad-Eye Moody Lens server</option>
+                      <option value="local">On this computer only (127.0.0.1:8765)</option>
                     </select>
                   </div>
-                  <div id="diagnostics" class="diag-bar">Loading diagnostics…</div>
+                  <div class="field-group">
+                    <label for="zeroTrueKeyInput">ZeroTrue API key</label>
+                    <div class="input-group">
+                      <input id="zeroTrueKeyInput" type="password" placeholder="Paste your ZeroTrue API key" autocomplete="off" />
+                      <button id="toggleZeroTrueKeyVisibility" class="eye-btn" type="button" aria-label="Show or hide ZeroTrue API key">Show</button>
+                    </div>
+                  </div>
+                  <div class="btn-row">
+                    <button id="btnSaveZeroTrueKey" class="primary flex-1" type="button">Save</button>
+                    <button id="btnRemoveZeroTrueKey" class="secondary" type="button">Remove</button>
+                    <button id="btnTestZeroTrueKey" class="secondary" type="button">Test</button>
+                  </div>
+                  <p id="zeroTrueKeyMsg" class="message" aria-live="polite" style="display: none;"></p>
                 </div>
               </details>
             </div>
           </div>
 
-          <!-- AUDIO ANALYSE SUB-PANE -->
-          <div id="subAudio" class="sub-pane">
-            <div class="surface-block">
-              <div class="block-head">
-                <div>
-                  <span class="mml-eyebrow">Audio Forensics</span>
-                  <div class="row-sub">Analyze speech in active tab</div>
-                </div>
-                <span id="audioMonitoringState" class="pill muted">Ready</span>
-              </div>
-
-              <div class="kv-grid tabular">
-                <div class="kv-row">
-                  <span class="kv-label">Model</span>
-                  <span id="audioModelName" class="kv-value mono">wav2vec 2.0 + AASIST</span>
-                </div>
-                <div class="kv-row">
-                  <span class="kv-label">Backend</span>
-                  <span id="audioModelStatus" class="kv-value audio-stat-value">Checking…</span>
-                </div>
-                <div class="kv-row">
-                  <span class="kv-label">Engine</span>
-                  <span id="audioDeviceStatus" class="kv-value audio-stat-value">—</span>
-                </div>
-                <div class="kv-row">
-                  <span class="kv-label">Source</span>
-                  <span id="audioEngineModeBadge" class="kv-value mono">Local Server</span>
-                </div>
-              </div>
-
-              <button id="btnPlaybackCapture" class="primary full" type="button">Analyze Tab Audio</button>
-              <div id="audioCurrentStatus" class="audio-current-status">
-                Ready for tab playback capture or manual upload.
-              </div>
-
-              <button id="goToAudioSettings" class="link-btn" type="button">Configure audio provider &amp; keys →</button>
-            </div>
-          </div>
-
-          <!-- VIDEO ANALYSE SUB-PANE -->
-          <div id="subVideo" class="sub-pane">
-            <div class="surface-block">
-              <div class="block-head">
-                <span class="mml-eyebrow">Video Forensics</span>
-                <span id="videoProviderState" class="pill muted">Not set</span>
-              </div>
-
-              <div class="field-group">
-                <label for="videoProviderSelect">Video Provider</label>
-                <select id="videoProviderSelect">
-                  <option value="bitmind">BitMind Video API</option>
-                  <option value="zerotrue">ZeroTrue Cloud API</option>
-                  <option value="frame_fallback">Frame Sampling (Active Image Provider)</option>
-                  <option value="custom_rest">Custom REST Connector</option>
-                </select>
-                <p id="bitmindVideoNotice" class="hint-text" style="display: none;"></p>
-              </div>
-
-              <div id="videoProviderWarning" class="warning-banner" style="display: none;">
-                <span id="videoProviderWarningText" class="warning-text">Video provider needs configuration.</span>
-                <button id="videoGoToSettings" class="warning-action" type="button">Settings</button>
-              </div>
-
-              <button id="btnOpenVideoSidepanel" class="primary full" type="button">Open Video in Side Panel ↗</button>
-            </div>
-
-            <div class="surface-block">
-              <div class="block-head">
-                <div>
-                  <div class="row-title">Auto-Scan Video</div>
-                  <div class="row-sub">Scan paused HTML5 video frames</div>
-                </div>
-                <span id="videoScanState" class="pill muted">Off</span>
-              </div>
-              <button id="toggleVideoScan" class="secondary full" type="button">Enable Video Auto-Scan</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- HISTORY TAB -->
-        <section id="tabHistory" class="tab-pane">
-          <div class="surface-block history-panel">
-            <div class="block-head">
-              <span class="mml-eyebrow">Recent Verdicts</span>
-              <button id="refreshHistory" class="icon-btn" type="button" title="Refresh history">Refresh</button>
-            </div>
-            <div id="popupHistoryList" class="history-list">
-              <p class="empty-note">Loading scan history…</p>
-            </div>
-            <button id="clearHistory" class="secondary full" type="button">Clear History</button>
-          </div>
-        </section>
-
-        <!-- SETTINGS TAB -->
-        <section id="tabSettings" class="tab-pane">
-          <div id="bitmindSettingsCard" class="surface-block">
-            <div class="block-head">
-              <div>
-                <span class="mml-eyebrow">BitMind API</span>
-                <div class="row-sub">Image &amp; video detection key</div>
-              </div>
-              <span id="keyState" class="pill muted">Missing</span>
-            </div>
-
-            <div class="input-group">
-              <input id="apiKey" type="password" placeholder="Paste BitMind API key" autocomplete="off" />
-              <button id="toggleBitmindKeyVisibility" class="eye-btn" type="button" title="Show/Hide key" aria-label="Show or hide BitMind API key">Show</button>
-            </div>
-
-            <div class="btn-row">
-              <button id="saveKey" class="primary flex-1" type="button">Save Key</button>
-              <button id="removeBitmindKey" class="secondary" type="button" title="Remove key">Remove</button>
-              <button id="testKey" class="secondary" type="button">Test</button>
-            </div>
-            <p id="keyMessage" class="message" aria-live="polite"></p>
-          </div>
-
-          <div id="zeroTrueSettingsCard" class="surface-block">
-            <div class="block-head">
-              <div>
-                <span class="mml-eyebrow">Audio Engine</span>
-                <div class="row-sub">Local backend or ZeroTrue Cloud API</div>
-              </div>
-              <span id="zeroTrueState" class="pill muted">Local</span>
-            </div>
-
-            <div class="field-group">
-              <label for="audioEngineSelect">Active Audio Engine</label>
-              <select id="audioEngineSelect">
-                <option value="local_server">Local CUDA Server (wav2vec + AASIST)</option>
-                <option value="cloud_zerotrue">ZeroTrue Online Cloud API</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="zeroTrueKeyInput">ZeroTrue API Key</label>
-              <div class="input-group">
-                <input id="zeroTrueKeyInput" type="password" placeholder="Paste ZeroTrue API key" autocomplete="off" />
-                <button id="toggleZeroTrueKeyVisibility" class="eye-btn" type="button" title="Show/Hide key" aria-label="Show or hide ZeroTrue API key">Show</button>
-              </div>
-            </div>
-
-            <div class="btn-row">
-              <button id="btnSaveZeroTrueKey" class="primary flex-1" type="button">Save Key</button>
-              <button id="btnRemoveZeroTrueKey" class="secondary" type="button" title="Remove key">Remove</button>
-              <button id="btnTestZeroTrueKey" class="secondary" type="button">Test</button>
-            </div>
-            <p id="zeroTrueKeyMsg" class="message" aria-live="polite"></p>
-          </div>
-
-          <div class="surface-block footer-block">
-            <button id="manageProviders" class="secondary full" type="button">All Providers &amp; REST Connectors ↗</button>
+          <div class="pane-actions">
+            <button id="manageProviders" class="secondary full" type="button">Open full settings</button>
+            <p class="hint-text">Set up the team server or a custom connector in full settings.</p>
           </div>
         </section>
       </div>
+
+      <!-- Streamlined Footer + Secondary Navigation (preserves .tab-nav.main-tabs DOM contract) -->
+      <footer class="popup-footer">
+        <div class="footer-top">
+          <nav class="tab-nav main-tabs" role="tablist" aria-label="Secondary views">
+            <button id="tabBtnAnalyse" class="tab-btn active" data-target="tabAnalyse" type="button" role="tab" aria-selected="true">Check</button>
+            <button id="tabBtnHistory" class="tab-btn" data-target="tabHistory" type="button" role="tab" aria-selected="false">Recent</button>
+            <button id="tabBtnSettings" class="tab-btn" data-target="tabSettings" type="button" role="tab" aria-selected="false">Settings</button>
+          </nav>
+        </div>
+        <span class="footer-cap">Right-click any image or video to check it.</span>
+      </footer>
     </div>
 
     <script src="popup.js"></script>
