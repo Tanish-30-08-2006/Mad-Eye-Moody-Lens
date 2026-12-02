@@ -42,6 +42,15 @@ def test_extension_origin_gets_cors_but_websites_do_not(client):
     assert "access-control-allow-origin" not in site.headers
 
 
+def test_cross_origin_sign_in_may_send_a_bearer_token(client):
+    """A frontend on another origin (e.g. Vercel calling Render) sends Authorization on /auth/me and /logout."""
+    ext = "chrome-extension://" + "a" * 32
+    pre = {"Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "Authorization"}
+    ok = client.options("/api/v1/auth/me", headers={"Origin": ext, **pre})
+    assert ok.status_code == 200
+    assert "authorization" in ok.headers["access-control-allow-headers"].lower()
+
+
 def test_is_silent_threshold(tmp_path):
     quiet, tone = tmp_path / "q.wav", tmp_path / "t.wav"
     sf.write(quiet, np.zeros(16000, dtype="float32"), 16000)

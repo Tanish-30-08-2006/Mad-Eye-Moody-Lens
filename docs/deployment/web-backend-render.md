@@ -51,7 +51,7 @@ Render deploys from GitHub or GitLab. The Blueprint needs, in the branch you dep
 | Variable | Services | Value |
 |---|---|---|
 | `MML_S3_ENDPOINT_URL`, `MML_S3_BUCKET`, `MML_S3_ACCESS_KEY`, `MML_S3_SECRET_KEY` | API and both workers (same values) | From step 1 |
-| `MML_CORS_ORIGINS` | API | JSON list. Leave blank for now and set it after the frontend deploy, e.g. `["https://mad-eye-moody-lens.vercel.app"]` |
+| `MML_CORS_ORIGINS` | API | JSON list. Leave blank when the Vercel frontend uses the `/api` rewrite (same origin, the default). Only for a cross-origin frontend: e.g. `["https://mad-eye-moody-lens.vercel.app"]` |
 | `MML_API_KEYS` | API | JSON list of keys for trusted clients, e.g. `["<64 random characters>"]` (generate with `openssl rand -hex 32`). Blank = no keys |
 | `MML_IMAGE_MODEL_REVISION`, `MML_AUDIO_MODEL_REVISION`, `MML_FACE_MODEL_SHA256` | Both workers | **Leave blank on the first deploy** (step 4 fills them) |
 | `TELEGRAM_BOT_TOKEN`, … | Bot | See the bot guide, or delete the bot block from `render.yaml` first |

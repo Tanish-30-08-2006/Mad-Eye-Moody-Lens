@@ -122,28 +122,6 @@ services:
       MML_API_BASE_URL: http://api:8000/api/v1
       MML_API_KEY: ${MML_BOT_API_KEY:-}
       BOT_ALLOWED_CHAT_IDS: ${BOT_ALLOWED_CHAT_IDS:-}
-      BOT_WEB_APP_URL: ${BOT_WEB_APP_URL:-}  # G3 "Full report" button target, e.g. http://localhost:8080
-    depends_on:
-      api: { condition: service_healthy }
-    mem_limit: 128m
-
-  # Optional (G4): docker compose -f docker-compose.prod.yml --profile discord up -d
-  # Built from the repository root: it reuses the Telegram bot's API client (telegram-bot/mml_bot).
-  discord-bot:
-    profiles: ["discord"]
-    build:
-      context: ..
-      dockerfile: discord-bot/Dockerfile
-    image: mml-discord-bot:latest
-    restart: unless-stopped
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
-      MML_API_BASE_URL: http://api:8000/api/v1
-      MML_API_KEY: ${MML_BOT_API_KEY:-}
-      BOT_WEB_APP_URL: ${BOT_WEB_APP_URL:-}
     depends_on:
       api: { condition: service_healthy }
     mem_limit: 128m

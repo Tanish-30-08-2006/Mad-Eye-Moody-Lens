@@ -32,7 +32,8 @@ services:
         value: true-client-ip
       - key: MML_METRICS_ENABLED
         value: "false"
-      # JSON list, e.g. ["https://mad-eye-moody-lens.vercel.app"]
+      # JSON list. Not needed when the Vercel frontend uses its /api rewrite (same origin).
+      # Cross-origin frontend only: e.g. ["https://mad-eye-moody-lens.vercel.app"]
       - key: MML_CORS_ORIGINS
         sync: false
       # JSON list of API keys for trusted clients (the Telegram bot), e.g. ["<long random key>"]
@@ -135,26 +136,6 @@ services:
       - key: MML_API_KEY
         sync: false
       - key: BOT_ALLOWED_CHAT_IDS
-        sync: false
-
-  # G4 Discord bot. Delete this block if you don't run it. Built from the repo root (it reuses
-  # the Telegram bot's API client).
-  - type: worker
-    name: mml-discord-bot
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    dockerContext: .
-    dockerfilePath: ./discord-bot/Dockerfile
-    envVars:
-      - key: DISCORD_BOT_TOKEN
-        sync: false
-      # https://<mml-api URL>/api/v1
-      - key: MML_API_BASE_URL
-        sync: false
-      - key: MML_API_KEY
-        sync: false
-      - key: BOT_WEB_APP_URL
         sync: false
 
   # ------------------------------------------- Redis-compatible broker + state

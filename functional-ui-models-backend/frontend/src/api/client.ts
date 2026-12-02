@@ -436,7 +436,7 @@ export interface DuplicateCompareResponse {
  * "" (empty) = same origin: the production build is served by nginx next to /api,
  * so calls go to relative /api/v1/... paths and no CORS is needed.
  */
-export const API_BASE: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? "";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
