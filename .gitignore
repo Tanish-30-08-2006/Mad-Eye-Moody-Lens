@@ -1,0 +1,10 @@
+# Generated files from tests and tooling, for every folder in the repo
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+node_modules/
+.DS_Store

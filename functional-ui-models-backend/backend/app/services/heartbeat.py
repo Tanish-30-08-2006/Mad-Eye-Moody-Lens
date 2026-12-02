@@ -13,7 +13,7 @@ import socket
 import threading
 import time
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -23,7 +23,8 @@ from app.detectors.registry import QUEUE_MODELS
 log = get_logger(__name__)
 
 MODEL_KEYS: tuple[str, ...] = ("image", "face", "audio", "video")
-MEDIA_TYPE = {"image": "image", "face": "face", "audio": "audio", "video": "video"}
+OPTIONAL_KEYS: tuple[str, ...] = ("aasist",)  # A6: listed only when a worker reports it
+MEDIA_TYPE = {"image": "image", "face": "face", "audio": "audio", "video": "video", "aasist": "audio"}
 
 
 def worker_id() -> str:
@@ -55,7 +56,7 @@ def live_workers() -> list[dict[str, Any]]:
     r = get_redis()
     out = []
     for key in r.scan_iter("worker:*", count=100):
-        raw = r.get(key)
+        raw = cast("str | None", r.get(key))  # sync client, decode_responses=True
         if raw:
             try:
                 out.append(json.loads(raw))
@@ -71,14 +72,33 @@ def models_view() -> list[dict[str, Any]]:
         "face": settings.face_model_id,
         "audio": settings.audio_model_id,
         "video": settings.face_model_id,  # composite over the face model
+        "aasist": "clovaai/aasist",
     }
     workers = live_workers()
     view = []
-    for key in MODEL_KEYS:
-        loaded = any(w.get("models", {}).get(key, {}).get("loaded") for w in workers)
-        reported = next((w["models"][key]["name"] for w in workers if key in w.get("models", {})), None)
-        view.append({"key": key, "name": reported or names[key], "media_type": MEDIA_TYPE[key], "loaded": bool(loaded)})
+    present = [k for k in OPTIONAL_KEYS if any(k in w.get("models", {}) for w in workers)]
+    for key in (*MODEL_KEYS, *present):
+        reports = [w["models"][key] for w in workers if key in w.get("models", {})]
+        report: dict[str, Any] = reports[0] if reports else {}
+        view.append(
+            {
+                "key": key,
+                "name": report.get("name") or names[key],
+                "media_type": MEDIA_TYPE[key],
+                # "loaded" keeps its original meaning for clients: a worker can serve it now
+                # (D3: a lazy model that hasn't failed counts; it loads on first use).
+                "loaded": any(servable(m) for m in reports),
+                "revision": report.get("revision"),
+                "resident": any(bool(m.get("loaded")) for m in reports),  # in memory right now
+                "lazy": any(bool(m.get("lazy")) for m in reports),
+            }
+        )
     return view
+
+
+def servable(model: dict[str, Any]) -> bool:
+    """In memory, or lazy and able to load (D3). Heartbeats from older workers lack the keys."""
+    return bool(model.get("loaded")) or (bool(model.get("lazy")) and not model.get("failed"))
 
 
 def ready_queues() -> dict[str, int]:
@@ -87,6 +107,6 @@ def ready_queues() -> dict[str, int]:
     for w in live_workers():
         models = w.get("models", {})
         for q in w.get("queues", []):
-            if q in counts and all(models.get(k, {}).get("loaded") for k in QUEUE_MODELS[q]):
+            if q in counts and all(servable(models.get(k, {})) for k in QUEUE_MODELS[q]):
                 counts[q] += 1
     return counts

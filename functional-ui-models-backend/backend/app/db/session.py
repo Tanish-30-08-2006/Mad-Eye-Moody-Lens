@@ -52,7 +52,8 @@ def set_engine(engine: Engine | None) -> None:
 def session_scope() -> Iterator[Session]:
     """Commit on success, roll back on error, always close."""
     get_engine()
-    assert _factory is not None
+    if _factory is None:  # not an assert: asserts vanish under python -O
+        raise RuntimeError("database session factory is not configured")
     session = _factory()
     try:
         yield session

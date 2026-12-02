@@ -71,6 +71,17 @@ class QueueFull(AnalysisError):
         super().__init__("The server is busy. Try again in a minute.", 503, {"Retry-After": "60"})
 
 
+class Shedding(AnalysisError):
+    """E8: the queue is busy; anonymous video waits so keyed clients keep working."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The server is busy with other videos. Try again in a minute, or use an image or audio file.",
+            503,
+            {"Retry-After": "60"},
+        )
+
+
 class AnalysisTimeout(AnalysisError):
     def __init__(self) -> None:
         super().__init__("The analysis took too long. Try a smaller file.", 504)
@@ -86,6 +97,11 @@ class NoExplanation(AnalysisError):
         super().__init__("No explanation is available for this analysis.", 404)
 
 
+class NoForensics(AnalysisError):
+    def __init__(self) -> None:
+        super().__init__("No forensic layers are available for this analysis.", 404)
+
+
 class Cancelled(AnalysisError):
     def __init__(self) -> None:
         super().__init__("Cancelled.", 409)
@@ -95,3 +111,11 @@ class Cancelled(AnalysisError):
 
 
 INTERNAL_ERROR_MESSAGE = "Internal error during analysis."
+
+
+# ------------------------------------------------------------------ API keys
+class InvalidApiKey(AnalysisError):
+    """A presented X-API-Key that is unknown or revoked: refused, never downgraded to anonymous."""
+
+    def __init__(self) -> None:
+        super().__init__("This API key is not valid or has been revoked.", 401)

@@ -23,7 +23,7 @@ def new_request_id() -> str:
 
 def configure_logging(level: str = "INFO", json_logs: bool = True) -> None:
     """Configure structlog + stdlib logging once per process."""
-    shared = [
+    shared: list[structlog.typing.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),

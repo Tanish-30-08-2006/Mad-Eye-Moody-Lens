@@ -14,14 +14,17 @@ from __future__ import annotations
 
 import datetime
 import time
+from collections.abc import Sequence
 
 if not hasattr(datetime, "UTC"):
     datetime.UTC = datetime.timezone.utc  # type: ignore[attr-defined]
 
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
@@ -29,6 +32,7 @@ from starlette.exceptions import HTTPException
 from app import __version__
 from app.api.auth_routes import auth_router
 from app.api.routes import router
+from app.core import tracing
 from app.core.auth import validate_jwt_secret_on_startup
 from app.core.config import settings
 from app.core.errors import INTERNAL_ERROR_MESSAGE, AnalysisError
@@ -56,6 +60,7 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
 
 def create_app() -> FastAPI:
     prod = settings.is_production
+    tracing.init_tracing("mml-api")  # no-op unless MML_OTEL_ENDPOINT is set
     app = FastAPI(
         title="Mad-Eye Moody Lens API",
         version=__version__,
@@ -87,15 +92,18 @@ def create_app() -> FastAPI:
         bind_context(request_id=rid[:64])
         t0 = time.perf_counter()
         status = 500
-        try:
-            response = await call_next(request)
-            status = response.status_code
-        finally:
-            route = request.scope.get("route")
-            label = getattr(route, "path", "unmatched")
-            HTTP_REQUESTS.labels(label, str(status)).inc()
-            HTTP_SECONDS.labels(label).observe(time.perf_counter() - t0)
-            request_id_var.reset(token)
+        # E7: one span per request; the route TEMPLATE is attached after routing, never the path.
+        with tracing.span("http.request", **{"http.request.method": request.method}) as sp:
+            try:
+                response = await call_next(request)
+                status = response.status_code
+            finally:
+                route = request.scope.get("route")
+                label = getattr(route, "path", "unmatched")
+                sp.set(**{"http.route": label, "http.response.status_code": status})
+                HTTP_REQUESTS.labels(label, str(status)).inc()
+                HTTP_SECONDS.labels(label).observe(time.perf_counter() - t0)
+                request_id_var.reset(token)
         response.headers["X-Request-ID"] = rid[:64]
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
@@ -109,6 +117,12 @@ def create_app() -> FastAPI:
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         # Keep the documented shape for framework errors (404 route, 405 method).
         return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # The contract's {"error"} shape for bad query/body values too (JSON bodies, query strings).
+        # Only the field and the rule are named, never the submitted value.
+        return JSONResponse({"error": validation_message(exc.errors())}, status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected(_: Request, exc: Exception) -> JSONResponse:
@@ -126,7 +140,21 @@ def create_app() -> FastAPI:
 
     app.include_router(router)
     app.include_router(auth_router)
+    from app.core.web_models import mount  # noqa: PLC0415
+
+    mount(app)  # F3: in-browser model files, only when an export is configured
     return app
+
+
+def validation_message(errors: Sequence[Any]) -> str:
+    """'Check <field>: <rule>.' for the first problem; plain enough to show verbatim."""
+    if not errors:
+        return "The request is not valid."
+    first = errors[0]
+    field = ".".join(str(p) for p in first.get("loc", ()) if p not in ("body", "query", "path"))
+    rule = str(first.get("msg", "invalid value")).rstrip(".")
+    rule = rule[0].lower() + rule[1:] if rule else "invalid value"
+    return f"Check {field}: {rule}." if field else f"The request body is not valid: {rule}."
 
 
 app = create_app()

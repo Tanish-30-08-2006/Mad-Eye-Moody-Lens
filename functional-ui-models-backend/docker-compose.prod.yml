@@ -27,6 +27,10 @@ x-backend: &backend
     - models:/models                     # HF + torch caches, filled by download_models
   security_opt:
     - no-new-privileges:true
+  # H2 (docs/security/threat-model.md §3): workers parse untrusted media with native code; the
+  # Python services run as uid 10001 on port 8000 and need no Linux capabilities at all.
+  cap_drop:
+    - ALL
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -52,6 +56,11 @@ services:
     volumes:
       - uploads:/data/uploads
       - models:/models
+      # F3: the in-browser image model (python -m scripts.export_onnx --only image --web data/web-models).
+      # Files only; empty or absent = the "check on my device" option stays hidden.
+      - ./data/web-models:/data/web-models:ro
+    environment:
+      MML_WEB_MODELS_DIR: /data/web-models
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -113,9 +122,60 @@ services:
       MML_API_BASE_URL: http://api:8000/api/v1
       MML_API_KEY: ${MML_BOT_API_KEY:-}
       BOT_ALLOWED_CHAT_IDS: ${BOT_ALLOWED_CHAT_IDS:-}
+      BOT_WEB_APP_URL: ${BOT_WEB_APP_URL:-}  # G3 "Full report" button target, e.g. http://localhost:8080
     depends_on:
       api: { condition: service_healthy }
     mem_limit: 128m
+
+  # Optional (G4): docker compose -f docker-compose.prod.yml --profile discord up -d
+  # Built from the repository root: it reuses the Telegram bot's API client (telegram-bot/mml_bot).
+  discord-bot:
+    profiles: ["discord"]
+    build:
+      context: ..
+      dockerfile: discord-bot/Dockerfile
+    image: mml-discord-bot:latest
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      MML_API_BASE_URL: http://api:8000/api/v1
+      MML_API_KEY: ${MML_BOT_API_KEY:-}
+      BOT_WEB_APP_URL: ${BOT_WEB_APP_URL:-}
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 128m
+
+  # ---- E7 observability (opt-in): docker compose --profile observability up -d
+  # Traces: set MML_OTEL_ENDPOINT=http://jaeger:4318 in .env; UI on http://127.0.0.1:16686.
+  # Metrics + alert rules (observability/alerts.yml): Prometheus on http://127.0.0.1:9090.
+  # RAM: about 350 MB together on the 8 GB laptop, so off by default.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"          # UI, laptop only
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"            # UI, laptop only
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
 
   postgres:
     image: postgres:16-alpine

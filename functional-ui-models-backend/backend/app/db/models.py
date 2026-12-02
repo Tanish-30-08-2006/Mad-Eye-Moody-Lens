@@ -1,6 +1,6 @@
 """PostgreSQL schema (design doc Section 7).
 
-Only results and job state are stored: never media, file names, EXIF or IPs.
+Only results, job state and sign-in accounts are stored: never media, file names, EXIF or IPs.
 JSON columns use JSONB on PostgreSQL and plain JSON elsewhere (SQLite in tests).
 Schema changes go through Alembic (``migrations/``).
 """
@@ -8,10 +8,10 @@ Schema changes go through Alembic (``migrations/``).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, Float, Integer, String, Text, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -38,6 +38,10 @@ class Analysis(Base):
     details: Mapped[dict] = mapped_column(JsonType, default=dict)
     model_versions: Mapped[dict] = mapped_column(JsonType, default=dict)
     explanation_count: Mapped[int] = mapped_column(Integer, default=0)
+    # migration 0002: derived findings only, never pixels, prompts or raw EXIF.
+    evidence: Mapped[list] = mapped_column(JsonType, default=list)
+    summary: Mapped[list] = mapped_column(JsonType, default=list)
+    forensics_count: Mapped[int] = mapped_column(Integer, default=0)  # layers under forensics/<id>/
     processing_ms: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -76,3 +80,39 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
+
+class DailyStat(Base):
+    """E6: one day's aggregate per media type . Counts only, no per-user rows."""
+
+    __tablename__ = "daily_stats"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(8), primary_key=True)
+    analyses: Mapped[int] = mapped_column(Integer, default=0)
+    likely_real: Mapped[int] = mapped_column(Integer, default=0)
+    uncertain: Mapped[int] = mapped_column(Integer, default=0)
+    likely_fake: Mapped[int] = mapped_column(Integer, default=0)
+    latency: Mapped[list] = mapped_column(JsonType, default=list)  # counts per LATENCY_EDGES_MS bucket
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class KnownFake(Base):
+    """E5: perceptual hashes of media an operator confirmed as manipulated.
+
+    Only PDQ hashes (256 bits each, which can't reconstruct the media), and only of confirmed
+    fakes. Uploads are hashed in memory to compare and the hash is discarded: never stored here.
+    """
+
+    __tablename__ = "known_fakes"
+    __table_args__ = (
+        CheckConstraint("media_type IN ('image','video')", name="ck_known_fakes_media_type"),
+        CheckConstraint("source IN ('import','upload')", name="ck_known_fakes_source"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(8))
+    hashes: Mapped[list] = mapped_column(JsonType)  # 64-char hex PDQ hashes (1 for images, frames for video)
+    label: Mapped[str] = mapped_column(String(120))  # operator's note shown with a match: no personal data
+    source: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

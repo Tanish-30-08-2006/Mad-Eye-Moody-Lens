@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.db.models import Analysis
 from app.db.session import session_scope
 from app.detectors.registry import get_registry
+from app.schemas import API_VERSION
 from tests.conftest import png_bytes, wav_bytes
 
 
@@ -71,9 +72,13 @@ def test_image_result_and_explanation(client, store_root):
     body = r.json()
     assert body["verdict"] == "likely_fake" and body["fake_probability"] == 0.9
     assert [s["task"] for s in body["scores"]] == ["ai_generated_image", "face_manipulation"]
-    assert body["details"] == {"faces_found": 1}
+    # The original key, plus the additive A5 keys (how the checks were combined, and whether they agree).
+    # evidence_skipped appears only where the optional evidence libraries (requirements-evidence.txt)
+    # are not installed, as in the CI job that installs requirements.txt alone.
+    details = {k: v for k, v in body["details"].items() if k != "evidence_skipped"}
+    assert details == {"faces_found": 1, "aggregation": "max", "models_agree": True}
     assert body["explanation_available"] is True
-    assert body["disclaimer"] and body["api_version"] == "1.1"
+    assert body["disclaimer"] and body["api_version"] == API_VERSION
     assert set(body["model_versions"]) == {"Organika/sdxl-detector", "Xicor9/efficientnet-b0-ffpp-c23"}
     assert _uploads_left(store_root) == []  # privacy: upload deleted after the task
 
@@ -91,6 +96,9 @@ def test_image_result_and_explanation(client, store_root):
 
 
 def test_image_without_face_has_no_explanation(client, monkeypatch):
+    # B1 adds whole-image maps from the Swin model; with those switched off the
+    # the original contract holds: no face, no explanation, 404 with the plain-language error.
+    monkeypatch.setattr(settings, "explain_image_model", False)
     monkeypatch.setattr(get_registry()["face"], "faces", False)
     body = client.post("/api/v1/analyze/image", files=_files("a.png", png_bytes(), "image/png")).json()
     assert body["details"]["faces_found"] == 0 and len(body["scores"]) == 1
@@ -130,7 +138,9 @@ def test_audio_windows(client, store_root):
     assert body["verdict"] == "likely_real"
     assert body["scores"][0]["task"] == "synthetic_speech"
     assert len(body["segments"]) == 3 and body["details"]["duration_s"] == 9.0
-    assert body["explanation_available"] is False
+    # B2: audio now has an occlusion explanation (GET /audio-explanation);
+    # with MML_AUDIO_SALIENCY=false it is False as before (tests/test_audio_explain.py).
+    assert body["explanation_available"] is True
     assert _uploads_left(store_root) == []
 
 

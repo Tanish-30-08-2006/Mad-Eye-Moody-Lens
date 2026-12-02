@@ -35,6 +35,12 @@ class VideoDetector(Detector):
     def load(self) -> None:
         self.face.ensure_loaded()
 
+    @property
+    def loaded(self) -> bool:
+        # A composite over the shared face instance: if D3 unloaded the face model, video isn't
+        # resident either (the next frame's face.ensure_loaded() reloads it).
+        return self._loaded and self.face.loaded
+
     def _sample_frames(self, path: str):  # type: ignore[no-untyped-def]
         import cv2  # noqa: PLC0415
         import numpy as np  # noqa: PLC0415
