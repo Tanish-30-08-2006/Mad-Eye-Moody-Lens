@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robustness · {{ r.target }}</title>
+<style>
+{% include "_style.css.j2" %}
+</style>
+</head>
+<body>
+<main>
+  <span class="label">Mad-Eye Moody Lens · robustness and adversarial suite (C3)</span>
+  <h1>{{ r.target }}{% if r.meta.dataset %} on {{ r.meta.dataset }}{% endif %}</h1>
+  <p class="note mono">{{ r.meta.generated }} · adapter {{ r.meta.adapter }} · model {{ r.meta.model or "–" }} · revision {{ r.meta.revision or "–" }}
+    {% if r.banded %}· bands ≤ {{ r.meta.band_low }} real / ≥ {{ r.meta.band_high }} fake{% endif %}</p>
+
+  <div class="grid" role="list">
+    <div class="kpi" role="listitem"><span class="label">Clean samples</span><b>{{ r.clean.n }}</b><span class="mono">{{ r.clean.n_real }} real · {{ r.clean.n_fake }} fake · {{ r.skipped }} skipped</span></div>
+    <div class="kpi" role="listitem"><span class="label">Clean ROC-AUC</span><b>{{ r.clean.auc | num }}</b></div>
+    <div class="kpi" role="listitem"><span class="label">Largest AUC drop</span><b>{{ r.worst_auc or "–" }}</b></div>
+    <div class="kpi" role="listitem"><span class="label">Least stable</span><b>{{ r.least_stable or "–" }}</b><span class="mono">largest mean |Δ score|</span></div>
+    <div class="kpi" role="listitem"><span class="label">Peak RSS</span><b>{{ r.peak_rss_mb | num(0) }} MB</b></div>
+  </div>
+
+  {% if r.rows %}
+  <h2>ROC-AUC per perturbation</h2>
+  <figure>{{ auc_svg | safe }}<figcaption>Bars are the AUC on the degraded copies; the dashed line is the clean AUC on the same samples. Red bars (also marked "drop" below) lost 0.05 or more.</figcaption></figure>
+
+  <h2>Robustness table</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Perturbation</th><th>family</th><th>n</th><th>lost</th><th>AUC clean</th><th>AUC</th><th>ΔAUC</th>
+      <th>mean |Δp|</th><th>p95 |Δp|</th><th>mean Δp fake</th><th>mean Δp real</th>
+      {% if r.banded %}<th>flips</th><th>evasion</th><th>new false alarms</th><th>uncertain</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in r.rows %}<tr>
+      <td title="{{ row.description }}">{{ row.perturbation }}</td><td>{{ row.family }}</td><td>{{ row.n }}</td>
+      <td title="{% for k, v in row.lost_reasons.items() %}{{ k }}: {{ v }} {% endfor %}">{{ row.lost }}</td>
+      <td>{{ row.auc_clean | num }}</td><td>{{ row.auc | num }}</td>
+      <td{% if row.delta_auc is not none and row.delta_auc <= -0.05 %} class="bad"{% endif %}>{{ row.delta_auc | signed }}{% if row.delta_auc is not none and row.delta_auc <= -0.05 %} drop{% endif %}</td>
+      <td>{{ row.mean_abs_delta | num }}</td><td>{{ row.p95_abs_delta | num }}</td>
+      <td>{{ row.mean_delta_fake | signed }}</td><td>{{ row.mean_delta_real | signed }}</td>
+      {% if r.banded %}<td>{{ row.flip_rate | pct }}</td>
+      <td>{{ row.evasion_rate | pct }} <span class="label">of {{ row.n_fake_caught_clean }}</span></td>
+      <td>{{ row.new_false_alarm_rate | pct }} <span class="label">of {{ row.n_real_clear_clean }}</span></td>
+      <td>{{ row.uncertain_rate | pct }}</td>{% endif %}
+    </tr>{% endfor %}
+    </tbody></table></div>
+  <p class="note">Δp is the score after the perturbation minus the clean score. A negative mean Δp on fakes means the degradation pushes fakes towards "real". That is how a re-shared deepfake slips through.
+    {% if r.banded %}<b>Evasion</b>: fakes called likely_fake when clean and no longer after. <b>New false alarms</b>: real files not flagged when clean and flagged after.{% endif %}
+    <b>Lost</b>: scored when clean but not after (hover for the reason, e.g. "no face" after a downscale).</p>
+  <p class="note">"-like" platform profiles approximate public observations (size caps, JPEG/x264 quality). The real pipelines are undocumented and change over time.</p>
+  {% endif %}
+
+  {% if r.not_applicable %}<p class="note mono">Not applicable to these samples: {{ r.not_applicable | join(", ") }}</p>{% endif %}
+
+  {% if r.adversarial %}
+  <h2>White-box attacks on the face model · report only</h2>
+  <p class="note">FGSM and PGD (L∞, ε in grey levels out of 255) on the 224×224 face crop the model actually sees, with full access to the weights. They show how little it takes to move a CNN's score. They are <b>never</b> part of the product, and a real attacker would also have to survive the face crop, the resize and any re-encoding.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Method</th><th>ε /255</th><th>steps</th><th>direction</th><th>crops</th><th>mean P(fake) clean</th><th>mean P(fake) attacked</th><th>success</th><th>max |δ| /255</th></tr></thead>
+    <tbody>
+    {% for row in r.adversarial.rows %}<tr><td>{{ row.method }}</td><td>{{ row.eps_255 | num(1) }}</td><td>{{ row.steps }}</td><td>{{ row.direction }}</td><td>{{ row.n }}</td>
+      <td>{{ row.mean_clean | num }}</td><td>{{ row.mean_attacked | num }}</td>
+      <td>{{ row.success_rate | pct }} <span class="label">of {{ row.n_eligible }}</span></td><td>{{ row.max_linf_255 | num(2) }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  <p class="note"><b>evade</b>: fake crops scored likely_fake, pushed below the fake band. <b>frame</b>: real crops not scored likely_fake, pushed into it. {{ r.adversarial.n_samples }} samples, {{ r.adversarial.skipped }} without a face.</p>
+  {% endif %}
+
+  {% if r.skip_reasons %}<h2>Skipped when clean</h2><p class="note mono">{% for k, v in r.skip_reasons.items() %}{{ k }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <p class="note">Every number is an estimate on this dataset only. Perturbations are deterministic (seeded per file name), so runs on the same data are directly comparable.</p>
+</main>
+</body>
+</html>

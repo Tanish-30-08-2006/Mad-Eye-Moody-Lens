@@ -1,0 +1,7 @@
+route,status,count
+/analyze/audio,200,84
+/analyze/image,200,255
+/analyze/video,202,21
+/health,200,59
+/jobs/{id},200,22
+/models,200,59
