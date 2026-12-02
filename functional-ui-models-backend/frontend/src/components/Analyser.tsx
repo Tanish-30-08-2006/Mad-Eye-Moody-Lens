@@ -217,76 +217,6 @@ export function Analyser({
         <div id="analyser-panel" role="tabpanel" aria-labelledby={`tab-${type}`}>
           <div className="analyser-shell">
             <div className="analyser-card">
-              <Dropzone
-                inputRef={fileInputRef}
-                accept={spec.accept}
-                disabled={busy}
-                ariaLabel={`Upload ${type} file`}
-                prompt={
-                  file
-                    ? `Selected: ${file.name} — choose another file to replace it.`
-                    : `Drop an image, audio clip or video here, or choose a file.`
-                }
-                hint={`${spec.label}: ${spec.formatsLabel} · max ${spec.maxMb} MB`}
-                onFilesSelected={(files) => choose(files[0])}
-              >
-                {file && url && (
-                  <figure className="analyser-preview" style={{ width: "100%" }}>
-                    {type === "image" && <img src={url} alt="Preview of the selected image" />}
-                    {type === "audio" && <audio src={url} controls preload="metadata" />}
-                    {type === "video" && <video src={url} controls muted preload="metadata" />}
-                    <figcaption className="analyser-preview__meta">
-                      <span>{file.name}</span>
-                      <span className="mono">{fmtSize(file.size)}</span>
-                    </figcaption>
-                  </figure>
-                )}
-
-                <div className="mml-dropzone__actions">
-                  <button
-                    type="button"
-                    className="mml-btn mml-btn--ghost mml-btn--sm"
-                    disabled={busy}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Icon width={16} height={16} />
-                    <span>{file ? "Change file" : "Choose file"}</span>
-                  </button>
-                </div>
-              </Dropzone>
-
-              {shownError && (
-                <div className="mml-alert mml-alert--error" role="alert">
-                  <strong>Could not analyse.</strong> {shownError}
-                </div>
-              )}
-
-              {!shownError && backendState === "offline" && !selectedExternalProfile && effectiveSelection !== "zerotrue" && (
-                <div className="mml-alert mml-alert--warning" role="status">
-                  <strong>Backend API offline.</strong> Start the FastAPI service on{" "}
-                  <span className="mono">http://localhost:8000</span> to run local media detection. Client-side
-                  forensic utilities and external browser APIs remain usable.
-                </div>
-              )}
-
-              {busy && (
-                <div className="analyser-status" aria-live="polite">
-                  <div className="analyser-status__row">
-                    <span>
-                      {selectedExternalProfile
-                        ? `Analysing externally with ${selectedExternalProfile.name}`
-                        : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
-                          ? "Analysing with ZeroTrue"
-                          : statusText(phase, type)}
-                    </span>
-                    {typeof progressValue === "number" && (
-                      <span className="mono">{Math.round(progressValue * 100)}%</span>
-                    )}
-                  </div>
-                  <ScanLine running value={progressValue} label="Analysis progress" />
-                </div>
-              )}
-
               {/* Unified per-modality model selector */}
               <div className="form-group">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -373,6 +303,76 @@ export function Analyser({
                 )}
               </div>
 
+              <Dropzone
+                inputRef={fileInputRef}
+                accept={spec.accept}
+                disabled={busy}
+                ariaLabel={`Upload ${type} file`}
+                prompt={
+                  file
+                    ? `Selected: ${file.name} — choose another file to replace it.`
+                    : `Drop an image, audio clip or video here, or choose a file.`
+                }
+                hint={`${spec.label}: ${spec.formatsLabel} · max ${spec.maxMb} MB`}
+                onFilesSelected={(files) => choose(files[0])}
+              >
+                {file && url && (
+                  <figure className="analyser-preview" style={{ width: "100%" }}>
+                    {type === "image" && <img src={url} alt="Preview of the selected image" />}
+                    {type === "audio" && <audio src={url} controls preload="metadata" />}
+                    {type === "video" && <video src={url} controls muted preload="metadata" />}
+                    <figcaption className="analyser-preview__meta">
+                      <span>{file.name}</span>
+                      <span className="mono">{fmtSize(file.size)}</span>
+                    </figcaption>
+                  </figure>
+                )}
+
+                <div className="mml-dropzone__actions">
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Icon width={16} height={16} />
+                    <span>{file ? "Change file" : "Choose file"}</span>
+                  </button>
+                </div>
+              </Dropzone>
+
+              {shownError && (
+                <div className="mml-alert mml-alert--error" role="alert">
+                  <strong>Could not analyse.</strong> {shownError}
+                </div>
+              )}
+
+              {!shownError && backendState === "offline" && !selectedExternalProfile && effectiveSelection !== "zerotrue" && (
+                <div className="mml-alert mml-alert--warning" role="status">
+                  <strong>Backend API offline.</strong> Start the FastAPI service on{" "}
+                  <span className="mono">http://localhost:8000</span> to run local media detection. Client-side
+                  forensic utilities and external browser APIs remain usable.
+                </div>
+              )}
+
+              {busy && (
+                <div className="analyser-status" aria-live="polite">
+                  <div className="analyser-status__row">
+                    <span>
+                      {selectedExternalProfile
+                        ? `Analysing externally with ${selectedExternalProfile.name}`
+                        : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
+                          ? "Analysing with ZeroTrue"
+                          : statusText(phase, type)}
+                    </span>
+                    {typeof progressValue === "number" && (
+                      <span className="mono">{Math.round(progressValue * 100)}%</span>
+                    )}
+                  </div>
+                  <ScanLine running value={progressValue} label="Analysis progress" />
+                </div>
+              )}
+
               <div className="analyser-actions">
                 <button
                   type="button"
@@ -395,6 +395,18 @@ export function Analyser({
                           : "Analyse"}
                   </span>
                 </button>
+                {file && !busy && (
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    onClick={() => {
+                      setFile(null);
+                      setLocalError(null);
+                    }}
+                  >
+                    Clear file
+                  </button>
+                )}
               </div>
             </div>
 
@@ -485,6 +497,70 @@ export function Analyser({
                 </>
               )}
             </aside>
+          </div>
+
+          <div className="analyser-benefits">
+            <div className="analyser-benefit">
+              <span className="label">Checks</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? `${selectedExternalProfile.name} (${selectedExternalProfile.providerName})`
+                  : type === "audio" && effectiveSelection === "zerotrue"
+                    ? "ZeroTrue Cloud Voice Detector"
+                    : spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? `Dispatches to ${externalHost}${selectedExternalProfile.modelId ? ` using model ${selectedExternalProfile.modelId}` : ""}.`
+                  : type === "image"
+                    ? "Face check runs only when a face is detected."
+                    : type === "video"
+                      ? "Audio check is skipped if the video has no sound."
+                      : effectiveSelection === "zerotrue"
+                        ? "Clips shorter than 0.5 s are rejected; evaluated via ZeroTrue API."
+                        : "Clips shorter than 0.5 s are rejected."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Output</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Timeline over extracted frames"
+                    : "External verdict & confidence"
+                  : type === "image"
+                    ? "Score per check"
+                    : type === "audio"
+                      ? effectiveSelection === "zerotrue"
+                        ? "Overall cloud score"
+                        : "Timeline per 4 s window"
+                      : `Timeline over ${VIDEO_FRAMES} frames`}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Normalized from your profile's JSON response mapping paths."
+                  : "Overall score is the highest individual check."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Speed</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Browser frame sampling"
+                    : "Direct API request"
+                  : spec.mode === "job"
+                    ? "Background job"
+                    : "Seconds"}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Sent directly from this browser; credentials never hit our server."
+                  : spec.mode === "job"
+                    ? "Video runs on the server while this page polls for progress."
+                    : "Returned in a single request."}
+              </p>
+            </div>
           </div>
         </div>
 

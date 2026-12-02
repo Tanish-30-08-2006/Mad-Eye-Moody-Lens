@@ -49,6 +49,17 @@
               <button id="imageGoToSettings" class="text-btn warn-link" type="button">Set up</button>
             </div>
 
+            <div class="field-group">
+              <label for="providerSelect">Detection service</label>
+              <select id="providerSelect">
+                <option value="bitmind">BitMind (Default)</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
+              </select>
+              <p id="providerNotice" class="hint-text" style="display: none;"></p>
+            </div>
+
             <div class="hero-action">
               <div class="title-block">
                 <h1 class="screen-title">Check this page's images.</h1>
@@ -74,17 +85,6 @@
               <summary>More options</summary>
               <div class="mml-disclosure-body">
                 <div class="field-group">
-                  <label for="providerSelect">Detection service</label>
-                  <select id="providerSelect">
-                    <option value="bitmind">BitMind (Default)</option>
-                    <option value="zerotrue">ZeroTrue</option>
-                    <option value="moodylens">Mad-Eye Moody Lens server</option>
-                    <option value="custom">Custom connector</option>
-                  </select>
-                  <p id="providerNotice" class="hint-text" style="display: none;"></p>
-                </div>
-
-                <div class="field-group">
                   <label for="thresholdSelect">Minimum image size</label>
                   <select id="thresholdSelect">
                     <option value="standard" selected>Standard</option>
@@ -100,6 +100,16 @@
 
           <!-- AUDIO SUB-PANE -->
           <div id="subAudio" class="sub-pane">
+            <div class="field-group">
+              <label for="audioProviderSelect">Audio service</label>
+              <select id="audioProviderSelect">
+                <option value="auto">Automatic (this computer first, then cloud)</option>
+                <option value="zerotrue">ZeroTrue cloud service</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="local">On this computer only (127.0.0.1:8765)</option>
+              </select>
+            </div>
+
             <div class="hero-action">
               <div class="title-block">
                 <h1 class="screen-title">Check this tab's audio.</h1>
@@ -157,6 +167,20 @@
               <button id="videoGoToSettings" class="text-btn warn-link" type="button">Set up</button>
             </div>
 
+            <div class="field-group">
+              <div class="field-top">
+                <label for="videoProviderSelect">Video service</label>
+                <span id="videoProviderState" class="pill muted">Not set</span>
+              </div>
+              <select id="videoProviderSelect">
+                <option value="bitmind">BitMind</option>
+                <option value="zerotrue">ZeroTrue</option>
+                <option value="moodylens">Mad-Eye Moody Lens server</option>
+                <option value="custom">Custom connector</option>
+              </select>
+              <p id="bitmindVideoNotice" class="hint-text" style="display: none;">Supports direct video links and social posts.</p>
+            </div>
+
             <div class="hero-action">
               <div class="title-block">
                 <h1 class="screen-title">Check a video.</h1>
@@ -181,19 +205,6 @@
             <details class="mml-disclosure">
               <summary>More options</summary>
               <div class="mml-disclosure-body">
-                <div class="field-group">
-                  <div class="field-top">
-                    <label for="videoProviderSelect">Video service</label>
-                    <span id="videoProviderState" class="pill muted">Not set</span>
-                  </div>
-                  <select id="videoProviderSelect">
-                    <option value="bitmind">BitMind</option>
-                    <option value="zerotrue">ZeroTrue</option>
-                    <option value="moodylens">Mad-Eye Moody Lens server</option>
-                    <option value="custom">Custom connector</option>
-                  </select>
-                  <p id="bitmindVideoNotice" class="hint-text" style="display: none;">Supports direct video links and social posts.</p>
-                </div>
                 <p class="hint-text">You can also right-click any video on a webpage and choose Analyze video.</p>
               </div>
             </details>
@@ -232,7 +243,10 @@
                   <span id="keyState" class="pill muted">Not configured</span>
                 </summary>
                 <div class="conn-body">
-                  <label for="apiKey">API key</label>
+                  <div class="field-top">
+                    <label for="apiKey">API key</label>
+                    <a href="https://app.bitmind.ai/api" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                  </div>
                   <div class="input-group">
                     <input id="apiKey" type="password" placeholder="Paste your BitMind API key" autocomplete="off" />
                     <button id="toggleBitmindKeyVisibility" class="eye-btn" type="button" aria-label="Show or hide BitMind API key">Show</button>
@@ -264,7 +278,10 @@
                     </select>
                   </div>
                   <div class="field-group">
-                    <label for="zeroTrueKeyInput">ZeroTrue API key</label>
+                    <div class="field-top">
+                      <label for="zeroTrueKeyInput">ZeroTrue API key</label>
+                      <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key &#x2197;</a>
+                    </div>
                     <div class="input-group">
                       <input id="zeroTrueKeyInput" type="password" placeholder="Paste your ZeroTrue API key" autocomplete="off" />
                       <button id="toggleZeroTrueKeyVisibility" class="eye-btn" type="button" aria-label="Show or hide ZeroTrue API key">Show</button>

@@ -270,9 +270,22 @@ function handleInferenceResult(result) {
 // ---------------------------------------------------------------------------
 // Broadcast current status to any open extension UI
 // ---------------------------------------------------------------------------
+let _cachedConfigState = {
+  audioEngineMode: "auto",
+  zeroTrueConfigured: false,
+  moodyLensConfigured: false,
+  customAudioConfigured: false,
+  audioProfileName: null,
+  audioProfileModelId: null,
+  audioProfileProviderName: null,
+};
+
 function broadcastStatus(extra = {}) {
-  const status = buildStatusPayload(extra);
+  const status = buildStatusPayload({ ..._cachedConfigState, ...extra });
   chrome.runtime.sendMessage({ type: "AUDIO_STATUS_UPDATE", status }).catch(() => {});
+  getStatus(false).then(full => {
+    chrome.runtime.sendMessage({ type: "AUDIO_STATUS_UPDATE", status: { ...full, ...extra } }).catch(() => {});
+  }).catch(() => {});
 }
 
 function buildStatusPayload(extra = {}) {
@@ -415,11 +428,11 @@ export async function stopMonitoring() {
   return { ok: true };
 }
 
-export async function getStatus() {
+export async function getStatus(allowConnect = true) {
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = cfg.audioEngineMode || "auto";
   // Proactively ensure WebSocket is connected to local model service if using auto or local
-  if (mode === "auto" || mode === "local") {
+  if (allowConnect && (mode === "auto" || mode === "local")) {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
     }
@@ -441,15 +454,19 @@ export async function getStatus() {
       customAudioUsable = await chrome.permissions.contains({ origins: [origin] });
     } catch {}
   }
-  return buildStatusPayload({
+  _cachedConfigState = {
     audioEngineMode: mode,
     zeroTrueConfigured: Boolean(cfg.zeroTrueApiKey),
     moodyLensConfigured: await MoodyLens.serverIsUsable(await MoodyLens.getServerConfig()),
     customAudioConfigured: Boolean(activeCustom && activeCustom.enabled !== false),
     customAudioUsable,
+    audioProfileName: activeCustom ? (activeCustom.name || activeCustom.providerName) : null,
+    audioProfileModelId: activeCustom ? (activeCustom.modelId || null) : null,
+    audioProfileProviderName: activeCustom ? activeCustom.providerName : null,
     customAudioName: activeCustom ? (activeCustom.name || activeCustom.providerName) : null,
     customAudioProviderName: activeCustom ? activeCustom.providerName : null,
-  });
+  };
+  return buildStatusPayload(_cachedConfigState);
 }
 
 export function isMonitoringTab(tabId) {

@@ -158,9 +158,13 @@ $("videoGoToSettings")?.addEventListener("click", () => {
   switchToMainTab("tabSettings");
 });
 
+let refreshSeq = 0;
+
 async function refresh() {
+  const seq = ++refreshSeq;
   const status = await send({ type: "GET_PUBLIC_STATUS" });
   if (status?.error) throw new Error(status.error);
+  if (seq !== refreshSeq) return;
 
   const active = status.activeProvider || "bitmind";
   populateSelectOptions(
@@ -544,7 +548,7 @@ function renderAudioStatus(status) {
       modeBadge.textContent = "Moody Lens Server";
       modeBadge.className = "audio-stat-value good";
     } else if (typeof mode === "string" && mode.startsWith("profile:")) {
-      modeBadge.textContent = status.audioProfileName || "Custom REST";
+      modeBadge.textContent = status.audioProfileName || status.customAudioName || "Custom REST";
       modeBadge.className = "audio-stat-value good";
     } else {
       modeBadge.textContent = "Auto";
@@ -554,8 +558,8 @@ function renderAudioStatus(status) {
 
   // Model status & Device
   if (typeof mode === "string" && (mode.startsWith("profile:") || mode === "custom")) {
-    if ($("audioModelName")) $("audioModelName").textContent = status.audioProfileModelId || status.audioProfileName || "Custom Audio Model";
-    if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = `CLOUD (${status.audioProfileProviderName || "Custom API"})`;
+    if ($("audioModelName")) $("audioModelName").textContent = status.audioProfileModelId || status.audioProfileName || status.customAudioName || "Custom Audio Model";
+    if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = `CLOUD (${status.audioProfileProviderName || status.customAudioProviderName || "Custom API"})`;
     if (status.customAudioConfigured) {
       $("audioModelStatus").textContent = "READY";
       $("audioModelStatus").className = "audio-stat-value good";
@@ -682,17 +686,44 @@ async function initZeroTrueConfig() {
 }
 
 $("audioProviderSelect")?.addEventListener("change", async () => {
-  const mode = $("audioProviderSelect").value;
-  await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
-  await refreshAudio();
-  await refresh();
+  const selectEl = $("audioProviderSelect");
+  const mode = selectEl.value;
+  ++refreshSeq;
+  selectEl.disabled = true;
+  try {
+    const res = await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
+    if (!res?.ok) {
+      const statusEl = $("audioCurrentStatus");
+      if (statusEl) {
+        statusEl.textContent = res?.error || "Could not switch audio service.";
+        statusEl.className = "audio-current-status audio-status-err";
+        statusEl.style.display = "block";
+      }
+    }
+    await refreshAudio();
+    await refresh();
+  } finally {
+    selectEl.disabled = false;
+  }
 });
 
 $("audioEngineSelect")?.addEventListener("change", async () => {
-  const mode = $("audioEngineSelect").value;
-  await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
-  await refreshAudio();
-  await refresh();
+  const selectEl = $("audioEngineSelect");
+  const mode = selectEl.value;
+  ++refreshSeq;
+  selectEl.disabled = true;
+  try {
+    const res = await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
+    if (!res?.ok && $("zeroTrueKeyMsg")) {
+      $("zeroTrueKeyMsg").style.display = "block";
+      $("zeroTrueKeyMsg").className = "message error";
+      $("zeroTrueKeyMsg").textContent = res?.error || "Could not switch audio engine.";
+    }
+    await refreshAudio();
+    await refresh();
+  } finally {
+    selectEl.disabled = false;
+  }
 });
 
 $("btnSaveZeroTrueKey")?.addEventListener("click", async () => {

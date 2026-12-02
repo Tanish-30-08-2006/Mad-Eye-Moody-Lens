@@ -2617,6 +2617,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       if (message.engineMode) toSave.audioEngineMode = message.engineMode;
       await serializedStorageUpdate(() => chrome.storage.local.set(toSave));
+      await getAudioStatus().catch(() => {});
       await broadcastScannerSettings();
       return { ok: true, state: zeroTrueVerificationState };
     })().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));

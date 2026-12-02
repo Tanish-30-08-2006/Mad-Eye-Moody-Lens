@@ -641,6 +641,22 @@ export function ExternalProviderModal({
                   </div>
                 </div>
 
+                {form.transport === "binary" && (
+                  <div className="form-group">
+                    <label className="label" htmlFor="prov-modelheader">
+                      Model Header (Raw Binary Only)
+                    </label>
+                    <input
+                      id="prov-modelheader"
+                      className="form-input mono"
+                      type="text"
+                      placeholder="X-Model-ID"
+                      value={form.modelHeaderName}
+                      onChange={(e) => setField("modelHeaderName", e.target.value)}
+                    />
+                  </div>
+                )}
+
                 <div className="form-row">
                   <div className="form-group">
                     <label className="label" htmlFor="path-isai">
