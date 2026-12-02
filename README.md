@@ -10,7 +10,7 @@
 [![Manifest V3](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#12-license)
 
-Mad-Eye Moody Lens is an automated digital forensics tool for detecting deepfakes and AI-generated media. It screens images, audio tracks, and video clips for facial manipulation, speech synthesis, and synthetic generation artifacts. Designed to run on standard multi-core CPUs without requiring dedicated GPU infrastructure, it offloads heavy neural network inference to background Celery workers and processes privacy-sensitive forensic utilities entirely inside the client browser.
+Mad-Eye Moody Lens is a multi-modal deepfake detection and digital forensics web application for images, audio, and video. It runs neural network inference on CPU workers via Celery and handles lightweight forensic utilities directly in the browser.
 
 ---
 
@@ -34,17 +34,14 @@ Mad-Eye Moody Lens is an automated digital forensics tool for detecting deepfake
 
 ## 1. Overview
 
-Online platforms face an increasing volume of synthetic images, cloned voices, and manipulated videos. Mad-Eye Moody Lens addresses this challenge with a modular analysis pipeline that balances detection depth with operational practicality.
-
-The system uses pre-trained foundation models rather than custom-trained classifiers:
-- **Image analysis** combines a Swin Transformer (`Organika/sdxl-detector`) for global diffusion footprints with an EfficientNet-B0 CNN (`Xicor9/efficientnet-b0-ffpp-c23`) for facial manipulation, generating Grad-CAM heatmaps to highlight suspicious facial regions.
-- **Audio analysis** inspects 16 kHz speech recordings with Wav2Vec2 (`MelodyMachine/Deepfake-audio-detection-V2`) using sliding acoustic windows.
-- **Video analysis** samples 24 frames across the duration, scoring faces and the soundtrack asynchronously.
+Mad-Eye Moody Lens pairs pre-trained detection models with client-side forensic tools in a single interface:
+- **Image analysis** combines a Swin Transformer for whole-image artifacts with an EfficientNet-B0 face detector and Grad-CAM heatmaps.
+- **Audio analysis** inspects 16 kHz audio clips in short windows using Wav2Vec2.
+- **Video analysis** samples 24 frames across each clip to score faces and the audio track in the background.
 
 ### Access Model
-The platform supports two access paths:
-1. **Public Forensic Triage:** Unauthenticated users can submit media directly for immediate analysis without creating accounts or supplying credentials.
-2. **Authenticated Operations:** When configured, Google OAuth 2.0 with signed JSON Web Tokens (JWT) and Role-Based Access Control (RBAC) manages authenticated roles (`analyst`, `admin`) for administrative actions and audit logging.
+- **Public Access:** Users can analyse media directly without creating an account.
+- **Authenticated Roles:** When configured, Google OAuth 2.0 and JWTs enable `analyst` and `admin` roles for administrative routes and audit logs.
 
 ---
 
@@ -52,21 +49,22 @@ The platform supports two access paths:
 
 | Feature | Target Media | Processing Model | Scope & Output |
 | :--- | :--- | :--- | :--- |
-| **Image Deepfake Detection** | JPEG, PNG, WebP (up to 10 MB) | Synchronous HTTP | Swin Transformer + face crops with Grad-CAM visual heatmaps. |
-| **Video Deepfake Detection** | MP4, WebM, MOV (up to 100 MB) | Asynchronous Task | 24 sampled frames, facial scoring, soundtrack evaluation, polling API. |
-| **Audio Deepfake Detection** | WAV, MP3, AAC, FLAC (up to 25 MB) | Synchronous HTTP | 4.0-second sliding windows with Wav2Vec2 spectral scoring. |
-| **Duplicate Image Detection** | Image pairs or batches (up to 20) | Sync & Async | 64-bit DCT perceptual hashing (pHash) and SHA-256 with PDF export. |
-| **SHA-256 Integrity Suite** | Any file format | Client-Side (Browser) | Web Crypto API hashing, side-by-side comparison, JSON manifest export. |
-| **EXIF Metadata Viewer** | JPEG, TIFF | Client-Side (Browser) | Parses camera tags, exposure settings, GPS coordinates, and JSON export. |
-| **Chrome Extension (MV3)** | Webpage images, audio & videos | Client-Side & Background | Multi-provider/multi-model selector (BitMind, ZeroTrue, Moody Lens, Custom REST profiles) across Image, Audio, and Video. |
-| **Multi-Model External API Registry** | Image, Audio & Video | Direct Client Dispatch | Per-modality external model profiles with direct-video or extracted-frame video analysis, connection testing, and history preservation. |
-| **Telegram Forensics Bot** | Photos, audio clips, videos | Client / Webhook | Thin client forwarding media to backend endpoints with Markdown summaries. |
+| **Image Deepfake Detection** | JPEG, PNG, WebP (up to 10 MB) | Synchronous HTTP | Classifies whole images and face crops with Grad-CAM heatmaps. |
+| **Video Deepfake Detection** | MP4, WebM, MOV (up to 100 MB) | Asynchronous Task | Samples 24 frames to score faces and the audio track. |
+| **Audio Deepfake Detection** | WAV, MP3, AAC, FLAC (up to 25 MB) | Synchronous HTTP | Scores speech clips across 4.0-second windows. |
+| **Duplicate Image Detection** | 2 to 20 images (JPEG, PNG, WebP) | Backend (Synchronous HTTP) | Groups exact duplicates (SHA-256), compares similar images (pHash), and exports PDF reports. |
+| **SHA-256 Integrity Suite** | Any file format | Client-Side (Browser) | Computes SHA-256 hashes, compares files, and exports JSON manifests. |
+| **EXIF Metadata Viewer** | JPEG, TIFF | Client-Side (Browser) | Reads camera, exposure, and GPS tags with JSON export. |
+| **File Signature Analyzer** | Any file format | Client-Side (Browser) | Checks magic bytes against file extension and MIME type to flag mismatches, unknown formats, or header issues. |
+| **Hex Viewer** | Any file format (read-only) | Client-Side (Browser) | Inspects hex and ASCII bytes with offsets, navigation, search, selection, and signature highlighting. |
+| **Chrome Extension (MV3)** | Webpage images & tab audio | Client-Side & Background | Scans page images via context menu, captures tab audio, and tracks history. |
+| **Telegram Forensics Bot** | Photos, audio clips, videos | Client / Webhook | Forwards media to the backend API and returns analysis summaries. |
 
 ---
 
 ## 3. System Architecture
 
-The architecture separates user-facing HTTP handling from resource-intensive machine learning workloads:
+The backend separates HTTP handling from CPU-heavy ML inference workers:
 
 ```mermaid
 flowchart TD
@@ -116,11 +114,13 @@ flowchart TD
     Beat --> Redis
 ```
 
-1. **Client Tier:** React 18 single-page application, Chrome extension, and Telegram bot.
-2. **Ingress Gateway:** Nginx terminates external traffic on port 8080, serving static web assets and proxying `/api/` calls to FastAPI on port 8000.
-3. **Queue & Broker:** Redis 7 manages task queues (`inference.fast`, `inference.video`, `maintenance`), task heartbeats, and rate-limiting counters.
-4. **Worker Pool:** Celery workers run PyTorch inference under strict thread limits (`MML_TORCH_THREADS=4`) to prevent CPU starvation.
-5. **Storage Layer:** PostgreSQL (or local SQLite) stores job records and analysis scores. Ephemeral uploads reside on disk until processing finishes.
+1. **Client Tier:** React 18 web app, Chrome extension, and Telegram bot. SHA-256 Integrity Suite, EXIF Metadata Viewer, File Signature Analyzer, and Hex Viewer run locally in the browser without uploading files.
+2. **Ingress Gateway:** Nginx serves the web frontend on port 8080 and proxies `/api/` calls to FastAPI on port 8000.
+3. **Queue & Broker:** Redis 7 handles task queues (`inference.fast`, `inference.video`, `maintenance`), worker heartbeats, and rate limits.
+4. **Worker Pool:** Celery workers run PyTorch inference with `MML_TORCH_THREADS=4` to prevent CPU starvation.
+5. **Storage Layer:** PostgreSQL (or SQLite) stores job records and scores, while deepfake uploads stay on disk only during processing.
+
+Media deepfake analysis and Duplicate Image Detection run on the backend—Duplicate Image Detection compares uploaded image batches in backend memory rather than in the browser.
 
 ---
 
@@ -134,7 +134,7 @@ flowchart TD
 | **Task Queue** | Celery 5.4, Redis 7 | Distributed job execution, worker scheduling, live progress |
 | **Persistence** | PostgreSQL 16 / SQLite, SQLAlchemy, Alembic | Relational storage for analysis results and migration tracking |
 | **Frontend UI** | React 18, TypeScript, Vite, TailwindCSS | Single-page application, interactive views, heatmap overlays |
-| **Client Forensics** | Web Crypto API, jsPDF, ArrayBuffer parsing | Browser-local SHA-256 calculation and EXIF tag extraction |
+| **Client Forensics** | Web Crypto API, jsPDF, File & ArrayBuffer APIs | Browser-local SHA-256 hashing, EXIF parsing, binary signature analysis, hex inspection, and PDF export |
 | **Client Integrations** | Chrome Manifest V3, python-telegram-bot | Browser extension and Telegram chat interfaces |
 
 ---
@@ -311,12 +311,13 @@ node --test tests/*.test.mjs backend/tests/*.test.mjs
 
 ## 9. Security and Privacy
 
-- **Ephemeral File Lifecycles:** Uploaded images, audio, and video files are written to disk under randomized UUID filenames. Celery worker tasks remove local upload files inside structured `finally` blocks upon completion or failure.
-- **Hourly Orphan Sweeps:** An hourly Celery Beat task (`mml.purge_expired`) purges orphaned files older than 1 hour left behind by unexpected worker termination.
-- **Database Retention:** Numerical model scores, aggregate verdicts, and base64 heatmap thumbnails persist in PostgreSQL for review until purged by the retention window (`MML_RESULT_RETENTION_DAYS`, default 7 days).
-- **Client-Side Processing:** The SHA-256 Integrity Suite and EXIF Metadata Viewer execute entirely inside browser memory using the Web Crypto API and local ArrayBuffer readers. Files evaluated in these tools are never transmitted to the backend.
-- **Access Control:** Public forensic triage routes operate without credentials. Where enabled, Google OAuth 2.0 with signed JWTs enforces role-based authorization for administrative access.
-- **Redacted Logging:** Application logs record request IDs, timestamps, and stage execution latencies; file contents and media byte streams are excluded from log outputs.
+- **Temporary Uploads:** Uploaded media for deepfake analysis is written under UUID filenames and deleted by Celery tasks when processing finishes or fails.
+- **Orphan Cleanup:** An hourly Celery Beat job (`mml.purge_expired`) removes leftover upload files older than 1 hour.
+- **Database Retention:** Scores, verdicts, and base64 heatmap thumbnails remain in the database until purged after `MML_RESULT_RETENTION_DAYS` (default 7 days).
+- **Client-Side Utilities:** SHA-256 Integrity Suite, EXIF Metadata Viewer, File Signature Analyzer, and Hex Viewer process files in browser memory without uploading them; the Hex Viewer is read-only and never modifies original files.
+- **Duplicate Comparison:** Duplicate Image Detection uploads selected batches to the backend API, comparing hashes in memory without saving files or results to disk or the database.
+- **Access Control:** Public analysis endpoints work without an account; when configured, Google OAuth 2.0 and JWTs handle role-based access for admin routes.
+- **Logging:** Logs record request IDs, timestamps, and stage timings without storing file contents or media bytes.
 
 ---
 
@@ -352,3 +353,5 @@ Distributed under the MIT License.
 - [Browser Extension Guide](Browser_Extension/README.md): Chrome Manifest V3 configuration, offscreen audio capture, and side panel usage.
 - [Telegram Bot Guide](telegram-bot/README.md): Telegram bot registration, configuration, and command reference.
 - [Coding Standards & Invariants](CLAUDE.md): Repository coding conventions, architectural invariants, and style guidelines.
+- [File Signature Analyzer Guide](functional-ui-models-backend/frontend/src/features/forensic-utilities/file-signature-analyzer/README.md): Magic-byte identification, extension/MIME mismatch checks, and Hex Viewer handoff.
+- [Hex Viewer Guide](functional-ui-models-backend/frontend/src/features/forensic-utilities/hex-viewer/README.md): Read-only hexadecimal and ASCII inspection, navigation, binary search, and signature highlighting.
