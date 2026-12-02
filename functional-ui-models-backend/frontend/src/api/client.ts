@@ -547,6 +547,16 @@ export const analyzeUrl = (body: UrlRequest) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+/**
+ * E4: up to Features.batch_max files in one request (repeated "file" field), 202 with every
+ * item's job. Follow it with getBatch(); items[].index is the file's position (no names kept).
+ */
+export function analyzeBatch(files: File[]): Promise<BatchStatus> {
+  const form = new FormData();
+  for (const f of files) form.append("file", f);
+  return getJson<BatchStatus>("/api/v1/analyze/batch", { method: "POST", body: form });
+}
+export const getBatch = (id: string) => getJson<BatchStatus>(`/api/v1/batches/${encodeURIComponent(id)}`);
 export const health = () => getJson<{ status: string }>("/api/v1/health");
 
 /**
