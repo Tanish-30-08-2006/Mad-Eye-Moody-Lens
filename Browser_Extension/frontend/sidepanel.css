@@ -925,6 +925,47 @@ input::placeholder {
   color: var(--ink-soft) !important;
 }
 
+.audio-workbench {
+  border-top: 1px solid var(--hairline);
+  margin-top: 16px;
+  padding-top: 14px;
+  min-width: 0;
+}
+
+.audio-workbench h3 {
+  margin: 0 0 4px;
+  font: 700 14px var(--font-display);
+}
+
+.audio-plots {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.audio-plot-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font: 500 11px var(--font-mono);
+}
+
+.audio-plot-label span {
+  color: var(--ink-soft);
+}
+
+.audio-plots canvas {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--paper-soft);
+}
+
+#audioWaveform { height: 64px; }
+#audioSpectrogram { height: 112px; background: var(--ink); }
+
 .audio-report-explanation {
   display: flex;
   flex-direction: column;

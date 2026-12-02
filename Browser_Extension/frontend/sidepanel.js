@@ -754,6 +754,7 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 function clearAudioReport() {
   currentAudioUpload?.controller.abort();
   currentAudioUpload = null;
+  $("audioAcousticEvidence").hidden = true;
   const reportCard = $("audioReportCard");
   const banner = $("audioForensicStatusBanner");
   if (reportCard) reportCard.style.display = "none";
@@ -820,6 +821,7 @@ const audioVerdictStyles = {
 
 async function renderCompleteAudioReport(rep, upload = null) {
   const { audioReportView, formatAudioScore, SAMPLE_RATE } = await import("./audio/audio-report.mjs");
+  const plots = upload && await import("./audio/audio-plots.mjs");
   if (upload !== currentAudioUpload) return;
   const view = audioReportView(rep, upload?.pcm);
   const [tone, icon] = audioVerdictStyles[view.label];
@@ -854,6 +856,11 @@ async function renderCompleteAudioReport(rep, upload = null) {
     incidents.append(line);
   }
   $("audioReportCard").style.display = "block";
+  if (upload) {
+    const evidence = $("audioAcousticEvidence");
+    evidence.hidden = false;
+    plots.mountAudioPlots(evidence, upload.pcm, upload.controller.signal).setRange({ start: 0, end: upload.pcm.length });
+  }
 }
 
 async function processSharedAudioFile(file) {

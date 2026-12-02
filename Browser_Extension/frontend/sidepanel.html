@@ -230,6 +230,19 @@
                   </div>
                 </div>
 
+                <section id="audioAcousticEvidence" class="audio-workbench" aria-labelledby="audioEvidenceHeading" hidden>
+                  <h3 id="audioEvidenceHeading">Acoustic Evidence</h3>
+                  <p class="hint">Analysed signal · channel 1 (first channel) · 16 kHz</p>
+                  <div class="audio-plots">
+                    <div class="audio-plot-label">Waveform <span>Peak amplitude</span></div>
+                    <canvas id="audioWaveform" aria-label="Min and max amplitudes over time" role="img"></canvas>
+                    <div class="audio-plot-label">Spectrogram <span>8 kHz at top · 0 Hz at bottom</span></div>
+                    <canvas id="audioSpectrogram" aria-label="Frequency magnitude over time, from 0 to 8 kilohertz" role="img"></canvas>
+                  </div>
+                  <p id="audioPlotsStatus" class="hint mono" role="status"></p>
+                  <p class="hint">The spectrogram shows signal magnitude. Detector scores are shown separately.</p>
+                </section>
+
                 <div class="audio-report-explanation">
                   <h3>Forensic Assessment</h3>
                   <p id="reportExplanationText" class="explanation"></p>
