@@ -21,6 +21,7 @@
   "cleanTempDir": true,
   "files": [
     "Browser_Extension/**/*",
+    "docs/06-testing/mutation-testing/extension-tests/*.test.mjs",
     "functional-ui-models-backend/frontend/**/*",
     "!**/node_modules/**/*",
     "!**/reports/**/*",
@@ -38,6 +39,7 @@
   ],
   "tap": {
     "testFiles": [
+      "docs/06-testing/mutation-testing/extension-tests/*-mutation.test.mjs",
       "Browser_Extension/backend/tests/*.test.mjs",
       "Browser_Extension/tests/*.test.cjs",
       "functional-ui-models-backend/frontend/tests/*.test.mjs"

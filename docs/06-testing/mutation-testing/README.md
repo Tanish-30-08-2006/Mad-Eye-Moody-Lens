@@ -60,10 +60,10 @@ The extension uses one test file per subsystem so each Stryker batch can select 
 
 | Extension test file | What it checks |
 | --- | --- |
-| [Audio risk](../../../Browser_Extension/backend/tests/audio-risk-mutation.test.mjs) | Risk thresholds, observation history, pause, and recovery. |
-| [Provenance](../../../Browser_Extension/backend/tests/provenance-mutation.test.mjs) | Signature and file-binding evidence, unsigned hints, and bounded diagnostic output. |
-| [Custom providers](../../../Browser_Extension/backend/tests/provider-mutation.test.mjs) | Credential and header rules, response mappings, Boolean precedence, and confidence bounds. |
-| [ZeroTrue audio](../../../Browser_Extension/backend/tests/zerotrue-mutation.test.mjs) | WAV encoding and sample bounds, request validation, incomplete scans, and response normalization. Four malformed or missing-status cases remain deferred. |
+| [Audio risk](extension-tests/audio-risk-mutation.test.mjs) | Risk thresholds, observation history, pause, and recovery. |
+| [Provenance](extension-tests/provenance-mutation.test.mjs) | Signature and file-binding evidence, unsigned hints, and bounded diagnostic output. |
+| [Custom providers](extension-tests/provider-mutation.test.mjs) | Credential and header rules, response mappings, Boolean precedence, and confidence bounds. |
+| [ZeroTrue audio](extension-tests/zerotrue-mutation.test.mjs) | WAV encoding and sample bounds, request validation, incomplete scans, and response normalization. Four malformed or missing-status cases remain deferred. |
 
 The [Python backend tests](../../../functional-ui-models-backend/backend/tests/test_mutation_gaps.py) cover verdict aggregation, detector labels, uploads, error handling, rate limits, and duplicate detection. The [web frontend tests](../../../functional-ui-models-backend/frontend/tests/forensic-mutation.test.mjs) cover MIME matching, hex reads and searches, and SHA-256 hashing.
 

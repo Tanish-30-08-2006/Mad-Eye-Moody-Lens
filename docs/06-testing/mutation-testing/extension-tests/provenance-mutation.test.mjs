@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { classifyC2pa, makeResult, checkProvenance } from "../../frontend/provenance/provenance-core.js";
+import { classifyC2pa, makeResult, checkProvenance } from "../../../../Browser_Extension/frontend/provenance/provenance-core.js";
 
 function manifest(success, state = "Valid", failure = ["signingCredential.untrusted"]) {
   return { kind: "manifest", store: {
@@ -54,7 +54,7 @@ test("provenance requires both signature and binding evidence and bounds diagnos
   unknown.store.validation_results.activeManifest.failure = [{ code: "signingCredential.untrusted" }];
   assert.equal(classifyC2pa(unknown).status, "unavailable");
   const signal = new AbortController().signal;
-  const bytes = await readFile(new URL("./fixtures/provenance/signed.png", import.meta.url));
+  const bytes = await readFile(new URL("../../../../Browser_Extension/backend/tests/fixtures/provenance/signed.png", import.meta.url));
   let seenVerifySignal;
   const failedVerify = await checkProvenance("x", {
     signal,

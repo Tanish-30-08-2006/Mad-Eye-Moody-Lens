@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AudioRiskEngine } from "../audio/audio-risk-engine.js";
+import { AudioRiskEngine } from "../../../../Browser_Extension/backend/audio/audio-risk-engine.js";
 
 const window = (category, p_spoof, cm_score = 0, p_bonafide = 0) =>
   ({ category, p_spoof, cm_score, p_bonafide });

@@ -4,7 +4,7 @@ import {
   pcmToWavBlob, base64ToFloat32Array, extractErrorMessage,
   callZeroTrueUrlApi, callZeroTrueFileApi, testZeroTrueApiKey,
   parseZeroTrueResponse, normalizeZeroTrueImageResponse, normalizeZeroTrueVideoResponse,
-} from "../audio/zerotrue-client.js";
+} from "../../../../Browser_Extension/backend/audio/zerotrue-client.js";
 
 test("PCM encoding retains a valid WAV header and clamped signed samples", async () => {
   const blob = pcmToWavBlob(new Float32Array([-2, -0.5, 0, 0.5, 2, NaN]), 8000);

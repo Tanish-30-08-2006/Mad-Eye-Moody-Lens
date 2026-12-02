@@ -78,8 +78,8 @@ The provenance command had two failed dry runs: first a vendor file was excluded
 ```bash
 # Backend
 /workspace/scratch/a68a8f271ec0/.venv-mutation/bin/python -m pytest tests/test_mutation_gaps.py
-# Extension backend
-node --test tests/*mutation.test.mjs
+# Repository root
+node --test docs/06-testing/mutation-testing/extension-tests/*.test.mjs
 # Frontend
 node --test tests/forensic-mutation.test.mjs
 # All ordinary suite commands above were repeated after additions.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../providers/provider-engine.js";
+import "../../../../Browser_Extension/backend/providers/provider-engine.js";
 const P = globalThis.ProviderEngine;
 const config = { ...P.DEFAULT_CUSTOM_CONFIG, endpoint: "https://example.com/detect", authType: "none" };
 

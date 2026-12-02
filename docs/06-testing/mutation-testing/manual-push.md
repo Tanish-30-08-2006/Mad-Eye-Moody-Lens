@@ -29,10 +29,10 @@ If `--check` reports a conflict after the team's newer merges, copy the new test
 | Deliverable | Destination |
 |---|---|
 | `test_mutation_gaps.py` | `functional-ui-models-backend/backend/tests/` |
-| `audio-risk-mutation.test.mjs` | `Browser_Extension/backend/tests/` |
-| `zerotrue-mutation.test.mjs` | `Browser_Extension/backend/tests/` |
-| `provider-mutation.test.mjs` | `Browser_Extension/backend/tests/` |
-| `provenance-mutation.test.mjs` | `Browser_Extension/backend/tests/` |
+| `audio-risk-mutation.test.mjs` | `docs/06-testing/mutation-testing/extension-tests/` |
+| `zerotrue-mutation.test.mjs` | `docs/06-testing/mutation-testing/extension-tests/` |
+| `provider-mutation.test.mjs` | `docs/06-testing/mutation-testing/extension-tests/` |
+| `provenance-mutation.test.mjs` | `docs/06-testing/mutation-testing/extension-tests/` |
 | `forensic-mutation.test.mjs` | `functional-ui-models-backend/frontend/tests/` |
 | Markdown, CSV ledger, inventories | `docs/06-testing/mutation-testing/` |
 | Five `stryker*.config.json` files | Repository root |
@@ -66,7 +66,7 @@ Run the suites and mutation commands in `commands.md`/`README.md`, using your vi
 git add .gitignore
 git add functional-ui-models-backend/backend/pyproject.toml
 git add functional-ui-models-backend/backend/tests/test_mutation_gaps.py
-git add Browser_Extension/backend/tests/*mutation.test.mjs
+git add Browser_Extension/backend/package.json
 git add functional-ui-models-backend/frontend/tests/forensic-mutation.test.mjs
 git add functional-ui-models-backend/frontend/package.json
 git add stryker*.config.json

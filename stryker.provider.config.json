@@ -21,6 +21,7 @@
   "cleanTempDir": true,
   "files": [
     "Browser_Extension/**/*",
+    "docs/06-testing/mutation-testing/extension-tests/*.test.mjs",
     "functional-ui-models-backend/frontend/**/*",
     "!**/node_modules/**/*",
     "!**/reports/**/*",
@@ -31,11 +32,11 @@
   ],
   "tap": {
     "testFiles": [
+      "docs/06-testing/mutation-testing/extension-tests/provider-mutation.test.mjs",
       "Browser_Extension/tests/*.test.cjs",
       "Browser_Extension/backend/tests/provider-readiness.test.mjs",
       "Browser_Extension/backend/tests/background.test.mjs",
-      "Browser_Extension/backend/tests/image-batch.test.mjs",
-      "Browser_Extension/backend/tests/provider-mutation.test.mjs"
+      "Browser_Extension/backend/tests/image-batch.test.mjs"
     ]
   },
   "jsonReporter": {
