@@ -92,7 +92,7 @@ def attachment(content_type="image/png", size=1000, filename="holiday.png"):  # 
 SETTINGS = DiscordSettings(token="t", web_app_url="https://mml.example")
 
 
-def check(inter, att, client, private=False, forwarded=None, limiter=None):  # noqa: ANN001, ANN201
+def check(inter, att, client, private=True, forwarded=None, limiter=None):  # noqa: ANN001, ANN201
     return asyncio.run(bot.run_check(inter, att, client, SETTINGS, limiter or UserLimiter(60), private, forwarded))
 
 
@@ -173,6 +173,46 @@ def test_commands_are_registered():
 
     names, menus = asyncio.run(build())
     assert "check" in names and menus == ["Check with Moody Lens"]
+
+
+@pytest.mark.parametrize("api_error", [False, True])
+@pytest.mark.parametrize("entry", ["direct_default", "slash_default", "slash_public", "context_menu"])
+def test_command_privacy_defaults_and_explicit_public_results(entry, api_error):
+    async def run():
+        inter = interaction()
+        client = FakeClient(error=ApiError("Service unavailable.", 503) if api_error else None)
+        b = bot.MoodyLensBot(SETTINGS)
+        await b.api.aclose()
+        b.api = client
+        if entry == "direct_default":
+            await bot.run_check(inter, attachment(), client, SETTINGS, b.limiter)
+        elif entry == "context_menu":
+            command = b.tree.get_command("Check with Moody Lens", type=discord.AppCommandType.message)
+            await command.callback(inter, SimpleNamespace(
+                attachments=[attachment()], author=SimpleNamespace(display_name="Forwarded author"),
+            ))
+        else:
+            command = b.tree.get_command("check")
+            private_option = next(p for p in command.parameters if p.name == "private")
+            assert private_option.default is True and not private_option.required
+            if entry == "slash_public":
+                await command.callback(inter, attachment(), private=False)
+            else:
+                await command.callback(inter, attachment())
+        private = entry != "slash_public"
+        inter.response.defer.assert_awaited_once_with(thinking=True, ephemeral=private)
+        assert client.calls == [("analyze", "image", b"PNG")]
+        inter.followup.send.assert_awaited_once()
+        reply = inter.followup.send.call_args
+        assert reply.kwargs["ephemeral"] is private
+        if api_error:
+            assert "Service unavailable" in reply.args[0]
+        else:
+            assert reply.kwargs["embed"].title.startswith("🔴")
+            if entry == "context_menu":
+                assert reply.kwargs["embed"].author.name == "Message from Forwarded author"
+
+    asyncio.run(run())
 
 
 def test_the_view_without_an_analysis_id_has_no_buttons():

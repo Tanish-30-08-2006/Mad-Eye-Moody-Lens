@@ -1,6 +1,6 @@
 """Mad-Eye Moody Lens Discord bot (Sprint 3, G4; docs/features/07-clients.md).
 
-    /check file:<attachment> [private:true]      slash command
+    /check file:<attachment> [private:false]     private by default; false opts into a public result
     "Check with Moody Lens"                      right-click a message (Apps menu)
 
 Reuses the Telegram bot's API client and limiter (``mml_bot.client``, ``mml_bot.limits``), so
@@ -64,7 +64,7 @@ async def run_check(
     client: MoodyLensClient,
     settings: DiscordSettings,
     limiter: UserLimiter,
-    private: bool = False,
+    private: bool = True,
     forwarded_from: str | None = None,
 ) -> None:
     """The whole flow for one attachment; ``interaction``/``attachment`` are duck-typed for tests."""
@@ -145,15 +145,15 @@ class MoodyLensBot(discord.Client):
 
 def register(bot: MoodyLensBot) -> None:
     @bot.tree.command(name="check", description="Is this image, audio clip or video AI-generated or manipulated?")
-    @app_commands.describe(file="Photo, audio clip or video", private="Only you see the result")
-    async def check(interaction: discord.Interaction, file: discord.Attachment, private: bool = False) -> None:
+    @app_commands.describe(file="Photo, audio clip or video", private="Only you see the result (default); set false to post publicly")
+    async def check(interaction: discord.Interaction, file: discord.Attachment, private: bool = True) -> None:
         await run_check(interaction, file, bot.api, bot.settings, bot.limiter, private)
 
     @bot.tree.context_menu(name="Check with Moody Lens")
     async def check_message(interaction: discord.Interaction, message: discord.Message) -> None:
         attachment = message.attachments[0] if message.attachments else None
         author = message.author.display_name if message.author else None
-        await run_check(interaction, attachment, bot.api, bot.settings, bot.limiter, False, author)
+        await run_check(interaction, attachment, bot.api, bot.settings, bot.limiter, private=True, forwarded_from=author)
 
 
 def main() -> None:
