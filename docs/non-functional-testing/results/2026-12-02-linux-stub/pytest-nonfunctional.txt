@@ -1,0 +1,73 @@
+============================= test session starts ==============================
+plugins: anyio-4.16.0
+collecting ... collected 59 items
+
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_01_uniform_error_shape PASSED [  1%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_02_messages_are_plain_and_short PASSED [  3%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_03_retry_hints PASSED [  5%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_04_rejected_upload_leaves_nothing PASSED [  6%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/image] XFAIL [  8%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/audio] XFAIL [ 10%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/video] XFAIL [ 11%]
+tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/duplicate-detection/compare] XFAIL [ 13%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_01_health_latency PASSED [ 15%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_02_status_latency[/api/v1/models] PASSED [ 16%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_02_status_latency[/api/v1/ready] PASSED [ 18%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_03_image_pipeline_overhead PASSED [ 20%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_04_audio_pipeline_overhead PASSED [ 22%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_05_near_limit_image PASSED [ 23%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_06_oversize_fails_fast PASSED [ 25%]
+tests/nonfunctional/test_nfr_performance.py::test_nfr_perf_07_job_poll_latency PASSED [ 27%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_01_sustained_sequential_use PASSED [ 28%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_02_worker_loss_and_recovery PASSED [ 30%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_03_partial_readiness PASSED [ 32%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_04_database_outage PASSED [ 33%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_05_redis_outage PASSED [ 35%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_06_internal_failure_is_contained PASSED [ 37%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_07_transient_redis_error_is_retried PASSED [ 38%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_08_persistent_infra_error_gives_up PASSED [ 40%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_09_explanation_failure_keeps_verdict PASSED [ 42%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_10_repeated_video_jobs PASSED [ 44%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_11_concurrent_readiness_probes_observed PASSED [ 45%]
+tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_11_overlapping_storage_probes_both_healthy XFAIL [ 47%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_res_01_api_process_is_model_free PASSED [ 49%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_res_02_memory_stable_under_load PASSED [ 50%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_res_03_file_descriptors_stable PASSED [ 52%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_res_04_retention_sweep_bounds_storage PASSED [ 54%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_scal_01_concurrent_clients PASSED [ 55%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_scal_02_backpressure_before_storage PASSED [ 57%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_scal_03_queue_budgets_match_memory_plan PASSED [ 59%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_maint_01_every_module_documents_its_why PASSED [ 61%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_maint_02_no_heavy_imports_at_module_level PASSED [ 62%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_maint_03_env_example_lists_only_real_settings PASSED [ 64%]
+tests/nonfunctional/test_nfr_resources_maintainability.py::test_nfr_maint_04_bands_are_ordered_and_validated PASSED [ 66%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_01_security_headers_on_every_response[GET-/api/v1/health] PASSED [ 67%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_01_security_headers_on_every_response[GET-/api/v1/analyses/0123] PASSED [ 69%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_01_security_headers_on_every_response[GET-/api/v1/does-not-exist] PASSED [ 71%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_01_security_headers_on_every_response[PUT-/api/v1/health] PASSED [ 72%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_01_security_headers_on_every_response[POST-/api/v1/analyze/image] PASSED [ 74%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_02_no_internals_in_500 PASSED [ 76%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_03_request_id_is_bounded PASSED [ 77%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_04_cors_refuses_web_origins PASSED [ 79%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_05_docs_hidden_in_production PASSED [ 81%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_06_malformed_ids_are_404[..%2F..%2Fetc%2Fpasswd] PASSED [ 83%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_06_malformed_ids_are_404[not-hex] PASSED [ 84%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_06_malformed_ids_are_404[bad_id2] PASSED [ 86%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_06_malformed_ids_are_404[%00] PASSED [ 88%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_07_content_sniffed_not_trusted PASSED [ 89%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_priv_01_file_name_never_stored PASSED [ 91%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_priv_02_exif_never_stored PASSED [ 93%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_priv_03_client_ip_stored_only_as_hmac PASSED [ 94%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_priv_04_rate_limit_counters_expire PASSED [ 96%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_08_rate_limit_not_bypassable_with_spoofed_headers XFAIL [ 98%]
+tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_09_production_rejects_default_hash_secret XFAIL [100%]
+
+=========================== short test summary info ============================
+XFAIL tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/image] - Finding NFR-F01: request-validation errors (e.g. no 'file' field) return FastAPI's {"detail": [...]} instead of the documented {"error": "..."} shape.
+XFAIL tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/audio] - Finding NFR-F01: request-validation errors (e.g. no 'file' field) return FastAPI's {"detail": [...]} instead of the documented {"error": "..."} shape.
+XFAIL tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/analyze/video] - Finding NFR-F01: request-validation errors (e.g. no 'file' field) return FastAPI's {"detail": [...]} instead of the documented {"error": "..."} shape.
+XFAIL tests/nonfunctional/test_nfr_error_handling.py::test_nfr_err_05_validation_errors_use_error_shape[/api/v1/duplicate-detection/compare] - Finding NFR-F01: request-validation errors (e.g. no 'file' field) return FastAPI's {"detail": [...]} instead of the documented {"error": "..."} shape.
+XFAIL tests/nonfunctional/test_nfr_reliability.py::test_nfr_rel_11_overlapping_storage_probes_both_healthy - Finding NFR-F04: LocalStorage.healthy() writes and deletes one fixed '.probe' file, so two overlapping readiness checks race and one reports storage=false (spurious 503 from /ready).
+XFAIL tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_08_rate_limit_not_bypassable_with_spoofed_headers - Finding NFR-F02: CF-Connecting-IP / True-Client-IP are trusted from any client, so a caller can rotate them to get a fresh rate-limit bucket on every request.
+XFAIL tests/nonfunctional/test_nfr_security_privacy.py::test_nfr_sec_09_production_rejects_default_hash_secret - Finding NFR-F03: production accepts the published default MML_CLIENT_HASH_SECRET, which makes the rate-limit HMAC of a client IP reproducible by anyone.
+======================== 52 passed, 7 xfailed in 26.16s ========================
