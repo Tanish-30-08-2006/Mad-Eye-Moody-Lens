@@ -20,11 +20,19 @@ export function ModelStats({ byKey, backendState }: Props) {
         <SectionHeader
           eyebrow="Models"
           headingId="models-h"
-          title="Three pretrained classifiers."
+          title="Pretrained classifiers."
           lede="Each media path combines specialised detectors; expand a card for model IDs, licences, and weaknesses."
         />
 
         <div ref={ref} className={`models-grid reveal ${shown ? "is-in" : ""}`}>
+          {byKey("audio_ssl") && (
+            <article className="model-card">
+              <h3>SSL Anti-Spoofing</h3>
+              <p>XLS-R + AASIST speech spoofing detector. Scores can be affected by recording quality and unseen synthesis methods.</p>
+              <p>Review the upstream model and checkpoint licences before use.</p>
+              <Tag accent={Boolean(byKey("audio_ssl")?.loaded)}>{byKey("audio_ssl")?.loaded ? "Loaded" : "Unavailable"}</Tag>
+            </article>
+          )}
           {Object.values(MEDIA).map((m) => {
             const Icon = MEDIA_ICON[m.type];
             return (

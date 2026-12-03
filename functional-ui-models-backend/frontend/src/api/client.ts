@@ -379,6 +379,7 @@ export interface ModelInfo {
   name: string;
   media_type: string;
   loaded: boolean;
+  max_duration_s?: number | null;
   /** API 1.4 (F1): pinned revision a worker reports; null until a worker is up. */
   revision?: string | null;
   /** API 1.5 (D3): in memory right now. `loaded` stays "can serve" (an idle lazy model loads on use). */
@@ -530,8 +531,8 @@ export const analyzeImage = (f: File, p?: Progress) =>
   upload<AnalysisResult>("/api/v1/analyze/image", f, p);
 export const analyzeBitMindImage = (f: File, apiKey: string, p?: Progress, options?: UploadOptions) =>
   upload<unknown>("/api/v1/analyze/image/bitmind", f, p, { "X-BitMind-Key": apiKey }, options);
-export const analyzeAudio = (f: File, p?: Progress, options?: UploadOptions) =>
-  upload<AnalysisResult>("/api/v1/analyze/audio", f, p, undefined, options);
+export const analyzeAudio = (f: File, p?: Progress, options?: UploadOptions, useSsl = false) =>
+  upload<AnalysisResult>(useSsl ? "/api/v1/analyze/audio/ssl" : "/api/v1/analyze/audio", f, p, undefined, options);
 export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress, options?: UploadOptions) =>
   upload<unknown>("/api/v1/analyze/audio/zerotrue", f, p, { "X-ZeroTrue-Key": apiKey }, options);
 /** 202 Accepted — poll getJob() until status is done or failed. */

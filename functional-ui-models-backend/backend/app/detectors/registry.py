@@ -15,6 +15,7 @@ import threading
 from typing import Any
 
 from app.core.config import settings
+from app.detectors.ssl_audio import SSL_AUDIO_NAME, SSL_AUDIO_QUEUE, SSLAudioDetector
 
 QUEUE_MODELS: dict[str, tuple[str, ...]] = {
     "inference.fast": ("image", "face", "audio"),
@@ -54,6 +55,9 @@ get_registry.cache_clear = _reset_registry  # type: ignore[attr-defined]  # keep
 
 def _build_registry() -> dict[str, Any]:
     """Build (but do not load) every detector for this process."""
+    optional: dict[str, Any] = {}
+    if settings.ssl_audio_enabled:
+        optional["audio_ssl"] = SSLAudioDetector(settings.ssl_audio_model_path, settings.ssl_audio_sha256)
     if settings.detector_backend == "stub":
         from app.detectors.stub import (  # noqa: PLC0415
             StubAudioDetector,
@@ -63,7 +67,10 @@ def _build_registry() -> dict[str, Any]:
         )
 
         face_stub = StubFaceDetector(settings.face_model_id)
+        if settings.ssl_audio_enabled:
+            optional["audio_ssl"] = StubAudioDetector(SSL_AUDIO_NAME)
         return {
+            **optional,
             "image": StubImageDetector(settings.image_model_id),
             "face": face_stub,
             "audio": StubAudioDetector(settings.audio_model_id, window_s=settings.audio_window_s),
@@ -104,6 +111,7 @@ def _build_registry() -> dict[str, Any]:
             f"{settings.weights_dir}/aasist/AASIST.pth", settings.aasist_sha256, settings.audio_window_s
         )
     return {
+        **optional,
         **extras,
         "image": image_cls(settings.image_model_id, settings.image_model_revision, settings.device),
         "face": face,
@@ -126,13 +134,14 @@ def load_for_queues(queues: list[str]) -> list[str]:
     lazy = lazy_keys()
     keys: list[str] = []
     for q in queues:
-        for k in QUEUE_MODELS.get(q, ()):
+        keys_for_queue = ("audio_ssl",) if q == SSL_AUDIO_QUEUE and settings.ssl_audio_enabled else QUEUE_MODELS.get(q, ())
+        for k in keys_for_queue:
             if k not in keys and k not in lazy:
                 keys.append(k)
     for k in keys:
         reg[k].ensure_loaded()
     # Optional extras (A6): try to load, but a failure only disables them (heartbeat: failed).
-    if "aasist" in reg and "aasist" not in lazy and any(q.startswith("inference.") for q in queues):
+    if "aasist" in reg and "aasist" not in lazy and any(q in QUEUE_MODELS for q in queues):
         try:
             reg["aasist"].ensure_loaded()
             keys.append("aasist")

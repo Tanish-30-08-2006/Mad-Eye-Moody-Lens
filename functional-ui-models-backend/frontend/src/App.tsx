@@ -248,7 +248,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job, jobId]);
 
-  const submit = async (type: MediaType, file: File) => {
+  const submit = async (type: MediaType, file: File, useSsl = false) => {
     const audio = startMediaUpload(type);
     const signal = audio?.controller.signal;
     setError(null);
@@ -272,7 +272,7 @@ export default function App() {
         setJobId(j.job_id); // polling takes over
         return;
       }
-      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload, { signal });
+      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload, { signal }, useSsl);
       if (signal?.aborted) return;
       if (audio) finishAudio(audio, file, siteAudioReport(r, "official"));
       finish(r, file.name);

@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.redis import get_redis
 from app.detectors.registry import QUEUE_MODELS
+from app.detectors.ssl_audio import SSL_AUDIO_NAME, SSL_AUDIO_QUEUE
 
 log = get_logger(__name__)
 
@@ -93,6 +94,9 @@ def models_view() -> list[dict[str, Any]]:
                 "lazy": any(bool(m.get("lazy")) for m in reports),
             }
         )
+    if settings.ssl_audio_enabled:
+        loaded = any(SSL_AUDIO_QUEUE in w.get("queues", []) and w.get("models", {}).get("audio_ssl", {}).get("loaded") for w in workers)
+        view.append({"key": "audio_ssl", "name": SSL_AUDIO_NAME, "media_type": "audio", "loaded": bool(loaded), "max_duration_s": settings.ssl_audio_max_seconds})
     return view
 
 
@@ -101,12 +105,15 @@ def servable(model: dict[str, Any]) -> bool:
     return bool(model.get("loaded")) or (bool(model.get("lazy")) and not model.get("failed"))
 
 
-def ready_queues() -> dict[str, int]:
+def ready_queues(*, include_ssl_audio: bool = False) -> dict[str, int]:
     """Workers per queue that have every model the queue needs loaded."""
-    counts = {q: 0 for q in QUEUE_MODELS}
+    required = dict(QUEUE_MODELS)
+    if include_ssl_audio and settings.ssl_audio_enabled:
+        required[SSL_AUDIO_QUEUE] = ("audio_ssl",)
+    counts = {q: 0 for q in required}
     for w in live_workers():
         models = w.get("models", {})
         for q in w.get("queues", []):
-            if q in counts and all(servable(models.get(k, {})) for k in QUEUE_MODELS[q]):
+            if q in counts and all(servable(models.get(k, {})) for k in required[q]):
                 counts[q] += 1
     return counts
