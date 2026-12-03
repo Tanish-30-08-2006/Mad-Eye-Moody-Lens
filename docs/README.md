@@ -52,6 +52,13 @@ docs/
 ├── regression-testing/
 │   ├── main_regression_testing_report.md
 │   └── OAuth_RBAC/readme.md
+├── unit-subsystem-testing/
+│   ├── README.md
+│   └── results/
+├── integration-testing/
+│   ├── README.md
+│   ├── integration-tests/test_live_stack.py
+│   └── results/
 └── white-box-testing/
     ├── FINDINGS.md
     ├── README.md
@@ -88,3 +95,5 @@ Equivalence Class Analysis (EQA) sheets define valid/invalid input classes per f
 - **UI/UX Documentation:** [Wireframes, screenshots, workflows and reliability review](07-ui-ux/README.md) — Source-derived layouts, actual interface captures, traceability and SRE-oriented review guidance.
 - **White-box Testing:** [Audit Summary & Coverage](white-box-testing/README.md) · [Test Commands](white-box-testing/TESTING.md) · [Findings](white-box-testing/FINDINGS.md) — Code-level coverage measurements and defect findings across the backend, frontend, extension, and Telegram bot.
 - **Regression Testing:** [Main Regression Report](regression-testing/main_regression_testing_report.md) · [Regression Testing Guide](regression-testing/OAuth_RBAC/readme.md) — Full-stack automated suite results, parity/lint verification, and regression methodology.
+- **Unit & Sub-system Testing:** [Report](unit-subsystem-testing/README.md) — Unit tests grouped by the seven sub-systems of the System Design Document, with per-sub-system results, backend coverage, and per-test result files.
+- **Integration Testing:** [Report](integration-testing/README.md) · [Live-stack Suite](integration-testing/integration-tests/test_live_stack.py) — Contract, in-process and cross-process integration across the sub-system interfaces (stub and real-model stacks), client ↔ backend tests, and a system run with real media.
