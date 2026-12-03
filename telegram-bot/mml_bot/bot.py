@@ -261,7 +261,7 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             client = _client(context)
             assert client is not None
             result = await client.analyze(kind, data)
-if _is_stub_result(result):
+            if _is_stub_result(result):
                 await _reply(message, STUB_BACKEND_TEXT)
             else:
                 await _reply(
@@ -335,14 +335,15 @@ async def _run_video(message: Message, context: ContextTypes.DEFAULT_TYPE, data:
     except ApiError as exc:
         await status.edit_text(_api_error_text(exc), parse_mode=ParseMode.HTML)
         return
-if _is_stub_result(result):
-    await status.edit_text(STUB_BACKEND_TEXT, parse_mode=ParseMode.HTML)
-    return
-await status.edit_text(
-    format_result(result),
-    parse_mode=ParseMode.HTML,
-    reply_markup=_report_markup(result, message, settings, user_id),
-)
+    if _is_stub_result(result):
+        await status.edit_text(STUB_BACKEND_TEXT, parse_mode=ParseMode.HTML)
+        return
+    await status.edit_text(
+        format_result(result),
+        parse_mode=ParseMode.HTML,
+        reply_markup=_report_markup(result, message, settings, user_id),
+    )
+
 
 async def on_unsupported(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
