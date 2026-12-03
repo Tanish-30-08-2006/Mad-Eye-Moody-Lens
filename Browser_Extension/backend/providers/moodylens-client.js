@@ -3,7 +3,7 @@
  * =================================================================================================
  * The team's own backend, available as one more provider next to BitMind / ZeroTrue / custom:
  *   image -> POST /analyze/image   (Organika/sdxl-detector + EfficientNet-B0 face model)
- *   audio -> POST /analyze/audio   (MelodyMachine/Deepfake-audio-detection-V2, 4 s windows)
+ *   audio -> POST /analyze/audio/ssl   (SSL Anti-Spoofing)
  *   video -> POST /analyze/video   (202, then GET /jobs/{id}; 24 frames + soundtrack)
  *
  * Results are normalised to the exact shapes the image engine, the video engine and the audio
@@ -121,7 +121,8 @@ function checkSize(kind, blob) {
 export async function analyzeBlob(kind, blob, cfg) {
   if (kind !== "image" && kind !== "audio") throw new Error(`Unsupported kind: ${kind}`);
   checkSize(kind, blob);
-  return request(cfg, `/analyze/${kind}`, { method: "POST", body: uploadForm(blob, `upload.${kind}`) });
+  const path = kind === "audio" ? "/analyze/audio/ssl" : "/analyze/image";
+  return request(cfg, path, { method: "POST", body: uploadForm(blob, `upload.${kind}`) });
 }
 
 /** Video: start the job, poll until done; cancels the job if the budget runs out. */

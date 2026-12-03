@@ -44,7 +44,7 @@ test("image through the service worker (ANALYZE_IMAGE, provider moodylens)", { s
   assert.ok(res.response.rawResponse.scores.some(s => s.task === "ai_generated_image"));
 });
 
-test("audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/audio)", { skip }, async () => {
+test("audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/audio/ssl)", { skip }, async () => {
   store.audioEngineMode = "moodylens";
   const rate = 16000;
   const pcm = new Float32Array(rate * 5).map((_, i) => 0.1 * Math.sin((2 * Math.PI * 220 * i) / rate));
@@ -52,6 +52,7 @@ test("audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/aud
     pcm_b64: Buffer.from(pcm.buffer).toString("base64"), sample_rate: rate, duration_sec: 5,
   });
   assert.equal(report.engine, "moodylens_server");
+  assert.match(report.model_name, /SSL Anti-Spoofing/);
   assert.ok(report.timeline.length >= 1);
   assert.ok(["SUSPICIOUS_AUDIO_DETECTED", "CLEAN_SPEECH", "UNCERTAIN"].includes(report.overall_verdict));
   assert.equal(store.lastAudioForensicReport.engine, "moodylens_server");
