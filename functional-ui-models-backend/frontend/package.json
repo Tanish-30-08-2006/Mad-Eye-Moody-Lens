@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/externalProvider.test.mjs tests/multiModelRegistry.test.mjs tests/duplicateDetector.test.mjs tests/forensicReport.test.mjs tests/sha256.test.mjs tests/comparison.test.mjs tests/manifest.test.mjs tests/exif-gps.test.mjs tests/exif-validation.test.mjs tests/exif-metadata.test.mjs tests/zerotrueAudio.test.mjs tests/fileSignatureAnalyzer.test.mjs tests/hexViewer.test.mjs tests/navigationSync.test.mjs",
+    "test": "node --experimental-strip-types --test tests/externalProvider.test.mjs tests/multiModelRegistry.test.mjs tests/duplicateDetector.test.mjs tests/forensicReport.test.mjs tests/sha256.test.mjs tests/comparison.test.mjs tests/manifest.test.mjs tests/exif-gps.test.mjs tests/exif-validation.test.mjs tests/exif-metadata.test.mjs tests/zerotrueAudio.test.mjs tests/fileSignatureAnalyzer.test.mjs tests/hexViewer.test.mjs tests/navigationSync.test.mjs tests/audioWorkbench.test.mjs",
     "preview": "vite preview",
     "test:ui": "vitest run --config vitest.config.ts",
     "test:ui:coverage": "vitest run --config vitest.config.ts --coverage"
