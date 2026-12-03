@@ -5,12 +5,13 @@ import { planFineScan, RETRY_BUDGET, runFineScan, type ScanProgress } from "./fi
 
 const times = ({ start, end }: Range) => `${start / SAMPLE_RATE}–${end / SAMPLE_RATE} s`;
 
-export function FineScanPanel({ pcm, report, selected, blocked, onInspect }: {
+export function FineScanPanel({ pcm, report, selected, blocked, onInspect, useSsl }: {
   pcm: Float32Array;
   report: AudioReport;
   selected: Range | null;
   blocked: string | null;
   onInspect: (range: Range) => void;
+  useSsl: boolean;
 }) {
   const [confirmation, setConfirmation] = useState<Range | null>(null);
   const [progress, setProgress] = useState<ScanProgress | null>(null);
@@ -41,7 +42,7 @@ export function FineScanPanel({ pcm, report, selected, blocked, onInspect }: {
     try {
       await runFineScan({
         pcm, selection: confirmation, model: report.model, revision: report.revision, signal: controller.signal,
-        analyze: (file, signal) => analyzeAudio(file, undefined, { signal, timeoutMs: 45_000 }),
+        analyze: (file, signal) => analyzeAudio(file, undefined, { signal, timeoutMs: 45_000 }, useSsl),
         onProgress: value => { if (active.current === controller) setProgress(value); },
       });
     } catch (error) {

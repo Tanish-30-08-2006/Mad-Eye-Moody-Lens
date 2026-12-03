@@ -19,7 +19,7 @@ export type ModalitySelections = Record<ExternalModality, string>;
 
 export const DEFAULT_SELECTIONS: Readonly<ModalitySelections> = Object.freeze({
   image: "native",
-  audio: "local",
+  audio: "ssl",
   video: "native",
 });
 
