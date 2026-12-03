@@ -184,8 +184,7 @@ test("submitBitMindMedia dispatches trimmed API key and BitMind results integrat
   const session = makeMemoryStorage();
   persistRegistrySnapshot(
     { profiles: [], selections: { ...DEFAULT_SELECTIONS, image: "bitmind", video: "bitmind" } },
-    local,
-    session
+    { local, session }
   );
   assert.equal(JSON.parse(local.getItem(SELECTIONS_KEY)).image, "bitmind");
   assert.equal(JSON.parse(local.getItem(PROFILES_LOCAL_KEY)).length, 0);
