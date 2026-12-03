@@ -133,6 +133,9 @@ export function Analyser({
   } else if ((effectiveSelection === "zerotrue" || effectiveSelection === "ssl") && type !== "audio") {
     effectiveSelection = "native";
   }
+  if (type === "audio" && effectiveSelection === "local") {
+    effectiveSelection = "ssl";
+  }
   const isBitMindSelected = (type === "image" || type === "video") && effectiveSelection === "bitmind";
 
   useEffect(() => {
@@ -310,12 +313,9 @@ export function Analyser({
                   )}
                   {type === "audio" && (
                     <>
-                      <option value="local">Local model (Wav2Vec2)</option>
-                      {(sslAudio || effectiveSelection === "ssl") && (
-                        <option value="ssl" disabled={!sslAudio?.loaded}>
-                          SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
-                        </option>
-                      )}
+                      <option value="ssl" disabled={!sslAudio?.loaded}>
+                        SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
+                      </option>
                       <option value="zerotrue">ZeroTrue cloud API</option>
                     </>
                   )}
