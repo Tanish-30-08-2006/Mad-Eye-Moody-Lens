@@ -1,0 +1,44 @@
+---
+title: Activity - video pipeline run_video (app/services/pipelines.py, app/detectors/video.py)
+---
+flowchart TD
+    start((Start)) --> stageF[stage = frames]
+    stageF --> open{OpenCV opens the file<br/>and frame count > 0?}
+    open -- no --> e422[/AnalysisError 422/]
+    open -- yes --> pick[Pick min 24, total frame indices<br/>evenly spaced with linspace]
+
+    subgraph frames [For each sampled frame]
+        direction TB
+        cancel{Cancel flag set<br/>in Redis job hash?}
+        cancel -- no --> read[Seek and decode frame, BGR to RGB]
+        read --> detect[Haar cascade face crops, up to 4<br/>EfficientNet-B0 fake probability per face]
+        detect --> anyface{Faces found?}
+        anyface -- yes --> seg[Record segment t, t + 1/fps,<br/>max face probability]
+        anyface -- no --> prog
+        seg --> prog[progress = sampled / n<br/>Redis write throttled to 250 ms]
+    end
+
+    pick --> cancel
+    cancel -- yes --> cancelled[/Cancelled: job failed with Cancelled./]
+    prog --> next{More frames?}
+    next -- yes --> cancel
+    next -- no --> faces{Any frame with a face?}
+    faces -- no --> noface[/NoFaceFound 422: job failed/]
+    faces -- yes --> visual[Video score = mean of per-frame max<br/>details: frames_sampled, frames_with_face,<br/>max_frame_probability, fraction_flagged]
+
+    visual --> audioOn{video_check_audio enabled?}
+    audioOn -- no --> stageZ
+    audioOn -- yes --> stageA[stage = audio, progress held at 1.0]
+    stageA --> extract[ffmpeg: extract 16 kHz mono WAV]
+    extract --> track{Audio track present and<br/>louder than -60 dBFS?}
+    track -- no --> noaudio[audio_checked key absent]
+    track -- yes --> speech[Audio model on 4 s windows<br/>add synthetic_speech score<br/>audio_checked = true]
+    extract -. error .-> audfail[audio_checked = false<br/>visual result still valid]
+    noaudio --> stageZ
+    speech --> stageZ
+    audfail --> stageZ
+
+    stageZ[stage = finalising] --> top[Choose the 3 frames with the highest face score]
+    top --> cam[Grad-CAM on their faces<br/>failure is logged, never fatal]
+    cam --> agg[Overall = max of face and speech scores<br/>verdict bands: <= 0.35 likely_real,<br/>>= 0.65 likely_fake, else uncertain]
+    agg --> out((PipelineOutput))

@@ -1,0 +1,130 @@
+---
+title: Infrastructure, configuration and error hierarchy (app/core)
+---
+classDiagram
+    direction TB
+
+    class Storage {
+        <<abstract>>
+        +put_file(key, path)* None
+        +put_bytes(key, data)* None
+        +get_to_file(key, path)* None
+        +get_bytes(key)* bytes
+        +exists(key)* bool
+        +delete(key)* None
+        +delete_prefix(prefix)* int
+        +sweep_older_than(prefix, max_age_s)* int
+        +healthy()* bool
+    }
+    class LocalStorage {
+        +root: Path
+        -_path(key) Path
+    }
+    class S3Storage {
+        +bucket: str
+        -_list(prefix) Iterator
+    }
+    Storage <|-- LocalStorage
+    Storage <|-- S3Storage
+
+    class storage {
+        <<module: app/core/storage.py>>
+        +new_upload_key() str
+        +explanation_prefix(analysis_id) str
+        +get_storage() Storage
+        +set_storage(storage) None
+    }
+    storage ..> Storage : process-wide instance
+
+    class Settings {
+        <<pydantic-settings, MML_* env>>
+        +env: development | test | production
+        +detector_backend: real | stub
+        +band_low: float = 0.35
+        +band_high: float = 0.65
+        +aggregation: max | weighted
+        +max_image_mb / max_audio_mb / max_video_mb
+        +video_frames: int = 24
+        +sync_timeout_s: float = 30
+        +max_queue_depth: int = 50
+        +result_retention_days: int = 7
+        +job_ttl_h: int = 24
+        +rate limits rl_*
+        +client_hash_secret: str
+        +storage_backend: local | s3
+        +max_mb(kind) int
+        +is_production: bool
+        +effective_broker_url: str
+    }
+
+    class SavedUpload {
+        <<frozen dataclass>>
+        +path: str
+        +kind: str
+        +mime: str
+        +size: int
+    }
+    class uploads {
+        <<module: app/core/uploads.py>>
+        +ALLOWED: dict~str, set~
+        +save_upload(file, kind) SavedUpload
+        +deep_validate(path, kind) None
+    }
+    uploads ..> SavedUpload : creates
+    uploads ..> Settings : size / pixel / duration caps
+
+    class Limit {
+        <<frozen dataclass>>
+        +anonymous: int
+        +with_key: int
+        +window_s: int
+    }
+    class ratelimit {
+        <<module: app/core/ratelimit.py>>
+        +client_identity(request) tuple~str,bool~
+        +check_rate_limit(request, bucket) None
+    }
+    ratelimit ..> Limit : fast / video / poll
+
+    class AnalysisError {
+        +message: str
+        +status_code: int = 422
+        +headers: dict
+    }
+    class NoFaceFound { 422 }
+    class FileTooLarge { 413, max_mb }
+    class UnsupportedFormat { 415, kind }
+    class RateLimited { 429, Retry-After }
+    class NotReady { 503 }
+    class QueueFull { 503, Retry-After 60 }
+    class AnalysisTimeout { 504 }
+    class NotFound { 404 }
+    class NoExplanation { 404 }
+    class Cancelled { 409 }
+
+    Exception <|-- AnalysisError
+    AnalysisError <|-- NoFaceFound
+    AnalysisError <|-- FileTooLarge
+    AnalysisError <|-- UnsupportedFormat
+    AnalysisError <|-- RateLimited
+    AnalysisError <|-- NotReady
+    AnalysisError <|-- QueueFull
+    AnalysisError <|-- AnalysisTimeout
+    AnalysisError <|-- NotFound
+    AnalysisError <|-- NoExplanation
+    AnalysisError <|-- Cancelled
+
+    uploads ..> FileTooLarge : raises
+    uploads ..> UnsupportedFormat : raises
+    ratelimit ..> RateLimited : raises
+
+    class main {
+        <<module: app/main.py>>
+        +SECURITY_HEADERS: dict
+        +create_app() FastAPI
+        request_context middleware
+        analysis_error handler
+        http_error handler
+        unexpected handler
+    }
+    main ..> AnalysisError : maps to error JSON body

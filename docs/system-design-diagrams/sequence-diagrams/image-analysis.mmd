@@ -1,0 +1,72 @@
+---
+title: Image analysis - POST /api/v1/analyze/image (synchronous, inference.fast queue)
+---
+sequenceDiagram
+    autonumber
+    actor User
+    participant Web as React frontend<br/>(Analyser / api/client.ts)
+    participant API as FastAPI routes.py<br/>(analyze_image)
+    participant RL as ratelimit
+    participant Disp as dispatch
+    participant Up as uploads.save_upload
+    participant Redis as Redis<br/>(broker, heartbeats, counters)
+    participant Store as Storage<br/>(uploads/, explanations/)
+    participant Worker as Celery worker-fast<br/>(tasks.analyze_fast)
+    participant Pipe as pipelines.run_image
+    participant Det as Detectors<br/>(image, face)
+    participant Res as results
+    participant DB as PostgreSQL<br/>(analyses)
+
+    User->>Web: choose image file
+    Web->>API: POST /analyze/image (multipart "file")
+    API->>RL: check_rate_limit(request, "fast")
+    RL->>Redis: INCR rl:fast:{HMAC(ip)}:{window}
+    alt over 30 / min (anonymous)
+        API-->>Web: 429 {"error"} + Retry-After
+    end
+    API->>Disp: ensure_capacity("inference.fast")
+    Disp->>Redis: SCAN worker:* (heartbeats), LLEN inference.fast
+    alt no ready worker / queue >= 50
+        API-->>Web: 503 {"error"}
+    end
+    API->>Up: save_upload(file, "image")
+    Note over Up,Store: stream 1 MB chunks (413 over 10 MB)<br/>sniff magic bytes (415)<br/>Pillow verify + pixel cap (422)
+    Up-->>API: SavedUpload(path, kind, mime, size)
+    API->>Disp: run_fast(saved) [thread pool]
+    Disp->>Store: put_file(uploads/{uuid})
+    Disp->>Redis: apply_async(analyze_fast, queue=inference.fast)
+    Redis-->>Worker: deliver task (acks_late)
+    Worker->>Store: get_to_file(upload_key, tmp copy)
+    Worker->>Pipe: RUNNERS["image"](path, analysis_id)
+    Pipe->>Det: image.predict_pil(img)
+    Det-->>Pipe: p(ai_generated_image)
+    Pipe->>Det: face.detect(img)
+    Det-->>Pipe: FaceScore[] (Haar crops, EfficientNet-B0)
+    opt faces found
+        Pipe->>Det: face.explain(faces) (Grad-CAM)
+        Det-->>Pipe: attention maps 224x224
+    end
+    Pipe->>Pipe: aggregate(scores) = max, verdict_for(p)
+    Pipe-->>Worker: PipelineOutput(result, heatmaps)
+    Worker->>Res: save_output(out)
+    Res->>Store: put_bytes(explanations/{id}/n.png, meta.json)
+    Res->>DB: upsert analyses row (expires_at = now + 7 d)
+    Worker->>Store: delete(upload_key) + remove tmp copy
+    Worker-->>Redis: {"ok": true, "result": ...}
+    Redis-->>Disp: async_result.get(timeout 30 s)
+    alt no answer in 30 s
+        Disp->>Redis: revoke(task)
+        Disp->>Store: delete(upload_key)
+        API-->>Web: 504 {"error"}
+    end
+    Disp-->>API: AnalysisResult
+    API-->>Web: 200 AnalysisResult + X-Request-ID + security headers
+    Web-->>User: verdict card (colour + shape + text)
+    opt explanation_available
+        Web->>API: GET /analyses/{id}/explanation
+        API->>Res: get_explanation(id)
+        Res->>DB: SELECT analyses (not expired)
+        Res->>Store: get_bytes(meta.json, n.png)
+        API-->>Web: Explanation (boxes + greyscale attention, no pixels)
+        Web-->>User: heatmap overlaid on the user's local image
+    end

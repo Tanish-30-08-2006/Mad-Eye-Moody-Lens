@@ -1,0 +1,40 @@
+---
+title: Activity - Chrome extension ANALYZE_IMAGE in the service worker (background.js analyzeImage)
+---
+flowchart TD
+    start((ANALYZE_IMAGE message<br/>from content script or side panel)) --> input{image is a non-empty string?}
+    input -- no --> err0[/Error: No image URL or image data was supplied/]
+    input -- yes --> prov[Resolve provider: requested one if allowed,<br/>else activeProvider, default bitmind]
+    prov --> usable{Provider usable?<br/>key or valid URL + host permission}
+    usable -- no --> err1[/Error: provider setup message/]
+    usable -- yes --> key[cacheKey = SHA-256 of image + provider + version]
+    key --> web{Image is an http S URL?<br/>uploads as data URIs are never cached}
+    web -- no --> fly
+    web -- yes --> mem{Memory cache hit<br/>younger than 24 h?}
+    mem -- yes --> cached[/Return result, cached = true/]
+    mem -- no --> fly{Same cacheKey already in flight?}
+    fly -- yes --> share[/Await and return the shared promise/]
+    fly -- no --> persisted{Persistent cache hit?}
+    persisted -- yes --> warm[Copy into memory cache] --> retp[/Return persisted result/]
+    persisted -- no --> slot[Wait for a slot: at most 3 provider calls at once]
+    slot --> which{Provider?}
+    which -- moodylens --> mml[loadImageBlob: data URI or public HTTP S URL,<br/>no private hosts, no redirects<br/>POST /api/v1/analyze/image]
+    which -- zerotrue --> zt[Convert WebP/AVIF/GIF to JPEG if needed<br/>POST ZeroTrue /analyze/file]
+    which -- custom profile --> cu[validateCustomConfig + call user endpoint]
+    which -- bitmind --> bm[POST BitMind detect-image]
+    mml --> norm[Normalise to the engine response shape<br/>verdict likely_ai / likely_not_ai / uncertain]
+    zt --> norm
+    cu --> norm
+    bm --> norm
+    mml -. HTTP or network error .-> perr[/Error with plain-language message/]
+    norm --> verified[Mark provider verified on first success]
+    verified --> store[Write memory + persistent cache<br/>for http S URLs only]
+    store --> hist[Prepend to recentDetections, keep newest 30<br/>source URL sanitised: no query, credentials, tokens]
+    hist --> done[/Return ok, response, durationMs, provider/]
+    done --> stop((End))
+    cached --> stop
+    share --> stop
+    retp --> stop
+    err0 --> stop
+    err1 --> stop
+    perr --> stop

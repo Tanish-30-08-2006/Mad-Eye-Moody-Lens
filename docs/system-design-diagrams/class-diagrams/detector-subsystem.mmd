@@ -1,0 +1,149 @@
+---
+title: Detector subsystem (functional-ui-models-backend/backend/app/detectors)
+---
+classDiagram
+    direction TB
+
+    class Detector {
+        <<abstract>>
+        +name: str
+        +media_type: str
+        +revision: str
+        -_loaded: bool
+        -_lock: threading.Lock
+        +loaded: bool
+        +ensure_loaded() None
+        +load()* None
+    }
+
+    class HFImageDetector {
+        +media_type = "image"
+        +device: str
+        +load() None
+        +predict_pil(img) float
+    }
+
+    class EfficientNetFaceDetector {
+        +media_type = "face"
+        +weights_url: str
+        +sha256: str | None
+        +normalize: bool
+        +margin: float
+        +max_faces: int
+        +load() None
+        +score_crops(crops) list~float~
+        +detect(img) list~FaceScore~
+        +explain(faces) list~ndarray~
+    }
+
+    class HFAudioDetector {
+        +media_type = "audio"
+        +window_s: float
+        +num_labels: int
+        +load() None
+        +predict(path) DetectionResult
+    }
+
+    class VideoDetector {
+        +media_type = "video"
+        +n_frames: int
+        +threshold: float
+        +load() None
+        -_sample_frames(path) Iterator
+        +analyse(path, progress, cancelled) VideoAnalysis
+    }
+
+    class StubImageDetector {
+        +p: float
+        +predict_pil(img) float
+    }
+    class StubFaceDetector {
+        +p: float
+        +faces: bool
+        +detect(img) list~FaceScore~
+        +explain(faces) list~ndarray~
+    }
+    class StubAudioDetector {
+        +p: float
+        +window_s: float
+        +predict(path) DetectionResult
+    }
+    class StubVideoDetector {
+        +n_frames: int
+        +threshold: float
+        +analyse(path, progress, cancelled) VideoAnalysis
+    }
+
+    class DetectionResult {
+        <<dataclass>>
+        +fake_probability: float
+        +model_name: str
+        +segments: list~SegmentScore~
+        +extra: dict
+    }
+    class SegmentScore {
+        <<dataclass>>
+        +start: float
+        +end: float
+        +fake_probability: float
+    }
+    class FaceScore {
+        <<dataclass>>
+        +box: tuple~int,int,int,int~
+        +fake_probability: float
+        +crop: PIL.Image  (memory only)
+    }
+    class FrameFaces {
+        <<dataclass>>
+        +time_s: float
+        +faces: list~FaceScore~
+        +max_probability: float
+    }
+    class VideoAnalysis {
+        <<dataclass>>
+        +result: DetectionResult
+        +frames: list~FrameFaces~
+    }
+
+    class registry {
+        <<module>>
+        +QUEUE_MODELS: dict~str, tuple~
+        -_registry: dict | None
+        -_registry_lock: Lock
+        +get_registry() dict~str, Detector~
+        +load_for_queues(queues) list~str~
+        -_build_registry() dict
+    }
+
+    class base {
+        <<module>>
+        +FAKE_TOKENS: set
+        +REAL_TOKENS: set
+        +label_is_fake(label) bool
+        +fake_prob_from_scores(scores) float
+        +check_label_map(id2label) None
+    }
+
+    Detector <|-- HFImageDetector
+    Detector <|-- EfficientNetFaceDetector
+    Detector <|-- HFAudioDetector
+    Detector <|-- VideoDetector
+    Detector <|-- StubImageDetector
+    Detector <|-- StubFaceDetector
+    Detector <|-- StubAudioDetector
+    Detector <|-- StubVideoDetector
+
+    VideoDetector o-- "1" EfficientNetFaceDetector : face (shared instance)
+    StubVideoDetector o-- "1" StubFaceDetector : face
+
+    registry ..> Detector : builds once per process
+    HFImageDetector ..> base : fake_prob_from_scores / check_label_map
+    HFAudioDetector ..> base : fake_prob_from_scores / check_label_map
+
+    EfficientNetFaceDetector ..> FaceScore : creates
+    HFAudioDetector ..> DetectionResult : returns
+    VideoDetector ..> VideoAnalysis : returns
+    VideoAnalysis *-- "1" DetectionResult
+    VideoAnalysis *-- "0..24" FrameFaces
+    FrameFaces *-- "1..*" FaceScore
+    DetectionResult *-- "0..*" SegmentScore
