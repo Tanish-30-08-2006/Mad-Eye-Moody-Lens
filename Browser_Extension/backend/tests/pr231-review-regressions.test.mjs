@@ -243,3 +243,135 @@ test("background.js TEST_MOODYLENS_SERVER handles override url/apiKey without mu
   assert.equal(response.state, "invalid");
   assert.equal(response.error, "Backend unhealthy");
 });
+
+test("tab playback AUDIO_DEEP_ANALYSIS_COMPLETE includes pcm_b64 for visuals and sidepanel decodeBase64Float32 restores samples", async () => {
+  const amRaw = await readFile(new URL("../audio/audio-manager.js", import.meta.url), "utf8");
+  const amSrc = amRaw
+    .replace(/^import[\s\S]*?;\r?\n/gm, "")
+    .replace(/\bexport\s+(?=(?:async\s+)?function\b|const\b|let\b)/g, "");
+  const sentMessages = [];
+  const storedItems = [];
+  const amCtx = vm.createContext({
+    console: { info() {}, warn() {}, error() {}, log() {} },
+    WebSocket: { OPEN: 1 },
+    URL, Blob, TextDecoder, TextEncoder, Uint8Array, Float32Array, Int16Array, DataView, ArrayBuffer,
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    btoa: s => Buffer.from(s, "binary").toString("base64"),
+    setTimeout, clearTimeout,
+    AudioSession: { getActive: () => null },
+    AudioRiskEngine: {},
+    AudioStorage: { addDetection: async () => {}, updateSession: async () => {} },
+    pcmToWavBlob: () => new Blob([]),
+    base64ToFloat32Array: () => new Float32Array(512),
+    callZeroTrueAudioApi: async () => ({}),
+    isProfileSelection: () => false,
+    resolveCustomProfile: () => null,
+    MoodyLens: { getServerConfig: async () => ({}), serverIsUsable: async () => false },
+    chrome: {
+      storage: { local: { get: async () => ({}), set: async obj => storedItems.push(obj) } },
+      runtime: { sendMessage: async msg => { sentMessages.push(msg); return {}; } },
+    },
+  });
+  vm.runInContext(amSrc, amCtx);
+
+  const sampleInput = new Float32Array([0.25, -0.5, 0.75, -0.125]);
+  const pcmB64 = Buffer.from(sampleInput.buffer).toString("base64");
+  await amCtx.handleDeepAnalysisResult({ overall_verdict: "human", incidents_count: 0 }, { audioSource: "Tab capture" }, { pcm_b64: pcmB64, sample_rate: 16000 });
+
+  const completeMsg = sentMessages.find(m => m.type === "AUDIO_DEEP_ANALYSIS_COMPLETE");
+  assert.ok(completeMsg);
+  assert.equal(completeMsg.pcm_b64, pcmB64);
+  assert.equal(completeMsg.sample_rate, 16000);
+  assert.equal(storedItems.some(o => o.lastAudioForensicReport?.pcm_b64 !== undefined), false);
+
+  const spSrc = await readFile(new URL("../../frontend/sidepanel.js", import.meta.url), "utf8");
+  const audioBlock = spSrc.slice(spSrc.indexOf("function clearAudioReport()"), spSrc.indexOf('$("downloadAudioReport")?.addEventListener'));
+  const doc = makeDocument();
+  const spCtx = vm.createContext({
+    $: id => doc.getElementById(id),
+    document: doc,
+    console: { warn() {} },
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    Uint8Array, Float32Array,
+    switchTab: () => {},
+    showPlaybackCaptureUI: () => {},
+  });
+  vm.runInContext(audioBlock, spCtx);
+  const decoded = spCtx.decodeBase64Float32(pcmB64);
+  assert.equal(decoded.length, 4);
+  assert.deepEqual(Array.from(decoded), Array.from(sampleInput));
+});
+
+test("local WebSocket deep_analysis_result preserves playbackAudio PCM and auto mode connects to local WS", async () => {
+  const amRaw = await readFile(new URL("../audio/audio-manager.js", import.meta.url), "utf8");
+  const amSrc = amRaw
+    .replace(/^import[\s\S]*?;\r?\n/gm, "")
+    .replace(/\bexport\s+(?=(?:async\s+)?function\b|const\b|let\b)/g, "");
+  const sentMessages = [];
+  const wsPayloads = [];
+  let wsUrls = [];
+  let engineMode = "moodylens";
+
+  class MockWebSocket {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    static CLOSED = 3;
+    static CLOSING = 2;
+    constructor(url) {
+      wsUrls.push(url);
+      this.readyState = 1;
+    }
+    send(data) {
+      wsPayloads.push(JSON.parse(data));
+    }
+  }
+
+  const amCtx = vm.createContext({
+    console: { info() {}, warn() {}, error() {}, log() {} },
+    WebSocket: MockWebSocket,
+    URL, Blob, TextDecoder, TextEncoder, Uint8Array, Float32Array, Int16Array, DataView, ArrayBuffer,
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    btoa: s => Buffer.from(s, "binary").toString("base64"),
+    setTimeout, clearTimeout,
+    AudioSession: { getActive: () => null },
+    AudioRiskEngine: {},
+    AudioStorage: { addDetection: async () => {}, updateSession: async () => {} },
+    pcmToWavBlob: () => new Blob([]),
+    base64ToFloat32Array: () => new Float32Array(512),
+    callZeroTrueAudioApi: async () => ({}),
+    isProfileSelection: () => false,
+    resolveCustomProfile: () => null,
+    MoodyLens: { getServerConfig: async () => ({}), serverIsUsable: async () => false },
+    chrome: {
+      storage: { local: { get: async () => ({ audioEngineMode: engineMode, zeroTrueApiKey: "", audioProfiles: [] }), set: async () => {} } },
+      runtime: { sendMessage: async msg => { sentMessages.push(msg); return {}; } },
+    },
+  });
+  vm.runInContext(amSrc, amCtx);
+
+  // In moodylens mode, connectWebSocket does not open local WS
+  await amCtx.connectWebSocket();
+  assert.equal(wsUrls.length, 0);
+
+  // In auto mode, connectWebSocket connects to local WS
+  engineMode = "auto";
+  await amCtx.connectWebSocket();
+  assert.deepEqual(wsUrls, ["ws://127.0.0.1:8765"]);
+
+  // Authenticate mock WS and trigger tab capture deep analysis via local WS path
+  vm.runInContext('_wsAuthOk = true;', amCtx);
+  const sampleInput = new Float32Array([0.1, -0.2, 0.3, -0.4]);
+  const pcmB64 = Buffer.from(sampleInput.buffer).toString("base64");
+  const pending = amCtx.triggerDeepAnalysis({ pcm_b64: pcmB64, sample_rate: 16000, duration_sec: 1, audioSource: "Tab capture", provider: "local" });
+  await tick();
+
+  const req = wsPayloads.find(p => p.type === "deep_analysis");
+  assert.ok(req && req.requestId);
+  amCtx.handleServerMessage({ type: "deep_analysis_result", requestId: req.requestId, overall_verdict: "human", incidents_count: 0 });
+  await pending;
+
+  const completeMsg = sentMessages.find(m => m.type === "AUDIO_DEEP_ANALYSIS_COMPLETE");
+  assert.ok(completeMsg);
+  assert.equal(completeMsg.pcm_b64, pcmB64);
+  assert.equal(completeMsg.sample_rate, 16000);
+});

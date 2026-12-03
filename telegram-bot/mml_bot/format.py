@@ -115,4 +115,12 @@ def format_status(ready: bool, body: dict[str, Any], models: list[dict[str, Any]
     for m in models:
         mark = "✅" if m.get("loaded") else "⏳"
         lines.append(f"{mark} {escape(str(m.get('key', '')))}: <code>{escape(str(m.get('name', '')))}</code>")
+    names = " ".join(str(m.get("name", "")) for m in models).lower()
+    if "mml-forensic" in names:
+        lines.append(
+            "⚠️ Local heuristic mode: no pretrained deepfake model is loaded, so verdicts are "
+            "unreliable. Set <code>MODEL_MODE=backend</code> for real detection."
+        )
+    elif "stub" in names:
+        lines.append("⚠️ Test mode: scores are fixed placeholders, not real analysis.")
     return "\n".join(lines)
