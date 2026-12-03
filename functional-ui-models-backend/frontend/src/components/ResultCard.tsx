@@ -58,11 +58,13 @@ export function ResultCard({
   result,
   fileName,
   file = null,
+  showSegmentChart = true,
 }: {
   result: AnalysisResult;
   fileName?: string;
   /** Original file, if still in this tab: lets the heatmaps sit over the real face. */
   file?: File | null;
+  showSegmentChart?: boolean;
 }) {
   const v = VERDICT_TEXT[result.verdict];
   const rows = detailRows(result);
@@ -153,7 +155,7 @@ export function ResultCard({
         })}
       </ul>
 
-      {result.segments.length > 1 && (
+      {showSegmentChart && result.segments.length > 1 && (
         <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
           <span className="label">
             Over time · {result.media_type === "audio" ? "4 s windows" : "sampled frames with a face"}
