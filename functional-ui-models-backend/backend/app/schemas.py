@@ -147,6 +147,15 @@ class JobStatus(BaseModel):
     stage: JobStage | None = None  # additive in 1.1
 
 
+class BitMindVideoJobStatus(BaseModel):
+    job_id: str
+    status: JobState
+    stage: Literal["queued", "uploading", "analysing"] | None = None
+    result: dict | None = None
+    error: str | None = None
+    status_code: int | None = None
+
+
 class ModelInfo(BaseModel):
     key: Literal["image", "face", "audio", "video", "aasist", "audio_ssl"]  # "aasist": API 1.9 (A6), when enabled
     name: str

@@ -165,6 +165,15 @@ export interface JobStatus {
   stage?: JobStage | null;
 }
 
+export interface BitMindVideoJobStatus {
+  job_id: string;
+  status: "queued" | "running" | "done" | "failed";
+  stage?: "queued" | "uploading" | "analysing" | null;
+  result?: Record<string, unknown> | null;
+  error?: string | null;
+  status_code?: number | null;
+}
+
 /** API 1.2 (B1): ?method= values and the display name Explanation.method carries. */
 export type ExplainMethod = "gradcam" | "gradcampp" | "eigencam" | "scorecam";
 /** face = the face model on each crop; image = the Swin image model over the whole image. */
@@ -465,7 +474,8 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, init);
-  } catch {
+  } catch (err) {
+    if (init?.signal?.aborted) throw err;
     throw unreachable();
   }
   const body = await res.json().catch(() => ({}));
@@ -519,6 +529,8 @@ type Progress = (fraction: number) => void;
 
 export const analyzeImage = (f: File, p?: Progress) =>
   upload<AnalysisResult>("/api/v1/analyze/image", f, p);
+export const analyzeBitMindImage = (f: File, apiKey: string, p?: Progress, options?: UploadOptions) =>
+  upload<unknown>("/api/v1/analyze/image/bitmind", f, p, { "X-BitMind-Key": apiKey }, options);
 export const analyzeAudio = (f: File, p?: Progress, options?: UploadOptions, useSsl = false) =>
   upload<AnalysisResult>(useSsl ? "/api/v1/analyze/audio/ssl" : "/api/v1/analyze/audio", f, p, undefined, options);
 export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress, options?: UploadOptions) =>
@@ -526,6 +538,40 @@ export const analyzeZeroTrueAudio = (f: File, apiKey: string, p?: Progress, opti
 /** 202 Accepted — poll getJob() until status is done or failed. */
 export const startVideoJob = (f: File, p?: Progress) =>
   upload<JobStatus>("/api/v1/analyze/video", f, p);
+export const startBitMindVideoJob = (f: File, apiKey: string, p?: Progress, options?: UploadOptions) =>
+  upload<BitMindVideoJobStatus>("/api/v1/analyze/video/bitmind", f, p, { "X-BitMind-Key": apiKey }, options);
+export const getBitMindVideoJob = (id: string, signal?: AbortSignal) =>
+  getJson<BitMindVideoJobStatus>(`/api/v1/analyze/video/bitmind/jobs/${encodeURIComponent(id)}`, { signal });
+
+export async function analyzeBitMindVideo(
+  f: File,
+  apiKey: string,
+  p?: Progress,
+  options?: UploadOptions,
+  pollIntervalMs = 1200,
+): Promise<unknown> {
+  const signal = options?.signal;
+  let current = await startBitMindVideoJob(f, apiKey, p, options);
+  while (current.status === "queued" || current.status === "running") {
+    signal?.throwIfAborted();
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        globalThis.clearTimeout(timer);
+        reject(signal?.reason ?? new DOMException("Upload cancelled.", "AbortError"));
+      };
+      const timer = globalThis.setTimeout(() => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      }, pollIntervalMs);
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+    current = await getBitMindVideoJob(current.job_id, signal);
+  }
+  if (current.status === "failed") {
+    throw new ApiError(current.error ?? "BitMind video analysis failed.", current.status_code ?? 502);
+  }
+  return current.result ?? {};
+}
 
 export const getJob = (id: string) => getJson<JobStatus>(`/api/v1/jobs/${encodeURIComponent(id)}`);
 /**

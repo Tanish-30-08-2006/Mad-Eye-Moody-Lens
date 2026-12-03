@@ -10,7 +10,9 @@ The API workflow below applies to `MODEL_MODE=backend`.
 | Voice note, or an audio file | `POST /analyze/audio` | Synthetic speech (`MelodyMachine/Deepfake-audio-detection-V2`) in 4 s windows |
 | Video, round video, GIF, or a video sent as a file | `POST /analyze/video`, then poll `/jobs/{id}` | Face manipulation on 24 frames, plus the soundtrack |
 
-Commands: `/start`, `/help`, `/status` (API readiness and loaded models) and `/privacy`.
+Use `/start`, `/help`, `/status` (API readiness and loaded models) or `/privacy`. Reply to a media message with `/check` for an explicit result. Automatic group scanning is **off by default**: media is not downloaded or analysed until someone requests `/check` or a group admin enables `/groupmode on`. Once enabled, automatic checks announce only likely fakes and strong known-fake matches. `/groupmode off` returns to explicit checks only. Use `/verbose off` for a one-line reply or `/verbose on` for details. Preferences are kept in memory; every restart resets automatic scanning to **off**, so an admin must opt in again. Private chats continue to check files sent directly to the bot.
+
+In backend mode, a Telegram album is submitted as a single batch. The local scorers handle each attachment separately. Forwarding context appears only in the reply.
 
 ## Download a scan report
 
@@ -18,7 +20,7 @@ Send a photo, audio clip, or video in a direct chat with the bot. With `MODEL_MO
 
 Local `real` and `stub` results are not saved on the shared backend, so they have no download button. A button from an earlier backend-mode session is refused safely if the bot is restarted in a local mode.
 
-The button uses the saved result for the account and chat that submitted the scan. Reports are available while the result is stored by the server, typically for seven days. The file contains structured result fields only.
+The **Explain** button shows the findings in the original direct chat. Both buttons use the saved result for the account and chat that submitted the scan. Reports are available while the result is stored by the server, typically for seven days. The file contains structured result fields only.
 
 ## Deploy to Render
 

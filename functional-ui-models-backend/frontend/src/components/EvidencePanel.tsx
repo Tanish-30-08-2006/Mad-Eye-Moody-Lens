@@ -9,7 +9,7 @@ import { Disclosure, Tag, VerdictBadge, type VerdictBand } from "./ui";
  * Direction is shown with colour + shape + text, like the verdicts.
  */
 
-const KIND_LABEL: Record<EvidenceKind, string> = {
+export const KIND_TEXT: Record<EvidenceKind, string> = {
   c2pa: "Content Credentials",
   watermark: "Watermark",
   ela: "Compression error",
@@ -45,7 +45,7 @@ function EvidenceRow({ ev }: { ev: Evidence }) {
   return (
     <li className="evidence__item">
       <div>
-        <div className="check__name">{KIND_LABEL[ev.kind] ?? ev.kind}</div>
+        <div className="check__name">{KIND_TEXT[ev.kind] ?? ev.kind}</div>
         <p className="evidence__text">{ev.summary}</p>
         <div className="check__model">
           <span className="mono">{ev.source}</span>
