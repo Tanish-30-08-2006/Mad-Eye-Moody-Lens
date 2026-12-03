@@ -187,7 +187,8 @@ describe("BitMind UI integration with multi-provider Analyser, History, and Exte
     fireEvent.click(screen.getByRole("tab", { name: "Audio" }));
     const audioSelect = screen.getByLabelText("Audio detection model") as HTMLSelectElement;
     const audioValues = Array.from(audioSelect.options).map((o) => o.value);
-    expect(audioValues).toEqual(["local", "zerotrue"]);
+    expect(audioValues).toEqual(["ssl", "standard", "zerotrue"]);
+    expect(audioSelect.value).toBe("standard");
 
     // Switch to Video tab: BitMind option is selectable
     fireEvent.click(screen.getByRole("tab", { name: "Video" }));

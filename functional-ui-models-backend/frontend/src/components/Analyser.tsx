@@ -91,7 +91,7 @@ export function Analyser({
   onBitMindSubmit,
   onClearError,
   externalProfiles = [],
-  activeSelections = { image: "native", audio: "local", video: "native" },
+  activeSelections = { image: "native", audio: "ssl", video: "native" },
   onSelectModel,
   onExternalSubmit,
   onOpenExternalSettings,
@@ -118,7 +118,7 @@ export function Analyser({
   const Icon = MEDIA_ICON[type];
 
   const enabledModalityProfiles = externalProfiles.filter((p) => p.modality === type && p.enabled);
-  const rawSelection = activeSelections[type] || (type === "audio" ? "local" : "native");
+  const rawSelection = activeSelections[type] || (type === "audio" ? "ssl" : "native");
   const selectedExternalProfile = rawSelection.startsWith("ext:")
     ? enabledModalityProfiles.find((p) => p.id === rawSelection.slice(4)) ?? null
     : null;
@@ -135,6 +135,9 @@ export function Analyser({
   }
   if (type === "audio" && effectiveSelection === "local") {
     effectiveSelection = "ssl";
+  }
+  if (type === "audio" && effectiveSelection === "ssl" && !sslAudio?.loaded && byKey("audio")?.loaded) {
+    effectiveSelection = "standard";
   }
   const isBitMindSelected = (type === "image" || type === "video") && effectiveSelection === "bitmind";
 
@@ -233,7 +236,10 @@ export function Analyser({
 
   const workbench = type === "audio" && file && url && audioReview?.file === file ? (
     <AudioWorkbench key={audioReview.id} review={audioReview} player={audioPlayer}
-      serverAvailable={effectiveSelection === "local" && backendState !== "offline"} />
+      serverAvailable={backendState !== "offline" &&
+        ((effectiveSelection === "ssl" && Boolean(sslAudio?.loaded) && audioReview.report.model === sslAudio?.name) ||
+         (effectiveSelection === "standard" && Boolean(byKey("audio")?.loaded) && audioReview.report.model === byKey("audio")?.name))}
+      useSsl={effectiveSelection === "ssl"} />
   ) : null;
 
   return (
@@ -316,6 +322,7 @@ export function Analyser({
                       <option value="ssl" disabled={!sslAudio?.loaded}>
                         SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
                       </option>
+                      <option value="standard" disabled={!byKey("audio")?.loaded}>Standard audio model</option>
                       <option value="zerotrue">ZeroTrue cloud API</option>
                     </>
                   )}
