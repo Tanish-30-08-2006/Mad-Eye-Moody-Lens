@@ -55,6 +55,8 @@ case "${1:-}" in
     "$VENV_PY" -m pip install --upgrade pip
     "$VENV_PY" -m pip install torch torchvision
     "$VENV_PY" -m pip install -r "$BACKEND/requirements.txt"
+    # evidence libraries: --no-deps keeps opencv-python 5.x (no Haar cascades) out.
+    "$VENV_PY" -m pip install --no-deps -r "$BACKEND/requirements-evidence.txt"
     [ -f "$BACKEND/.env" ] || cp "$BACKEND/.env.dev.example" "$BACKEND/.env"
     (cd "$BACKEND" && "$VENV_PY" -m alembic upgrade head)
     (cd "$FRONTEND" && npm install)

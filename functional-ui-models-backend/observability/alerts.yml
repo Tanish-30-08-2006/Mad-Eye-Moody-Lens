@@ -1,0 +1,61 @@
+# E7 alert rules. The worker and queue gauges are refreshed at every scrape (round 6 fix:
+# before, they only changed when an upload arrived, so a worker dying at night went unnoticed).
+groups:
+  - name: mad-eye-moody-lens
+    rules:
+      - alert: WorkerMissing
+        # No worker with loaded models serves a queue for more than a minute
+        # (heartbeats expire after 30 s, so one missed scrape is not enough).
+        expr: max by (queue) (mml_workers_ready{queue=~"inference\\.fast|inference\\.video"}) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No worker is serving {{ $labels.queue }}"
+          description: "Uploads to this queue get 503 until a worker loads its models."
+
+      - alert: QueueNearlyFull
+        # MML_MAX_QUEUE_DEPTH defaults to 50: warn at 80 %.
+        expr: max by (queue) (mml_queue_depth) >= 40
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.queue }} is above 80 % of its depth limit"
+          description: "Anonymous video is shed at 60 %; new work is refused at 100 %."
+
+      - alert: HighServerErrorRate
+        # More than 5 % of requests answered 5xx over 5 minutes (and at least some traffic).
+        expr: |
+          sum(rate(mml_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(mml_http_requests_total[5m])), 1e-9) > 0.05
+          and sum(rate(mml_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5 % of API requests fail with 5xx"
+          description: "Check the worker logs; expected user errors are 4xx and not counted."
+
+      # C5 (docs/features/03-evaluation.md): score drift. PSI > 0.25 is a significant shift.
+      # NaN (fewer than MML_MONITORING_MIN_SAMPLES scores in the window) never fires.
+      - alert: ScoreDrift
+        expr: max by (media_type, series, reference) (mml_score_psi) > 0.25
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.media_type }} / {{ $labels.series }} scores have shifted (PSI > 0.25)"
+          description: >-
+            This week's score distribution differs from the {{ $labels.reference }} reference. A new
+            generator or a change in what people upload: re-run the C1 benchmark before trusting the bands.
+
+      - alert: UncertainRateHigh
+        # More than half of this week's verdicts are "uncertain": the bands no longer separate.
+        expr: max by (media_type) (mml_uncertain_rate) > 0.5
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Over half of {{ $labels.media_type }} verdicts this week are uncertain"
+          description: "Check the C5 drift gauges and the latest benchmark; the bands may need a review."

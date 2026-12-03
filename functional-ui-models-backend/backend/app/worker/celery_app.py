@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import worker_process_init
+from celery.signals import task_postrun, task_prerun, worker_process_init
 
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
@@ -41,8 +41,10 @@ celery_app.conf.update(
     broker_transport_options={"visibility_timeout": settings.video_time_limit_s * 4},
     task_routes={
         "mml.analyze_fast": {"queue": "inference.fast"},
+        "mml.analyze_fast_job": {"queue": "inference.fast"},  # E4: image/audio as a job
         "mml.analyze_video": {"queue": "inference.video"},
         "mml.purge_expired": {"queue": "maintenance"},
+        "mml.deliver_webhook": {"queue": "maintenance"},  # E2: never competes with inference
     },
     beat_schedule={
         "purge-expired-hourly": {"task": "mml.purge_expired", "schedule": crontab(minute=7)},
@@ -55,6 +57,9 @@ log = get_logger(__name__)
 
 @worker_process_init.connect
 def _init_worker_process(**_kwargs) -> None:  # type: ignore[no-untyped-def]
+    from app.core import tracing  # noqa: PLC0415
+
+    tracing.init_tracing("mml-worker")  # E7: no-op unless MML_OTEL_ENDPOINT is set
     """Runs once in each worker child: logging, torch threads, model load, heartbeat."""
     configure_logging(settings.log_level, json_logs=settings.is_production)
 
@@ -76,9 +81,17 @@ def _init_worker_process(**_kwargs) -> None:  # type: ignore[no-untyped-def]
         start_http_server(settings.worker_metrics_port)
 
     reg = get_registry()  # build once, before any other thread can race for it
+    from app.services import memory  # noqa: PLC0415
+
+    lazy = memory.lazy_keys()
 
     def snapshot() -> dict:
-        return {k: {"name": d.name, "revision": d.revision, "loaded": d.loaded} for k, d in reg.items()}
+        # D3: "loaded" is honest (in memory now); "lazy" + "failed" let readiness count a lazy
+        # model that can still load as servable.
+        return {
+            k: {"name": d.name, "revision": d.revision, "loaded": d.loaded, "lazy": k in lazy, "failed": d.load_failed}
+            for k, d in reg.items()
+        }
 
     # Publish "not loaded" immediately so /models shows the worker warming up.
     heartbeat.start_heartbeat_thread(wid, queues, snapshot)
@@ -89,3 +102,19 @@ def _init_worker_process(**_kwargs) -> None:  # type: ignore[no-untyped-def]
         # Label self-check or weight checksum failed: stay up but report loaded=false,
         # so /ready keeps traffic away and the logs say why.
         log.exception("model_load_failed", worker=wid)
+    memory.install(reg)  # D3: no-op unless MML_LAZY_MODELS is set
+
+
+# D3: the memory manager never unloads while a task runs (see app/services/memory.py).
+@task_prerun.connect
+def _task_started(**kwargs) -> None:  # type: ignore[no-untyped-def]
+    from app.services import memory  # noqa: PLC0415
+
+    memory.on_task_start(**kwargs)
+
+
+@task_postrun.connect
+def _task_finished(**kwargs) -> None:  # type: ignore[no-untyped-def]
+    from app.services import memory  # noqa: PLC0415
+
+    memory.on_task_end(**kwargs)

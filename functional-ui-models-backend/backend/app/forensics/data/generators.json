@@ -1,0 +1,226 @@
+{
+  "_comment": "Known tools by case-insensitive whole-word match of the Software / CreatorTool / encoder strings (A4). category: generator = makes images or media from scratch with AI; ai_editor = AI-assisted editing; editor = conventional editing; camera = camera or phone firmware. Update this file, not the code.",
+  "software": [
+    {
+      "pattern": "dall-e",
+      "tool": "DALL-E",
+      "category": "generator"
+    },
+    {
+      "pattern": "dall·e",
+      "tool": "DALL-E",
+      "category": "generator"
+    },
+    {
+      "pattern": "chatgpt",
+      "tool": "ChatGPT image generation",
+      "category": "generator"
+    },
+    {
+      "pattern": "midjourney",
+      "tool": "Midjourney",
+      "category": "generator"
+    },
+    {
+      "pattern": "stable diffusion",
+      "tool": "Stable Diffusion",
+      "category": "generator"
+    },
+    {
+      "pattern": "comfyui",
+      "tool": "ComfyUI",
+      "category": "generator"
+    },
+    {
+      "pattern": "automatic1111",
+      "tool": "Stable Diffusion WebUI",
+      "category": "generator"
+    },
+    {
+      "pattern": "novelai",
+      "tool": "NovelAI",
+      "category": "generator"
+    },
+    {
+      "pattern": "invokeai",
+      "tool": "InvokeAI",
+      "category": "generator"
+    },
+    {
+      "pattern": "leonardo.ai",
+      "tool": "Leonardo.Ai",
+      "category": "generator"
+    },
+    {
+      "pattern": "ideogram",
+      "tool": "Ideogram",
+      "category": "generator"
+    },
+    {
+      "pattern": "imagen",
+      "tool": "Google Imagen",
+      "category": "generator"
+    },
+    {
+      "pattern": "gemini",
+      "tool": "Google Gemini",
+      "category": "generator"
+    },
+    {
+      "pattern": "flux",
+      "tool": "FLUX",
+      "category": "generator"
+    },
+    {
+      "pattern": "firefly",
+      "tool": "Adobe Firefly",
+      "category": "generator"
+    },
+    {
+      "pattern": "bing image creator",
+      "tool": "Bing Image Creator",
+      "category": "generator"
+    },
+    {
+      "pattern": "runway",
+      "tool": "Runway",
+      "category": "generator"
+    },
+    {
+      "pattern": "sora",
+      "tool": "Sora",
+      "category": "generator"
+    },
+    {
+      "pattern": "elevenlabs",
+      "tool": "ElevenLabs",
+      "category": "generator"
+    },
+    {
+      "pattern": "generative fill",
+      "tool": "Photoshop Generative Fill",
+      "category": "ai_editor"
+    },
+    {
+      "pattern": "picsart",
+      "tool": "Picsart",
+      "category": "ai_editor"
+    },
+    {
+      "pattern": "facetune",
+      "tool": "Facetune",
+      "category": "ai_editor"
+    },
+    {
+      "pattern": "faceapp",
+      "tool": "FaceApp",
+      "category": "ai_editor"
+    },
+    {
+      "pattern": "adobe photoshop",
+      "tool": "Adobe Photoshop",
+      "category": "editor"
+    },
+    {
+      "pattern": "lightroom",
+      "tool": "Adobe Lightroom",
+      "category": "editor"
+    },
+    {
+      "pattern": "gimp",
+      "tool": "GIMP",
+      "category": "editor"
+    },
+    {
+      "pattern": "affinity",
+      "tool": "Affinity",
+      "category": "editor"
+    },
+    {
+      "pattern": "snapseed",
+      "tool": "Snapseed",
+      "category": "editor"
+    },
+    {
+      "pattern": "canva",
+      "tool": "Canva",
+      "category": "editor"
+    },
+    {
+      "pattern": "paint.net",
+      "tool": "Paint.NET",
+      "category": "editor"
+    },
+    {
+      "pattern": "pixelmator",
+      "tool": "Pixelmator",
+      "category": "editor"
+    },
+    {
+      "pattern": "hdr+",
+      "tool": "Google Pixel camera",
+      "category": "camera"
+    }
+  ],
+  "png_generation_keys": [
+    {
+      "key": "parameters",
+      "tool": "Stable Diffusion WebUI"
+    },
+    {
+      "key": "prompt",
+      "tool": "ComfyUI"
+    },
+    {
+      "key": "workflow",
+      "tool": "ComfyUI"
+    },
+    {
+      "key": "sd-metadata",
+      "tool": "InvokeAI"
+    },
+    {
+      "key": "invokeai_metadata",
+      "tool": "InvokeAI"
+    },
+    {
+      "key": "invokeai_graph",
+      "tool": "InvokeAI"
+    },
+    {
+      "key": "Dream",
+      "tool": "InvokeAI (legacy)"
+    },
+    {
+      "key": "generation_data",
+      "tool": "Unknown generator"
+    }
+  ],
+  "container_handlers": [
+    {
+      "pattern": "core media",
+      "family": "Apple device or software"
+    },
+    {
+      "pattern": "google",
+      "family": "Google (YouTube or Android)"
+    },
+    {
+      "pattern": "videohandler",
+      "family": "ffmpeg default"
+    },
+    {
+      "pattern": "soundhandler",
+      "family": "ffmpeg default"
+    },
+    {
+      "pattern": "mainconcept",
+      "family": "MainConcept encoder"
+    }
+  ],
+  "tts_sample_rates": [
+    16000,
+    22050,
+    24000
+  ]
+}

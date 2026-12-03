@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark · {{ r.target }}</title>
+<style>
+{% include "_style.css.j2" %}
+</style>
+</head>
+<body>
+<main>
+  <span class="label">Mad-Eye Moody Lens · benchmark harness v2 (C1)</span>
+  <h1>{{ r.target }}{% if r.meta.dataset %} on {{ r.meta.dataset }}{% endif %}</h1>
+  <p class="note mono">{{ r.meta.generated }} · adapter {{ r.meta.adapter }} · model {{ r.meta.model or "–" }} · revision {{ r.meta.revision or "–" }}
+    {% if r.banded %}· bands ≤ {{ r.meta.band_low }} real / ≥ {{ r.meta.band_high }} fake{% endif %}</p>
+
+  <div class="grid" role="list">
+    <div class="kpi" role="listitem"><span class="label">Samples</span><b>{{ r.overall.n }}</b><span class="mono">{{ r.overall.n_real }} real · {{ r.overall.n_fake }} fake · {{ r.skipped }} skipped</span></div>
+    <div class="kpi" role="listitem"><span class="label">ROC-AUC</span><b>{{ r.overall.auc | num }}</b></div>
+    <div class="kpi" role="listitem"><span class="label">EER</span><b>{{ r.overall.eer | pct }}</b></div>
+    <div class="kpi" role="listitem"><span class="label">TPR @ 1% / 5% FPR</span><b>{{ r.overall.tpr_at_1fpr | pct }}</b><span class="mono">{{ r.overall.tpr_at_5fpr | pct }} at 5%</span></div>
+    {% if r.banded %}
+    <div class="kpi" role="listitem"><span class="label">Uncertain rate</span><b>{{ r.overall.uncertain_rate | pct }}</b></div>
+    <div class="kpi" role="listitem"><span class="label">False alarms / misses</span><b>{{ r.overall.false_alarm_rate | pct }}</b><span class="mono">{{ r.overall.miss_rate | pct }} missed</span></div>
+    {% endif %}
+    <div class="kpi" role="listitem"><span class="label">Latency p50 / p95</span><b>{{ r.latency_s.p50 | num(2) }} s</b><span class="mono">{{ r.latency_s.p95 | num(2) }} s p95</span></div>
+    <div class="kpi" role="listitem"><span class="label">Peak RSS</span><b>{{ r.peak_rss_mb | num(0) }} MB</b><span class="mono">memory-budget input (CLAUDE.md rule 3)</span></div>
+  </div>
+
+  <h2>Curves</h2>
+  <div class="charts">
+    <figure>{{ roc_svg | safe }}<figcaption>ROC: detection rate against false-alarm rate as the threshold moves. Dashed line = chance.</figcaption></figure>
+    {% if reliability_svg %}
+    <figure>{{ reliability_svg | safe }}<figcaption>Reliability (C2, measurement only): bars on the dashed line mean "0.8" really is 80 % fake. No correction is applied.</figcaption></figure>
+    {% endif %}
+  </div>
+
+  {% if r.banded and r.overall.bands %}
+  <h2>Confusion at the production bands</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Truth \ verdict</th><th>likely_real</th><th>uncertain</th><th>likely_fake</th></tr></thead>
+    <tbody>
+    {% for truth in ["real", "fake"] %}<tr><td>{{ truth }}</td>
+      {% for v in ["likely_real", "uncertain", "likely_fake"] %}<td>{{ r.overall.bands.confusion[truth][v] }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}
+  <p class="note">This target is a raw indicator, not a probability: the production bands and calibration don't apply. Use its AUC to decide whether the UI may rank it.</p>
+  {% endif %}
+
+  {% if r.aggregations %}
+  <h2>Aggregation strategies (A5) · same per-check scores</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>MML_AGGREGATION</th><th>n</th><th>AUC</th><th>EER</th><th>uncertain</th><th>false alarms</th><th>false alarms · real with faces</th><th>misses</th></tr></thead>
+    <tbody>
+    {% for row in r.aggregations %}<tr><td>{{ row.strategy }}{% if row.strategy == r.meta.aggregation %} (current){% endif %}</td><td>{{ row.n }}</td><td>{{ row.auc | num }}</td><td>{{ row.eer | pct }}</td>
+      <td>{{ row.uncertain_rate | pct }}</td><td>{{ row.false_alarm_rate | pct }}</td><td>{{ row.false_alarm_rate_with_faces | pct }} <span class="label">n={{ row.n_real_with_faces }}</span></td><td>{{ row.miss_rate | pct }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  <p class="note">The open "max vs weighted" item is decided by false alarms on real photos with faces: the face check gives max a second chance to flag them.</p>
+  {% endif %}
+
+  {% for key, rows in r.slices.items() %}
+  <h2>By {{ key }}</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>{{ key }}</th><th>n</th><th>AUC</th><th>EER</th><th>TPR@5%</th>{% if r.banded %}<th>uncertain</th><th>false alarms</th><th>misses</th>{% endif %}<th>mean score</th></tr></thead>
+    <tbody>
+    {% for row in rows %}<tr><td>{{ row.value }}</td><td>{{ row.n }}</td><td>{{ row.auc | num }}</td><td>{{ row.eer | pct }}</td><td>{{ row.tpr_at_5fpr | pct }}</td>
+      {% if r.banded %}<td>{{ row.uncertain_rate | pct }}</td><td>{{ row.false_alarm_rate | pct }}</td><td>{{ row.miss_rate | pct }}</td>{% endif %}
+      <td>{{ row.mean_score | num }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% endfor %}
+
+  {% if r.skip_reasons %}<h2>Skipped</h2><p class="note mono">{% for k, v in r.skip_reasons.items() %}{{ k }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <p class="note">Slices with fewer than 10 samples show "–": too few to measure. Treat every number as an estimate on this dataset only; in-the-wild media (Deepfake-Eval-2024) is typically much harder.</p>
+</main>
+</body>
+</html>
