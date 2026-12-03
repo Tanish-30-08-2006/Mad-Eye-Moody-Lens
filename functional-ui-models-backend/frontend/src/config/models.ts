@@ -163,8 +163,8 @@ const num = (v: string | undefined, d: number) => {
 };
 
 export const BANDS = {
-  low: num(import.meta.env.VITE_BAND_LOW, 0.35),
-  high: num(import.meta.env.VITE_BAND_HIGH, 0.65),
+  low: num(import.meta.env?.VITE_BAND_LOW, 0.35),
+  high: num(import.meta.env?.VITE_BAND_HIGH, 0.65),
 };
 
 export const VERDICT_TEXT: Record<Verdict, { title: string; short: string }> = {

@@ -4,6 +4,8 @@ import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
 import type { ModalitySelections } from "../hooks/useExternalProviderConfig";
 import type { BackendState } from "../hooks/useModels";
 import type { ExternalModality, ExternalModelProfile } from "../services/externalProvider";
+import { AudioWorkbench } from "../features/audio-workbench/AudioWorkbench";
+import type { AudioReview } from "../features/audio-workbench/evidence";
 import { MEDIA_ICON, SendIcon } from "./Icons";
 import { ScanLine } from "./ScanLine";
 import { Disclosure, Dropzone, SectionHeader, Tag } from "./ui";
@@ -27,8 +29,10 @@ interface Props {
   onExternalSubmit?: (file: File, profile: ExternalModelProfile) => void;
   onOpenExternalSettings?: (modality?: ExternalModality, invitation?: string) => void;
   isExternalBusy?: boolean;
+  audioReview?: AudioReview | null;
+  onAudioSelectionChange?: () => void;
   /** Result card, rendered under the analyser. */
-  children?: ReactNode;
+  children?: ReactNode | ((audioWorkbench: ReactNode) => ReactNode);
 }
 
 const TYPES: MediaType[] = ["image", "audio", "video"];
@@ -87,6 +91,8 @@ export function Analyser({
   onExternalSubmit,
   onOpenExternalSettings,
   isExternalBusy = false,
+  audioReview,
+  onAudioSelectionChange,
   children,
 }: Props) {
   const [type, setType] = useState<MediaType>("image");
@@ -96,6 +102,7 @@ export function Analyser({
   const [zeroTrueKey, setZeroTrueKey] = useState("");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const audioPlayer = useRef<HTMLAudioElement>(null);
 
   const busy = phase.stage !== "idle" || isExternalBusy;
   const spec = MEDIA[type];
@@ -125,6 +132,7 @@ export function Analyser({
 
   const switchType = (t: MediaType) => {
     if (busy) return;
+    if (type === "audio" && t !== type) onAudioSelectionChange?.();
     setType(t);
     setFile(null);
     setLocalError(null);
@@ -141,6 +149,7 @@ export function Analyser({
   const choose = (f: File | undefined) => {
     setLocalError(null);
     if (!f) return;
+    if (type === "audio" && f !== file) onAudioSelectionChange?.();
     const problem = validate(type, f);
     if (problem) {
       setFile(null);
@@ -175,6 +184,11 @@ export function Analyser({
       externalHost = selectedExternalProfile.endpoint;
     }
   }
+
+  const workbench = type === "audio" && file && url && audioReview?.file === file ? (
+    <AudioWorkbench key={audioReview.id} review={audioReview} player={audioPlayer}
+      serverAvailable={effectiveSelection === "local" && backendState !== "offline"} />
+  ) : null;
 
   return (
     <section className="home-section" id="analyse" aria-labelledby="analyse-h">
@@ -319,7 +333,7 @@ export function Analyser({
                 {file && url && (
                   <figure className="analyser-preview" style={{ width: "100%" }}>
                     {type === "image" && <img src={url} alt="Preview of the selected image" />}
-                    {type === "audio" && <audio src={url} controls preload="metadata" />}
+                    {type === "audio" && <audio ref={audioPlayer} src={url} controls preload="metadata" aria-label="Play original audio" />}
                     {type === "video" && <video src={url} controls muted preload="metadata" />}
                     <figcaption className="analyser-preview__meta">
                       <span>{file.name}</span>
@@ -400,6 +414,7 @@ export function Analyser({
                     type="button"
                     className="mml-btn mml-btn--ghost mml-btn--sm"
                     onClick={() => {
+                      if (type === "audio") onAudioSelectionChange?.();
                       setFile(null);
                       setLocalError(null);
                     }}
@@ -564,7 +579,7 @@ export function Analyser({
           </div>
         </div>
 
-        {children}
+        {typeof children === "function" ? children(workbench) : <>{children}{workbench}</>}
       </div>
     </section>
   );
