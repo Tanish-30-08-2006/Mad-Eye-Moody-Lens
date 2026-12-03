@@ -118,6 +118,11 @@ async function connectWebSocket() {
     return;
   }
 
+  const { audioEngineMode = "auto" } = await chrome.storage.local.get("audioEngineMode");
+  if (audioEngineMode !== "local") {
+    return;
+  }
+
   _wsConnecting = true;
   _wsReady  = false;
   _wsAuthOk = false;
@@ -165,8 +170,8 @@ async function connectWebSocket() {
     _modelMetadata.modelReady = false;
     broadcastStatus();
 
-    // Background reconnection check: auto-detect when local Python service starts
-    if (!_reconnectTimer) {
+    // Background reconnection check only when local WebSocket mode is selected
+    if (!_reconnectTimer && _reconnectAttempts < 3) {
       _reconnectAttempts++;
       const delay = _monitoringTab ? 2000 : 5000;
       _reconnectTimer = setTimeout(() => {
@@ -431,8 +436,8 @@ export async function stopMonitoring() {
 export async function getStatus(allowConnect = true) {
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = cfg.audioEngineMode || "auto";
-  // Proactively ensure WebSocket is connected to local model service if using auto or local
-  if (allowConnect && (mode === "auto" || mode === "local")) {
+  // Proactively ensure WebSocket is connected only when using local model mode
+  if (allowConnect && mode === "local") {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
     }
@@ -979,8 +984,3 @@ export function forwardAudioChunk(payload) {
     num_samples: payload.num_samples,
   }));
 }
-
-// ---------------------------------------------------------------------------
-// Proactively connect to the local inference server at startup
-// ---------------------------------------------------------------------------
-connectWebSocket().catch(() => {});
