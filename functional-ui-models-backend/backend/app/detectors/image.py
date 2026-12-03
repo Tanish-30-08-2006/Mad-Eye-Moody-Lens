@@ -2,6 +2,10 @@
 
 Scores the whole image. The Hugging Face pipeline handles resize and
 normalisation; we only convert to RGB and map labels to P(fake).
+
+B1: whole-image class-activation maps from the last Swin block
+(``app/explain/swin.py``), at the model's 224 x 224 input, which covers the whole
+image (the processor resizes without cropping).
 """
 
 from __future__ import annotations
@@ -25,6 +29,10 @@ class HFImageDetector(Detector):
         self.pipe: Any = None
         self.num_labels = 2
 
+    def release(self) -> None:
+        """D3: drop the weights; ``ensure_loaded`` reloads them from the local cache (offline)."""
+        self.pipe = None
+
     def load(self) -> None:
         from transformers import pipeline  # noqa: PLC0415 – worker-only
 
@@ -43,6 +51,21 @@ class HFImageDetector(Detector):
         """P(AI-generated) for a PIL image."""
         self.ensure_loaded()
         t0 = time.perf_counter()
-        scores = self.pipe(img.convert("RGB"), top_k=self.num_labels)
+        p = self._score_rgb(img.convert("RGB"))
         MODEL_SECONDS.labels(self.name).observe(time.perf_counter() - t0)
-        return fake_prob_from_scores(scores)
+        return p
+
+    def _score_rgb(self, rgb: Any) -> float:
+        """The runtime-specific step (D1: ``OnnxImageDetector`` overrides only this)."""
+        return fake_prob_from_scores(self.pipe(rgb, top_k=self.num_labels))
+
+    LAYER_NAME = "swin.encoder.layers[-1].blocks[-1].layernorm_before"
+
+    def explain_methods(self, img: Any, methods: list[str], faithfulness: bool = True, scorecam_top_k: int = 32) -> Any:
+        """``ExplainResult`` with one whole-image map per method (N = 1)."""
+        from app.explain.cam import explain_batch  # noqa: PLC0415
+        from app.explain.swin import swin_cam_model  # noqa: PLC0415
+
+        self.ensure_loaded()
+        x = self.pipe.image_processor(img.convert("RGB"), return_tensors="pt")["pixel_values"]
+        return explain_batch(swin_cam_model(self.pipe.model), x, methods, faithfulness, scorecam_top_k)

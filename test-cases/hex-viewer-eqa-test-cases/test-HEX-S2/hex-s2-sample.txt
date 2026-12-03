@@ -1,0 +1,2 @@
+Hex viewer sample text file.
+Line two: 0123456789 ABCDEF.

@@ -1,0 +1,18 @@
+✔ NFR-EXT-SEC-01 manifest: MV3, strict CSP, broad host access only as optional permission (6.129781ms)
+✔ NFR-EXT-SEC-02 extension pages load only bundled scripts (3.738163ms)
+✔ NFR-EXT-SEC-03 server address: HTTPS remotely, plain HTTP only on loopback, no secrets in the URL (0.693046ms)
+✔ NFR-EXT-SEC-04 requests omit cookies, refuse redirects, bypass cache and never send the file name (22.18136ms)
+✔ NFR-EXT-PERF-01 oversized media is refused locally, before any upload starts (108.575619ms)
+✔ NFR-EXT-PERF-02 audio report normalisation stays cheap for a 10-minute recording (19.111754ms)
+✔ NFR-EXT-RES-01 video history is bounded (250 entries, thumbnails only on the newest 50) (234.153959ms)
+✔ NFR-EXT-ERR-01 server and network failures become short, plain messages (3.172196ms)
+✔ NFR-EXT-REL-01 a video job that outlives the service-worker budget is cancelled on the server (1.290225ms)
+✔ NFR-EXT-REL-02 the video budget fits inside the MV3 service worker's 5-minute event limit (1.766342ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 493.716942

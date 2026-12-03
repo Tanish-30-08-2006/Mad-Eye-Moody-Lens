@@ -122,3 +122,21 @@ def test_export_from_outside_source(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert torch.jit.load(str(output))(torch.zeros(1, WINDOW_SAMPLES)).shape == (1, 2)
+
+
+def test_ssl_queue_does_not_load_other_audio_model(monkeypatch):
+    from app.detectors import registry
+
+    class FakeDetector:
+        def __init__(self):
+            self.calls = 0
+
+        def ensure_loaded(self):
+            self.calls += 1
+
+    ssl_detector, other_detector = FakeDetector(), FakeDetector()
+    monkeypatch.setattr(settings, "ssl_audio_enabled", True)
+    monkeypatch.setattr(registry, "get_registry", lambda: {"audio_ssl": ssl_detector, "aasist": other_detector})
+    assert registry.load_for_queues([SSL_AUDIO_QUEUE]) == ["audio_ssl"]
+    assert ssl_detector.calls == 1
+    assert other_detector.calls == 0

@@ -1000,6 +1000,119 @@ b {
   border-top: 1px solid var(--hairline);
 }
 
+/* Heatmap pickers (B1) */
+.heatmaps__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: -6px 0 16px;
+}
+
+.heatmaps__controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.heatmaps__controls select {
+  width: auto;
+  min-width: 150px;
+  padding-block: 6px;
+}
+
+/* Why this verdict + independent evidence (B3, area A) */
+.evidence {
+  padding: clamp(20px, 3vw, 28px) clamp(20px, 3vw, 32px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.evidence__why {
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: why;
+}
+
+.evidence__why li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+}
+
+.evidence__why li:last-child {
+  border-bottom: 0;
+}
+
+.evidence__list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.evidence__item:last-child {
+  border-bottom: 0;
+}
+
+.evidence__item .mml-verdict {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.evidence__text {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+/* Audio occlusion saliency (B2) */
+.saliency {
+  margin: 0 0 14px;
+}
+
+.saliency__plot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.saliency__plot svg {
+  width: 100%;
+  height: 168px;
+  border: 1px solid var(--hairline);
+  background-color: var(--paper);
+}
+
+.saliency__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.saliency__time {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0 58px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
 .disclaimer {
   margin: 0;
   padding: 18px clamp(20px, 3vw, 32px);

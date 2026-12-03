@@ -1,0 +1,7 @@
+Invalid offsets to enter (file is 8192 bytes):
+0x2000  (hex, one past the end)
+99999   (decimal, out of range)
+-5      (negative)
+0xZZ    (not hexadecimal)
+12a     (decimal mode, contains a letter)
+(blank)

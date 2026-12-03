@@ -1,0 +1,171 @@
+{
+  "started_at": "2026-12-02T23:02:57+05:30",
+  "base_url": "http://127.0.0.1:8000",
+  "media": {
+    "image": "synthetic 512x512 noise PNG",
+    "audio": "synthetic 10 s 220 Hz sine WAV",
+    "video": "synthetic 4 s ffmpeg test pattern"
+  },
+  "environment": {
+    "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "python": "3.13.18",
+    "cpu_count": 2
+  },
+  "results": {
+    "availability": {
+      "/health": {
+        "status": 200,
+        "ms": 5.8,
+        "error": null
+      },
+      "/ready": {
+        "status": 200,
+        "ms": 3.5,
+        "error": null
+      },
+      "ready_checks": {
+        "database": true,
+        "storage": true,
+        "redis": true,
+        "workers": {
+          "inference.fast": 1,
+          "inference.video": 1
+        }
+      },
+      "/models": {
+        "status": 200,
+        "ms": 2.4,
+        "error": null
+      },
+      "models": [
+        {
+          "key": "image",
+          "name": "Organika/sdxl-detector",
+          "media_type": "image",
+          "loaded": true
+        },
+        {
+          "key": "face",
+          "name": "Xicor9/efficientnet-b0-ffpp-c23",
+          "media_type": "face",
+          "loaded": true
+        },
+        {
+          "key": "audio",
+          "name": "MelodyMachine/Deepfake-audio-detection-V2",
+          "media_type": "audio",
+          "loaded": true
+        },
+        {
+          "key": "video",
+          "name": "Xicor9/efficientnet-b0-ffpp-c23",
+          "media_type": "video",
+          "loaded": true
+        }
+      ]
+    },
+    "image_latency": {
+      "bytes": 788088,
+      "statuses": {
+        "200": 10
+      },
+      "client_round_trip": {
+        "n": 10,
+        "p50_ms": 39.4,
+        "p95_ms": 167.1,
+        "max_ms": 167.1,
+        "mean_ms": 52.3
+      },
+      "server_processing": {
+        "n": 10,
+        "p50_ms": 21.5,
+        "p95_ms": 70.0,
+        "max_ms": 70.0,
+        "mean_ms": 26.4
+      },
+      "verdicts": {
+        "likely_fake": 10
+      }
+    },
+    "audio_latency": {
+      "bytes": 320044,
+      "statuses": {
+        "200": 10
+      },
+      "client_round_trip": {
+        "n": 10,
+        "p50_ms": 71.6,
+        "p95_ms": 76.7,
+        "max_ms": 76.7,
+        "mean_ms": 70.6
+      },
+      "server_processing": {
+        "n": 10,
+        "p50_ms": 0.0,
+        "p95_ms": 5.0,
+        "max_ms": 5.0,
+        "mean_ms": 0.5
+      },
+      "verdicts": {
+        "likely_real": 10
+      }
+    },
+    "video_job": {
+      "bytes": 66062,
+      "final_status": "done",
+      "total_s": 1.58,
+      "polls": 1,
+      "stages_seen": [],
+      "server_processing_ms": 117,
+      "verdict": "uncertain",
+      "error": null
+    },
+    "concurrent_burst": {
+      "concurrency": 4,
+      "wall_s": 0.31,
+      "statuses": {
+        "200": 4
+      },
+      "latency_ok": {
+        "n": 4,
+        "p50_ms": 248.3,
+        "p95_ms": 304.5,
+        "max_ms": 304.5,
+        "mean_ms": 249.6
+      }
+    },
+    "soak": {
+      "minutes": 2.0,
+      "ok": 30,
+      "failures": {},
+      "first_quarter": {
+        "n": 7,
+        "p50_ms": 46.3,
+        "p95_ms": 59.8,
+        "max_ms": 59.8,
+        "mean_ms": 47.0
+      },
+      "last_quarter": {
+        "n": 7,
+        "p50_ms": 44.2,
+        "p95_ms": 56.0,
+        "max_ms": 56.0,
+        "mean_ms": 45.1
+      }
+    },
+    "resources": {
+      "peak_rss_mb": {
+        "redis": 8.0,
+        "worker": 115.4,
+        "api": 136.9
+      },
+      "peak_cpu_percent": {
+        "redis": 4.0,
+        "worker": 67.1,
+        "api": 41.5
+      },
+      "note": null
+    }
+  }
+}
