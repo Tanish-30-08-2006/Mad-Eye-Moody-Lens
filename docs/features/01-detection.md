@@ -176,7 +176,7 @@ The contract fixes `scores[].task` to three strings, and the verdict is the **ma
 
 **Design**
 - `app/forensics/metadata.py` and `container.py`.
-- The list of known generators and editing tools lives in one table, `app/forensics/known_tools.py`, separate from the matching logic.
+- The list of known generators, editors and TTS sample rates lives in `app/forensics/data/generators.json` (read by `known_tools.py`), so it can be updated without code changes.
 - Generation-parameter chunks are a **strong** signal (they are rarely added by hand); everything else is weak.
 
 **Tests**
