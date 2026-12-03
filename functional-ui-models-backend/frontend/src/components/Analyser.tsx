@@ -116,11 +116,13 @@ export function Analyser({
     ? enabledModalityProfiles.find((p) => p.id === rawSelection.slice(4)) ?? null
     : null;
   const effectiveSelection =
-    rawSelection.startsWith("ext:") && !selectedExternalProfile
-      ? type === "audio"
-        ? "local"
-        : "native"
-      : rawSelection;
+    type === "audio" && rawSelection === "local"
+      ? "ssl"
+      : rawSelection.startsWith("ext:") && !selectedExternalProfile
+        ? type === "audio"
+          ? "ssl"
+          : "native"
+        : rawSelection;
 
   useEffect(() => {
     if (!file) {
@@ -275,12 +277,9 @@ export function Analyser({
                   )}
                   {type === "audio" && (
                     <>
-                      <option value="local">Local model (Wav2Vec2)</option>
-                      {(sslAudio || effectiveSelection === "ssl") && (
-                        <option value="ssl" disabled={!sslAudio?.loaded}>
-                          SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
-                        </option>
-                      )}
+                      <option value="ssl" disabled={!sslAudio?.loaded}>
+                        SSL Anti-Spoofing (local){!sslAudio?.loaded ? " — unavailable" : ""}
+                      </option>
                       <option value="zerotrue">ZeroTrue cloud API</option>
                     </>
                   )}
