@@ -1,3 +1,8 @@
+import { ForensicLayers } from "./ForensicLayers";
+import { VideoEvidenceViewer } from "./VideoEvidenceViewer";
+import { AudioEvidenceViewer } from "./AudioEvidenceViewer";
+import { PanelBoundary } from "./PanelBoundary";
+import { ReportActions } from "./ReportActions";
 import { useState } from "react";
 import { type AnalysisResult, type Task, getReceipt } from "../api/client";
 import { BANDS, MEDIA, VERDICT_TEXT, VIDEO_FRAMES, specForScore, verdictFor } from "../config/models";
@@ -35,7 +40,7 @@ function detailRows(r: AnalysisResult): [string, string][] {
           : "No audio track found",
     ]);
   }
-  if (d.cached) rows.push(["Result", "Reused: identical file, same models"]);
+  if (d.cached) rows.push(["Result", "The stored result was reused: identical file, same models"]);
   rows.push(["Analysis ID", r.analysis_id.slice(0, 12)]);
   return rows;
 }
@@ -99,6 +104,15 @@ function ReceiptButton({ analysisId }: { analysisId: string }) {
   );
 }
 
+/** The probability scale in words (it is aria-hidden: a picture of three bands). */
+export function scaleText(p: number): string {
+  return (
+    `Estimated probability of manipulation ${Math.round(p * 100)} percent. ` +
+    `Up to ${pct(BANDS.low)} counts as likely authentic, ${pct(BANDS.high)} or more as likely manipulated, ` +
+    "and anything between as uncertain."
+  );
+}
+
 export function ResultCard({
   result,
   fileName,
@@ -116,7 +130,7 @@ export function ResultCard({
   const extra = notes(result);
 
   return (
-    <article className="result" aria-live="polite" aria-labelledby="result-title">
+    <article className="result" aria-labelledby="result-title">
       <header className="result__head">
         <span className="label">
           Result · {MEDIA[result.media_type].label}
@@ -128,9 +142,10 @@ export function ResultCard({
       <div className="result__hero">
         <div>
           <VerdictBadge band={result.verdict} label={v.short} />
-          <h3 id="result-title" className="result__title">
+          <h3 id="result-title" className="result__title" tabIndex={-1} data-result-focus aria-describedby="result-summary">
             {v.title}
           </h3>
+          <p id="result-summary" className="sr-only">{scaleText(result.fake_probability)}</p>
           {extra.length > 0 && (
             <div className="result__notes">
               {extra.map((n) => (
@@ -209,6 +224,10 @@ export function ResultCard({
       )}
 
       <EvidencePanel result={result} />
+      {result.media_type === "image" && <PanelBoundary key={`layers-${result.analysis_id}`} name="Forensic layers"><ForensicLayers result={result} file={file} /></PanelBoundary>}
+      {result.media_type === "video" && <PanelBoundary key={`video-${result.analysis_id}`} name="Video evidence"><VideoEvidenceViewer result={result} file={file} /></PanelBoundary>}
+      {result.media_type === "audio" && showSegmentChart && <PanelBoundary key={`audio-${result.analysis_id}`} name="Audio evidence"><AudioEvidenceViewer result={result} file={file} /></PanelBoundary>}
+
 
       {result.explanation_available && result.media_type !== "audio" && (
         <HeatmapPanel key={result.analysis_id} result={result} file={file} />
@@ -237,7 +256,7 @@ export function ResultCard({
 
       <footer className="result__foot">
         <span className="label">Scores are model confidence, not calibrated probability</span>
-        {result.details?.provider !== "ZeroTrue" && <ReceiptButton analysisId={result.analysis_id} />}
+        {result.details?.provider !== "ZeroTrue" && <><ReceiptButton analysisId={result.analysis_id} /><ReportActions key={result.analysis_id} result={result} file={file} /></>}
         <a className="mml-btn mml-btn--ghost mml-btn--sm" href="#limitations">
           Known limitations
         </a>

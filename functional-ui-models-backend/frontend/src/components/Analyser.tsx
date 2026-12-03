@@ -1,5 +1,8 @@
+import { OnDeviceCheck } from "./OnDeviceCheck";
+import { kindOf } from "../lib/share";
+import { aggregationText } from "../lib/aggregation";
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
-import type { JobStatus, MediaType, ModelInfo } from "../api/client";
+import type { Features, JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
 import type { ModalitySelections } from "../hooks/useExternalProviderConfig";
 import type { BackendState } from "../hooks/useModels";
@@ -14,9 +17,13 @@ export type Phase =
   | { stage: "idle" }
   | { stage: "uploading"; fraction: number }
   | { stage: "analysing" }
+  | { stage: "fetching" }
   | { stage: "job"; job: JobStatus | null };
 
 interface Props {
+  features?: Features | null;
+  sharedFile?: File | null;
+  onSubmitUrl?: (url: string) => void;
   phase: Phase;
   error: string | null;
   byKey: (key: string) => ModelInfo | undefined;
@@ -56,6 +63,7 @@ function validate(type: MediaType, f: File): string | null {
 
 function statusText(phase: Phase, type: MediaType): string {
   switch (phase.stage) {
+    case "fetching": return "Fetching the public link";
     case "uploading":
       return `Uploading · ${Math.round(phase.fraction * 100)}%`;
     case "analysing":
@@ -65,6 +73,7 @@ function statusText(phase: Phase, type: MediaType): string {
     case "job": {
       const j = phase.job;
       if (!j || j.status === "queued") return "Queued · waiting for a worker";
+      if (j.status === "running" && !j.stage) return "Analysing on the server";
       if (j.status === "running" && j.progress < 1) {
         const frames = Math.round(j.progress * VIDEO_FRAMES);
         return `Scoring frames · ${frames}/${VIDEO_FRAMES}`;
@@ -78,8 +87,59 @@ function statusText(phase: Phase, type: MediaType): string {
   }
 }
 
+/** Same rule as the server (core/fetch.py): https only. The server checks everything else. */
+export function linkProblem(value: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return "That doesn't look like a web link.";
+  }
+  return parsed.protocol === "https:" ? null : "Only https:// links can be analysed.";
+}
+
+function LinkForm({ busy, onSubmit }: { busy: boolean; onSubmit: (url: string) => void }) {
+  const [value, setValue] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      className="linkform"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const p = linkProblem(value);
+        setProblem(p);
+        if (!p) onSubmit(value.trim());
+      }}
+    >
+      <label className="linkform__field">
+        <span className="label">Or analyse a link · the server downloads it, then deletes it</span>
+        <input
+          type="url"
+          inputMode="url"
+          placeholder="https://example.com/photo.jpg"
+          value={value}
+          disabled={busy}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setProblem(null);
+          }}
+        />
+      </label>
+      <button className="mml-btn mml-btn--ghost" type="submit" disabled={busy || !value.trim()}>
+        <span>Analyse link</span>
+      </button>
+      {problem && (
+        <p className="note" role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
+  );
+}
+
 export function Analyser({
   phase,
+  features, sharedFile, onSubmitUrl,
   error,
   byKey,
   backendState,
@@ -103,6 +163,16 @@ export function Analyser({
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioPlayer = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    if (!sharedFile) return;
+    const kind = kindOf(sharedFile);
+    if (!kind) { setLocalError("That file type can't be analysed."); return; }
+    const problem = validate(kind, sharedFile);
+    setType(kind);
+    setFile(problem ? null : sharedFile);
+    setLocalError(problem);
+  }, [sharedFile]);
 
   const busy = phase.stage !== "idle" || isExternalBusy;
   const spec = MEDIA[type];
@@ -354,6 +424,12 @@ export function Analyser({
                   </button>
                 </div>
               </Dropzone>
+              {type === "image" && features?.browser_model && (
+                <OnDeviceCheck file={file} model={features.browser_model} busy={busy} />
+              )}
+              {features?.url_analysis && onSubmitUrl && (
+                <LinkForm busy={busy} onSubmit={onSubmitUrl} />
+              )}
 
               {shownError && (
                 <div className="mml-alert mml-alert--error" role="alert">
@@ -554,7 +630,7 @@ export function Analyser({
               <p className="note">
                 {selectedExternalProfile
                   ? "Normalized from your profile's JSON response mapping paths."
-                  : "Overall score is the highest individual check."}
+                  : aggregationText(features?.aggregation).sentence}
               </p>
             </div>
             <div className="analyser-benefit">
