@@ -105,19 +105,6 @@ async function loadZeroTrueConfig() {
   try {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
-      const modeEl = $("optAudioEngineSelect");
-      if (modeEl) {
-        modeEl.querySelectorAll('option[data-custom-profile="1"]').forEach(opt => opt.remove());
-        const profiles = Array.isArray(res.audioProfiles) ? res.audioProfiles.filter(p => p.enabled !== false) : [];
-        for (const profile of profiles) {
-          const opt = document.createElement("option");
-          opt.value = profile.selectionKey || `profile:${profile.id}`;
-          opt.dataset.customProfile = "1";
-          opt.textContent = `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""} — Custom Audio API`;
-          modeEl.appendChild(opt);
-        }
-        if (res.audioEngineMode) modeEl.value = res.audioEngineMode;
-      }
       if ($("optZeroTrueState")) {
         $("optZeroTrueState").textContent = res.zeroTrueConfigured ? "Configured" : "Not configured";
         $("optZeroTrueState").className = `pill ${res.zeroTrueConfigured ? "good" : "muted"}`;
@@ -125,13 +112,6 @@ async function loadZeroTrueConfig() {
     }
   } catch {}
 }
-
-$("optAudioEngineSelect")?.addEventListener("change", async () => {
-  const mode = $("optAudioEngineSelect").value;
-  const res = await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
-  if (!res?.ok && res?.error) showZeroTrueMsg(res.error, "error");
-  await loadZeroTrueConfig();
-});
 
 $("optSaveZeroTrueKey")?.addEventListener("click", async () => {
   const key = $("optZeroTrueKey")?.value?.trim() || "";

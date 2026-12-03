@@ -1913,15 +1913,19 @@ async function initSettingsPane() {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
       const audioMode = res.audioEngineMode || "auto";
+      const spAudioDetectorBuiltins = [
+        ["moodylens", "Mad-Eye Moody Lens Server"],
+        ["zerotrue", "ZeroTrue Cloud AI"],
+      ];
       const audioBuiltins = [
         ["auto", "Auto — Local + ZeroTrue fallback"],
         ["zerotrue", "ZeroTrue Voice AI"],
         ["local", "Local Model Only (127.0.0.1:8765)"],
         ["moodylens", "Moody Lens Server"],
       ];
-      populateSpSelectOptions($("spAudioProviderSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");
+      populateSpSelectOptions($("spAudioProviderSelect"), spAudioDetectorBuiltins, [], audioMode, "moodylens");
       populateSpSelectOptions($("spAudioEngineSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");
-      updateSpAudioModelBadge(audioMode, res);
+      updateSpAudioModelBadge($("spAudioProviderSelect")?.value || "moodylens", res);
     }
   } catch {}
 }
