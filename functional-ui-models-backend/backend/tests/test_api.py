@@ -18,7 +18,10 @@ from app.core.config import settings
 from app.db.models import Analysis
 from app.db.session import session_scope
 from app.detectors.registry import get_registry
+from app.detectors.ssl_audio import SSL_AUDIO_NAME, SSL_AUDIO_QUEUE
+from app.detectors.stub import StubAudioDetector
 from app.schemas import API_VERSION
+from app.services import heartbeat
 from tests.conftest import png_bytes, wav_bytes
 
 
@@ -147,6 +150,35 @@ def test_audio_windows(client, store_root):
 def test_audio_rejects_image_bytes(client):
     r = client.post("/api/v1/analyze/audio", files=_files("a.wav", png_bytes(), "audio/wav"))
     assert r.status_code == 415
+
+
+def test_ssl_audio_is_optional_and_uses_its_own_detector(client, monkeypatch):
+    audio = _files("sample.wav", wav_bytes(2), "audio/wav")
+    assert client.post("/api/v1/analyze/audio/ssl", files=audio).status_code == 404
+    assert client.get("/api/v1/ready").status_code == 200
+
+    monkeypatch.setattr(settings, "ssl_audio_enabled", True)
+    monkeypatch.setitem(get_registry(), "audio_ssl", StubAudioDetector(SSL_AUDIO_NAME, p=0.88))
+    heartbeat.publish("test-ssl", [SSL_AUDIO_QUEUE], {"audio_ssl": {"name": SSL_AUDIO_NAME, "loaded": True}})
+    ssl_model = next(m for m in client.get("/api/v1/models").json() if m["key"] == "audio_ssl")
+    assert ssl_model["name"] == SSL_AUDIO_NAME
+    assert ssl_model["media_type"] == "audio" and ssl_model["loaded"] is True
+    assert ssl_model["max_duration_s"] == settings.ssl_audio_max_seconds
+    # The same bytes must not return a cached default-model result for the SSL model.
+    monkeypatch.setattr(settings, "result_cache_enabled", True)
+    default_result = client.post("/api/v1/analyze/audio", files=audio)
+    assert default_result.status_code == 200, default_result.text
+    assert default_result.json()["scores"][0]["model"] != SSL_AUDIO_NAME
+    too_long = client.post("/api/v1/analyze/audio/ssl", files=_files("long.wav", wav_bytes(9), "audio/wav"))
+    assert too_long.status_code == 422
+    assert "8 seconds" in too_long.json()["error"]
+    result = client.post("/api/v1/analyze/audio/ssl", files=audio)
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert body["media_type"] == "audio"
+    assert body["scores"][0]["model"] == SSL_AUDIO_NAME
+    assert body["fake_probability"] == 0.88
+    assert client.get(f"/api/v1/analyses/{body['analysis_id']}").json()["fake_probability"] == 0.88
 
 
 # --------------------------------------------------------------- video

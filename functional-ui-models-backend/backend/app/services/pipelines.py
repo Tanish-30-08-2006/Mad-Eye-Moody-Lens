@@ -277,16 +277,18 @@ def run_image(path: str, analysis_id: str) -> PipelineOutput:
 
 
 # ---------------------------------------------------------------------- audio
-def run_audio(path: str, analysis_id: str) -> PipelineOutput:
-    t0, det = time.perf_counter(), get_registry()["audio"]
+def run_audio(path: str, analysis_id: str, *, ssl_audio: bool = False) -> PipelineOutput:
+    key = "audio_ssl" if ssl_audio else "audio"
+    t0, det = time.perf_counter(), get_registry()[key]
     with tracing.span("model", **{"mml.model": det.name, "mml.media_type": "audio"}):
         r = det.predict(path)
     ANALYSIS_SECONDS.labels("audio", "detect").observe(time.perf_counter() - t0)
     scores = [ModelScore(model=r.model_name, task="synthetic_speech", fake_probability=r.fake_probability)]
-    scores += _second_audio(path)  # A6: AASIST, when enabled and loaded
+    if not ssl_audio:
+        scores += _second_audio(path)  # A6: AASIST supplements the default detector
     bundle = _evidence(EvidenceContext(path=path, media_type="audio"))
     t1 = time.perf_counter()
-    saliency = _explain_audio(path, r.segments)
+    saliency = None if ssl_audio else _explain_audio(path, r.segments)
     ANALYSIS_SECONDS.labels("audio", "explain").observe(time.perf_counter() - t1)
     hints = [
         SummaryItem(id=h["id"], text=h["text"], strength="weak", source=f"{r.model_name} (occlusion)")
@@ -300,7 +302,7 @@ def run_audio(path: str, analysis_id: str) -> PipelineOutput:
             t0,
             r.segments,
             r.extra,
-            versions=_versions("audio"),
+            versions=_versions(key),
             explanation_available=saliency is not None,
             bundle=bundle,
             extra_summary=hints,

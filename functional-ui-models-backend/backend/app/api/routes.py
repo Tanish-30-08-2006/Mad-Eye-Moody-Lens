@@ -31,11 +31,14 @@ from app.core.redis import get_redis
 from app.core.storage import get_storage
 from app.core.uploads import CHUNK, peek_kind, save_upload, save_upload_any, validate_saved
 from app.db.session import db_healthy
+from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
+from app.preprocessing.media import probe
 from app.schemas import (
     API_VERSION,
     AnalysisResult,
     AudioExplanation,
     BatchStatus,
+    BitMindVideoJobStatus,
     BrowserModel,
     DuplicateCompareResponse,
     ErrorBody,
@@ -51,6 +54,7 @@ from app.schemas import (
 )
 from app.services import (
     batches,
+    bitmind,
     dispatch,
     duplicate_detector,
     events,
@@ -141,11 +145,22 @@ def metrics() -> Response:
 
 
 # ----------------------------------------------------------------- analysis
-async def _analyse_sync(request: Request, file: UploadFile, kind: str) -> AnalysisResult:
+async def _analyse_sync(request: Request, file: UploadFile, kind: str, *, ssl_audio: bool = False) -> AnalysisResult:
     await run_in_threadpool(check_rate_limit, request, "fast")
-    await run_in_threadpool(dispatch.ensure_capacity, dispatch.FAST)
+    await run_in_threadpool(dispatch.ensure_capacity, SSL_AUDIO_QUEUE if ssl_audio else dispatch.FAST)
     saved = await save_upload(file, kind)
     bind_context(media_type=kind)
+    if ssl_audio:
+        try:
+            info = await run_in_threadpool(probe, saved.path)
+            if info is None or info.duration_s is None or not 0 < info.duration_s <= settings.ssl_audio_max_seconds:
+                raise AnalysisError(
+                    f"SSL audio requires a readable clip up to {settings.ssl_audio_max_seconds:g} seconds.", 422
+                )
+            return await run_in_threadpool(dispatch.run_fast, saved, ssl_audio=True)
+        finally:
+            if os.path.exists(saved.path):
+                os.remove(saved.path)
     return await run_in_threadpool(dispatch.run_fast, saved)
 
 
@@ -161,14 +176,40 @@ async def analyze_audio(request: Request, file: UploadFile = File(...)) -> Analy
     return await _analyse_sync(request, file, "audio")
 
 
+def _validate_provider_key(raw_key: str, provider: str) -> str:
+    key = raw_key.strip()
+    if not key or len(key) > 512 or "\n" in key or "\r" in key:
+        raise AnalysisError(f"Enter a valid {provider} API key.", 422)
+    return key
+
+
+@router.post("/analyze/image/bitmind", tags=["analysis"], responses=ERRORS)
+async def analyze_image_bitmind(
+    request: Request, file: UploadFile = File(...), x_bitmind_key: str = Header(default="")
+) -> dict:
+    """Send a user-selected image and per-request key to BitMind Oracle."""
+    key = _validate_provider_key(x_bitmind_key, "BitMind")
+    await run_in_threadpool(check_rate_limit, request, "fast")
+    saved = await save_upload(file, "image")
+    try:
+        return await run_in_threadpool(bitmind.analyze_image, saved, key)
+    finally:
+        if os.path.exists(saved.path):
+            os.remove(saved.path)
+
+
+@router.post("/analyze/audio/ssl", response_model=AnalysisResult, tags=["analysis"], responses=ERRORS)
+async def analyze_audio_ssl(request: Request, file: UploadFile = File(...)) -> AnalysisResult:
+    """Run the optional local SSL-AASIST speech check."""
+    return await _analyse_sync(request, file, "audio", ssl_audio=True)
+
+
 @router.post("/analyze/audio/zerotrue", tags=["analysis"], responses=ERRORS)
 async def analyze_audio_zerotrue(
     request: Request, file: UploadFile = File(...), x_zerotrue_key: str = Header(default="")
 ) -> dict:
     """Send a user-selected audio file and per-request key to ZeroTrue."""
-    key = x_zerotrue_key.strip()
-    if not key or len(key) > 512 or "\n" in key or "\r" in key:
-        raise AnalysisError("Enter a valid ZeroTrue API key.", 422)
+    key = _validate_provider_key(x_zerotrue_key, "ZeroTrue")
     await run_in_threadpool(check_rate_limit, request, "fast")
     saved = await save_upload(file, "audio")
     try:
@@ -176,6 +217,35 @@ async def analyze_audio_zerotrue(
     finally:
         if os.path.exists(saved.path):
             os.remove(saved.path)
+
+
+@router.post(
+    "/analyze/video/bitmind",
+    response_model=BitMindVideoJobStatus,
+    status_code=202,
+    tags=["analysis"],
+    responses=ERRORS,
+)
+async def analyze_video_bitmind(
+    request: Request, file: UploadFile = File(...), x_bitmind_key: str = Header(default="")
+) -> BitMindVideoJobStatus:
+    """Validate and queue a user-selected video for BitMind Oracle (202); poll job status."""
+    key = _validate_provider_key(x_bitmind_key, "BitMind")
+    await run_in_threadpool(check_rate_limit, request, "video")
+    await run_in_threadpool(bitmind.ensure_video_job_capacity)
+    saved = await save_upload(file, "video")
+    return await run_in_threadpool(bitmind.start_video_job, saved, key)
+
+
+@router.get(
+    "/analyze/video/bitmind/jobs/{job_id}",
+    response_model=BitMindVideoJobStatus,
+    tags=["jobs"],
+    responses={404: {"model": ErrorBody}, 429: {"model": ErrorBody}},
+)
+def get_bitmind_video_job(job_id: str, request: Request) -> BitMindVideoJobStatus:
+    check_rate_limit(request, "poll")
+    return bitmind.get_video_job(job_id)
 
 
 @router.post("/analyze/video", response_model=JobStatus, status_code=202, tags=["analysis"], responses=ERRORS)

@@ -147,11 +147,21 @@ class JobStatus(BaseModel):
     stage: JobStage | None = None  # additive in 1.1
 
 
+class BitMindVideoJobStatus(BaseModel):
+    job_id: str
+    status: JobState
+    stage: Literal["queued", "uploading", "analysing"] | None = None
+    result: dict | None = None
+    error: str | None = None
+    status_code: int | None = None
+
+
 class ModelInfo(BaseModel):
-    key: Literal["image", "face", "audio", "video", "aasist"]  # "aasist": API 1.9 (A6), when enabled
+    key: Literal["image", "face", "audio", "video", "aasist", "audio_ssl"]  # "aasist": API 1.9 (A6), when enabled
     name: str
     media_type: str
     loaded: bool
+    max_duration_s: float | None = None
     # additive in 1.4 (F1): the pinned revision a worker reports, so a browser can tell that a
     # stored result came from older models. None until a worker with the model is up.
     revision: str | None = None

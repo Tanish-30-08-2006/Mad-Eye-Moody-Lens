@@ -275,13 +275,17 @@ async function refresh() {
 
   // Keep popup Audio sub-tab and settings Audio dropdown synchronized with audioProfiles
   const audioMode = status.audioEngineMode || "auto";
+  const popupAudioDetectorBuiltins = [
+    ["moodylens", "Mad-Eye Moody Lens Server"],
+    ["zerotrue", "ZeroTrue Cloud AI"],
+  ];
   const audioBuiltins = [
     ["auto", "Auto — Local GPU + ZeroTrue fallback"],
     ["zerotrue", "ZeroTrue Voice AI"],
     ["local", "Local Model Only (127.0.0.1:8765)"],
     ["moodylens", "Moody Lens Server"],
   ];
-  populateSelectOptions($("audioProviderSelect"), audioBuiltins, status.audioProfiles, audioMode, "auto");
+  populateSelectOptions($("audioProviderSelect"), popupAudioDetectorBuiltins, [], audioMode, "moodylens");
   populateSelectOptions($("audioEngineSelect"), audioBuiltins, status.audioProfiles, audioMode, "auto");
 
   const bitmindNotice = $("bitmindVideoNotice");
@@ -672,6 +676,10 @@ async function initZeroTrueConfig() {
   try {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
+      const popupAudioDetectorBuiltins = [
+        ["moodylens", "Mad-Eye Moody Lens Server"],
+        ["zerotrue", "ZeroTrue Cloud AI"],
+      ];
       const audioBuiltins = [
         ["auto", "Auto — Local GPU with ZeroTrue fallback"],
         ["zerotrue", "ZeroTrue Cloud API only"],
@@ -679,7 +687,7 @@ async function initZeroTrueConfig() {
         ["moodylens", "Moody Lens Server"],
       ];
       populateSelectOptions($("audioEngineSelect"), audioBuiltins, res.audioProfiles, res.audioEngineMode || "auto", "auto");
-      populateSelectOptions($("audioProviderSelect"), audioBuiltins, res.audioProfiles, res.audioEngineMode || "auto", "auto");
+      populateSelectOptions($("audioProviderSelect"), popupAudioDetectorBuiltins, [], res.audioEngineMode || "auto", "moodylens");
       if ($("zeroTrueState")) {
         $("zeroTrueState").textContent = res.zeroTrueConfigured ? "Configured" : "Not configured";
         $("zeroTrueState").className = `pill ${res.zeroTrueConfigured ? "good" : "muted"}`;
