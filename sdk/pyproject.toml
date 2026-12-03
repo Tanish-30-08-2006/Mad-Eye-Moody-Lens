@@ -1,0 +1,38 @@
+[project]
+name = "mml-sdk"
+version = "0.1.0"
+description = "Python client and command-line tool for the Mad-Eye Moody Lens API (/api/v1)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27,<1"]
+# Coursework (DA-IICT IT314). The server's image and face model weights are non-commercial.
+
+[project.scripts]
+mml = "mml_sdk.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+mml_sdk = ["py.typed"]
+
+[tool.setuptools.packages.find]
+include = ["mml_sdk*"]
+
+# Same lint rules as the host backend and the Telegram bot.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mml_sdk"]
+known-third-party = ["app"]   # the host backend package, used only by the contract test
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

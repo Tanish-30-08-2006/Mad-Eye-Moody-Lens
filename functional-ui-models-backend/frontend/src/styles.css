@@ -1506,6 +1506,10 @@ b {
   align-items: center;
 }
 
+.get-started > div:first-child .mml-eyebrow {
+  color: var(--on-ink);
+}
+
 .get-started .mml-lede {
   color: var(--on-ink-soft);
 }

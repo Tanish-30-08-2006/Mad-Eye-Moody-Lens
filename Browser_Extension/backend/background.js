@@ -88,7 +88,6 @@ async function withApiConcurrencyLimit(task) {
 }
 
 function isExtensionPage(sender) {
-  if (sender?.id && sender.id === chrome.runtime.id) return true;
   return typeof sender?.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
 }
 
@@ -1915,6 +1914,46 @@ function requireExtensionPage(sender) {
   if (!isExtensionPage(sender)) throw new Error("This action is available only inside the extension.");
 }
 
+// Sprint 3 H2: who may send each message. "page" = also web-page contexts (content scripts and
+// the media listener injected into tabs); "extension" = extension pages only (popup, side panel,
+// options, offscreen document). Content scripts process page-controlled DOM, so a bug in one
+// must not inherit the power to change settings, start capture or read history (which holds
+// page URLs). Unknown types are not in the map and fall through unanswered (other listeners,
+// such as the offscreen document, own them). tests/background.test.mjs fails if a handled type
+// is missing here, so every new message must be classified.
+export const MESSAGE_ACCESS = Object.freeze({
+  // web-page contexts
+  ANALYZE_IMAGE: "page", SCAN_VIDEO: "page", SCAN_DIAGNOSTICS: "page", TAB_MEDIA_ENDED: "page",
+  GET_SCANNER_SETTINGS: "page", GET_PUBLIC_STATUS: "page",
+  VIDEO_PING: "page", VIDEO_CHECK_PROVIDER_CONFIG: "page", VIDEO_OPEN_SIDEPANEL: "page",
+  GET_MOODYLENS_EXPLANATION: "extension", GET_EXTERNAL_PROFILES: "extension",
+  SAVE_EXTERNAL_PROFILE: "extension", DELETE_EXTERNAL_PROFILE: "extension",
+  TOGGLE_EXTERNAL_PROFILE: "extension", TEST_EXTERNAL_PROFILE: "extension",
+  // extension pages only: settings and secrets
+  SAVE_API_KEY: "extension", TEST_API_KEY: "extension", SET_ACTIVE_PROVIDER: "extension",
+  GET_CUSTOM_PROVIDER_CONFIG: "extension", SAVE_CUSTOM_PROVIDER_CONFIG: "extension", TEST_CUSTOM_PROVIDER: "extension",
+  GET_MOODYLENS_SERVER_CONFIG: "extension", SAVE_MOODYLENS_SERVER_CONFIG: "extension", TEST_MOODYLENS_SERVER: "extension",
+  GET_AUDIO_CONFIG: "extension", AUDIO_SAVE_SERVER_CONFIG: "extension",
+  SAVE_ZEROTRUE_CONFIG: "extension", TEST_ZEROTRUE_KEY: "extension", SET_SCAN_THRESHOLD: "extension",
+  VIDEO_TEST_PROVIDER_KEY: "extension", VIDEO_SET_ACTIVE_PROVIDER: "extension",
+  VIDEO_GET_CUSTOM_PROVIDER_CONFIG: "extension", VIDEO_SAVE_CUSTOM_PROVIDER_CONFIG: "extension",
+  ENABLE_VIDEO_SCANNING: "extension", DISABLE_VIDEO_SCANNING: "extension", SET_VIDEO_SCAN_ENABLED: "extension",
+  // extension pages only: scanning and capture control
+  ENABLE_SCANNING: "extension", DISABLE_SCANNING: "extension", SCAN_CURRENT_TAB: "extension",
+  AUDIO_START_MONITORING: "extension", AUDIO_STOP_MONITORING: "extension", AUDIO_GET_STATUS: "extension",
+  AUDIO_CHUNK_DATA: "extension", AUDIO_START_PLAYBACK_CAPTURE: "extension", AUDIO_STOP_PLAYBACK_CAPTURE: "extension",
+  PLAYBACK_CAPTURE_CANCELLED: "extension", AUDIO_GET_HISTORY: "extension",
+  PLAYBACK_CAPTURE_FINISHED: "extension", AUDIO_TRIGGER_DEEP_ANALYSIS: "extension",
+  // extension pages only: history and reports (they hold page URLs)
+  CLEAR_DETECTION_HISTORY: "extension", GET_HISTORY: "extension", VIDEO_GET_HISTORY: "extension", VIDEO_CLEAR_HISTORY: "extension",
+  VIDEO_DELETE_HISTORY_ITEM: "extension", AUDIO_GET_SESSIONS: "extension", AUDIO_CLEAR_SESSIONS: "extension",
+  AUDIO_GET_FORENSIC_REPORT: "extension",
+  // the in-page audio alert (audio-alert.js) opens the side panel report; it reads nothing back
+  OPEN_AUDIO_REPORT: "page",
+});
+
+const PAGE_DENIED = "This action is available only inside the extension.";
+
 // Old names from the standalone video extension still work, except GET_HISTORY, which is the
 // image history: video UIs must use VIDEO_GET_HISTORY.
 const VIDEO_MESSAGE_ALIASES = {
@@ -2080,6 +2119,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") return;
 
   const videoType = Object.hasOwn(VIDEO_MESSAGE_ALIASES, message.type) ? VIDEO_MESSAGE_ALIASES[message.type] : message.type;
+  if (MESSAGE_ACCESS[videoType] === "extension" && !isExtensionPage(sender)) {
+    // Same shapes the handlers use: {ok, error}; GET_HISTORY callers read `items`.
+    sendResponse({ ok: false, error: PAGE_DENIED, ...(videoType === "GET_HISTORY" ? { items: [] } : {}) });
+    return false;
+  }
   if (Object.hasOwn(VIDEO_HANDLERS, videoType)) {
     VIDEO_HANDLERS[videoType](message, sender)
       .then(data => sendResponse({ ok: true, data }))

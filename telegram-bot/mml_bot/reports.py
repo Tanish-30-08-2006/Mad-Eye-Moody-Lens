@@ -13,31 +13,32 @@ from mml_bot.format import TASKS, VERDICTS
 
 REPORT_FILENAME = "moody-lens-scan-report.json"
 REPORT_PREFIX = "report:"
+EXPLAIN_PREFIX = "reason:"
 _ANALYSIS_ID = re.compile(r"[0-9a-f]{32}")
 _SIGNATURE = re.compile(r"[0-9a-f]{24}")
 _MEDIA_TYPES = frozenset({"image", "audio", "video"})
 _SEGMENT_TYPES = {"audio": "speech_window", "video": "video_segment"}
 
 
-def _signature(analysis_id: str, token: str, chat_id: int, user_id: int) -> str:
-    scope = f"moody-lens/report/v1:{chat_id}:{user_id}:{analysis_id}".encode("ascii")
+def _signature(analysis_id: str, token: str, chat_id: int, user_id: int, prefix: str) -> str:
+    scope = f"moody-lens/{prefix[:-1]}/v1:{chat_id}:{user_id}:{analysis_id}".encode("ascii")
     return hmac.digest(token.encode("utf-8"), scope, "sha256")[:12].hex()
 
 
-def report_button_data(analysis_id: object, *, token: str, chat_id: int, user_id: int) -> str | None:
-    if not isinstance(analysis_id, str) or not _ANALYSIS_ID.fullmatch(analysis_id):
+def report_button_data(analysis_id: object, *, token: str, chat_id: int, user_id: int, prefix: str = REPORT_PREFIX) -> str | None:
+    if prefix not in (REPORT_PREFIX, EXPLAIN_PREFIX) or not isinstance(analysis_id, str) or not _ANALYSIS_ID.fullmatch(analysis_id):
         return None
     # The prefix, ID, separator and truncated tag fit Telegram's 64-byte limit.
-    return f"{REPORT_PREFIX}{analysis_id}:{_signature(analysis_id, token, chat_id, user_id)}"
+    return f"{prefix}{analysis_id}:{_signature(analysis_id, token, chat_id, user_id, prefix)}"
 
 
-def report_analysis_id(data: object, *, token: str, chat_id: int, user_id: int) -> str | None:
-    if not isinstance(data, str) or len(data) != 64 or not data.startswith(REPORT_PREFIX):
+def report_analysis_id(data: object, *, token: str, chat_id: int, user_id: int, prefix: str = REPORT_PREFIX) -> str | None:
+    if not isinstance(data, str) or len(data) != 64 or prefix not in (REPORT_PREFIX, EXPLAIN_PREFIX) or not data.startswith(prefix):
         return None
-    analysis_id, _, supplied = data[len(REPORT_PREFIX):].partition(":")
+    analysis_id, _, supplied = data[len(prefix):].partition(":")
     if not _ANALYSIS_ID.fullmatch(analysis_id) or not _SIGNATURE.fullmatch(supplied):
         return None
-    expected = _signature(analysis_id, token, chat_id, user_id)
+    expected = _signature(analysis_id, token, chat_id, user_id, prefix)
     return analysis_id if hmac.compare_digest(supplied, expected) else None
 
 

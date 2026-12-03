@@ -78,7 +78,7 @@ export function AudioSaliencyPanel({ analysisId }: { analysisId: string }) {
   const diffuse = win !== null && win.values.every((v) => v < 0.05);
 
   return (
-    <section className="heatmaps" aria-labelledby={`sal-${analysisId}`}>
+    <section className="audio-saliency" aria-labelledby={`sal-${analysisId}`}>
       <div className="heatmaps__head">
         <span className="label" id={`sal-${analysisId}`}>
           Which sounds drove the speech score · occlusion
