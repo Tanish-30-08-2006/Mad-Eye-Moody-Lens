@@ -985,6 +985,7 @@ window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResu
 function clearAudioReport() {
   lastAudioReport = null;
   lastAudioPcm = null;
+  lastAudioSampleRate = 16000;
   lastAudioVisualData = null;
   const dlBtn = $("downloadAudioReport");
   if (dlBtn) dlBtn.disabled = true;
@@ -1003,7 +1004,16 @@ function clearAudioReport() {
 
 let lastAudioReport = null;
 let lastAudioPcm = null;
+let lastAudioSampleRate = 16000;
 let lastAudioVisualData = null;
+
+function decodeBase64Float32(b64) {
+  const bin = atob(b64);
+  const byteLen = bin.length - (bin.length % 4);
+  const bytes = new Uint8Array(byteLen);
+  for (let i = 0; i < byteLen; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
 
 function sanitizeAudioReportForExport(rep, visuals = null) {
   return {
@@ -1321,13 +1331,14 @@ function renderCompleteAudioReport(rep) {
   if (lastAudioPcm && lastAudioPcm.length >= 512 && $("audioVisualSection")) {
     if (dlBtn) dlBtn.disabled = true;
     const pcmSnapshot = lastAudioPcm;
+    const sampleRateSnapshot = lastAudioSampleRate || 16000;
     import("./audio/audio-visuals.mjs")
       .then(({ renderAudioVisuals }) => {
         const visuals = renderAudioVisuals({
           pcm: pcmSnapshot,
-          sampleRate: 16000,
+          sampleRate: sampleRateSnapshot,
           timeline: rep.timeline || [],
-          durationSec: rep.duration_sec ?? (pcmSnapshot.length / 16000),
+          durationSec: rep.duration_sec ?? (pcmSnapshot.length / sampleRateSnapshot),
           waveformCanvas: $("audioWaveformCanvas"),
           spectrogramCanvas: $("audioSpectrogramCanvas"),
         });
@@ -1594,6 +1605,15 @@ chrome.runtime.onMessage.addListener(msg => {
   }
 
   if (msg.type === "AUDIO_DEEP_ANALYSIS_COMPLETE" && msg.report) {
+    if (typeof msg.pcm_b64 === "string" && msg.pcm_b64.length > 0) {
+      try {
+        lastAudioPcm = decodeBase64Float32(msg.pcm_b64);
+        lastAudioSampleRate = typeof msg.sample_rate === "number" && msg.sample_rate > 0 ? msg.sample_rate : 16000;
+      } catch (err) {
+        console.warn("Could not decode playback PCM for visuals:", err);
+        lastAudioPcm = null;
+      }
+    }
     renderCompleteAudioReport(msg.report);
   }
 

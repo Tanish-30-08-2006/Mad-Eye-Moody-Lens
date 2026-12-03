@@ -243,3 +243,61 @@ test("background.js TEST_MOODYLENS_SERVER handles override url/apiKey without mu
   assert.equal(response.state, "invalid");
   assert.equal(response.error, "Backend unhealthy");
 });
+
+test("tab playback AUDIO_DEEP_ANALYSIS_COMPLETE includes pcm_b64 for visuals and sidepanel decodeBase64Float32 restores samples", async () => {
+  const amRaw = await readFile(new URL("../audio/audio-manager.js", import.meta.url), "utf8");
+  const amSrc = amRaw
+    .replace(/^import[\s\S]*?;\r?\n/gm, "")
+    .replace(/\bexport\s+(?=(?:async\s+)?function\b|const\b|let\b)/g, "");
+  const sentMessages = [];
+  const storedItems = [];
+  const amCtx = vm.createContext({
+    console: { info() {}, warn() {}, error() {}, log() {} },
+    WebSocket: { OPEN: 1 },
+    URL, Blob, TextDecoder, TextEncoder, Uint8Array, Float32Array, Int16Array, DataView, ArrayBuffer,
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    btoa: s => Buffer.from(s, "binary").toString("base64"),
+    setTimeout, clearTimeout,
+    AudioSession: { getActive: () => null },
+    AudioRiskEngine: {},
+    AudioStorage: { addDetection: async () => {}, updateSession: async () => {} },
+    pcmToWavBlob: () => new Blob([]),
+    base64ToFloat32Array: () => new Float32Array(512),
+    callZeroTrueAudioApi: async () => ({}),
+    isProfileSelection: () => false,
+    resolveCustomProfile: () => null,
+    MoodyLens: { getServerConfig: async () => ({}), serverIsUsable: async () => false },
+    chrome: {
+      storage: { local: { get: async () => ({}), set: async obj => storedItems.push(obj) } },
+      runtime: { sendMessage: async msg => { sentMessages.push(msg); return {}; } },
+    },
+  });
+  vm.runInContext(amSrc, amCtx);
+
+  const sampleInput = new Float32Array([0.25, -0.5, 0.75, -0.125]);
+  const pcmB64 = Buffer.from(sampleInput.buffer).toString("base64");
+  await amCtx.handleDeepAnalysisResult({ overall_verdict: "human", incidents_count: 0 }, { audioSource: "Tab capture" }, { pcm_b64: pcmB64, sample_rate: 16000 });
+
+  const completeMsg = sentMessages.find(m => m.type === "AUDIO_DEEP_ANALYSIS_COMPLETE");
+  assert.ok(completeMsg);
+  assert.equal(completeMsg.pcm_b64, pcmB64);
+  assert.equal(completeMsg.sample_rate, 16000);
+  assert.equal(storedItems.some(o => o.lastAudioForensicReport?.pcm_b64 !== undefined), false);
+
+  const spSrc = await readFile(new URL("../../frontend/sidepanel.js", import.meta.url), "utf8");
+  const audioBlock = spSrc.slice(spSrc.indexOf("function clearAudioReport()"), spSrc.indexOf('$("downloadAudioReport")?.addEventListener'));
+  const doc = makeDocument();
+  const spCtx = vm.createContext({
+    $: id => doc.getElementById(id),
+    document: doc,
+    console: { warn() {} },
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    Uint8Array, Float32Array,
+    switchTab: () => {},
+    showPlaybackCaptureUI: () => {},
+  });
+  vm.runInContext(audioBlock, spCtx);
+  const decoded = spCtx.decodeBase64Float32(pcmB64);
+  assert.equal(decoded.length, 4);
+  assert.deepEqual(Array.from(decoded), Array.from(sampleInput));
+});

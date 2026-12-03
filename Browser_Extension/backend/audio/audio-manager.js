@@ -737,6 +737,10 @@ export async function triggerDeepAnalysis(params = 30) {
     duration_sec = bufferResponse.duration_sec;
   }
 
+  const playbackAudio = (params?.audioSource === "Tab capture" && typeof pcm_b64 === "string" && pcm_b64.length > 0)
+    ? { pcm_b64, sample_rate: sample_rate || 16000 }
+    : null;
+
   // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens vs Custom Audio Profile)
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = (typeof params === "object" && params?.provider) ? params.provider : (cfg.audioEngineMode || "auto");
@@ -764,7 +768,7 @@ export async function triggerDeepAnalysis(params = 30) {
         }
       } catch {}
     }
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -788,7 +792,7 @@ export async function triggerDeepAnalysis(params = 30) {
     try {
       await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
     } catch {}
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -875,7 +879,7 @@ export async function triggerDeepAnalysis(params = 30) {
       ] : [],
     };
 
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -911,7 +915,7 @@ export async function triggerDeepAnalysis(params = 30) {
   return promise;
 }
 
-async function handleDeepAnalysisResult(msg, historySource = {}) {
+async function handleDeepAnalysisResult(msg, historySource = {}, playbackAudio = null) {
   const reqId = msg.requestId;
   const pending = reqId && _pendingDeepAnalysisResolvers.get(reqId);
   if (pending) {
@@ -940,6 +944,7 @@ async function handleDeepAnalysisResult(msg, historySource = {}) {
   chrome.runtime.sendMessage({
     type:   "AUDIO_DEEP_ANALYSIS_COMPLETE",
     report: msg,
+    ...(playbackAudio ? { pcm_b64: playbackAudio.pcm_b64, sample_rate: playbackAudio.sample_rate } : {}),
   }).catch(() => {});
 
   // If synthetic speech incidents were found, record incident in session
