@@ -261,8 +261,14 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             client = _client(context)
             assert client is not None
             result = await client.analyze(kind, data)
-            _warn_if_backend_stub(result)
-            await _reply(message, format_result(result), reply_markup=_report_markup(result, message, settings, user.id))
+            if _is_stub_result(result):
+                await _reply(message, STUB_BACKEND_TEXT)
+            else:
+                await _reply(
+                    message,
+                    format_result(result),
+                    reply_markup=_report_markup(result, message, settings, user.id),
+                )
         log.info("analysis_done kind=%s mode=%s", kind, settings.model_mode)
     except ApiError as exc:
         log.info("analysis_refused kind=%s status=%s", kind, exc.status)
@@ -278,10 +284,20 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         limiter.prune()
 
 
-def _warn_if_backend_stub(result: dict[str, Any]) -> None:
+STUB_BACKEND_TEXT = (
+    "⚠️ <b>The detection service is running in test mode</b> (placeholder scores), "
+    "so I can't give you a real verdict. Please tell the bot's owner to set "
+    "<code>MML_DETECTOR_BACKEND=real</code> on the backend."
+)
+
+
+def _is_stub_result(result: dict[str, Any]) -> bool:
+    """True when the backend answered with placeholder scores (MML_DETECTOR_BACKEND=stub)."""
     versions = result.get("model_versions") or {}
-    if any(str(v).lower() == "stub" for v in versions.values()):
+    stub = any(str(v).lower() == "stub" for v in versions.values())
+    if stub:
         log.warning("backend_returned_stub_scores note='Remote backend is running in stub mode'")
+    return stub
 
 
 async def _run_video(message: Message, context: ContextTypes.DEFAULT_TYPE, data: bytes, user_id: int) -> None:
@@ -319,9 +335,13 @@ async def _run_video(message: Message, context: ContextTypes.DEFAULT_TYPE, data:
     except ApiError as exc:
         await status.edit_text(_api_error_text(exc), parse_mode=ParseMode.HTML)
         return
-    _warn_if_backend_stub(result)
+    if _is_stub_result(result):
+        await status.edit_text(STUB_BACKEND_TEXT, parse_mode=ParseMode.HTML)
+        return
     await status.edit_text(
-        format_result(result), parse_mode=ParseMode.HTML, reply_markup=_report_markup(result, message, settings, user_id)
+        format_result(result),
+        parse_mode=ParseMode.HTML,
+        reply_markup=_report_markup(result, message, settings, user_id),
     )
 
 
