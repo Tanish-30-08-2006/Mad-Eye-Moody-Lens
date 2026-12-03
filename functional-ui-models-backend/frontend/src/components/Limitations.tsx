@@ -18,6 +18,10 @@ const KNOWN_FAILURES = [
     text: "face manipulation runs only when a clear mostly frontal face is detected.",
   },
   {
+    lead: "Audio anti-spoofing:",
+    text: "noise, compression, channel conditions and unseen speech synthesis can affect SSL model scores.",
+  },
+  {
     lead: "Uncalibrated confidence:",
     text: "band cut-offs reflect raw model confidence, not forensic proof.",
   },

@@ -42,10 +42,25 @@ python backend/scripts/export_ssl_audio.py <upstream-checkout> <checkpoint> data
 
 Set `MML_SSL_AUDIO_ENABLED=true` in `.env` and start Compose with
 `docker compose -f docker-compose.prod.yml --profile ssl-audio up -d --build`.
-The extra worker mounts the exported model read-only and has a 3 GiB memory limit.
+Create `data/ssl-audio` before starting the profile and put the exported archive there.
+The worker runs as UID 10001: the directory must be traversable and the model readable
+by that user (for example, `chmod 755 data/ssl-audio` and `chmod 644 data/ssl-audio/ssl-aasist.pt` on Linux).
+The extra worker mounts the directory read-only and has a 3 GiB limit, in addition to
+the other services (fast worker 2.5 GiB, video worker 1.75 GiB, API 0.5 GiB,
+plus infrastructure). Budget for their combined limits and the host. Starting the
+profile while disabled starts an idle worker; the API keeps SSL unavailable.
+Optional `MML_SSL_AUDIO_SHA256` verifies the exported archive before loading.
 Once it loads, open **Audio** and choose **SSL Anti-Spoofing (local)** in the model picker.
 Short clips use the same upload, results, and history flow as the existing audio detector.
-Long clips can exceed the synchronous analysis timeout.
+SSL uses synchronous inference and accepts at most `MML_SSL_AUDIO_MAX_SECONDS`
+(default 8 seconds) and 25 MB. Longer or unreadable durations are rejected before
+dispatch. The actual limit is shown in the model picker and returned in `/models`.
+Increase the limit only after measuring the target CPU and timeouts; even short clips
+can time out under load. The local `solo` worker has no enforced Celery time limits,
+so a hung task may require an operator restart. Scores use duration-weighted windows;
+a trailing segment under 0.5 seconds is discarded. Review the upstream model, XLS-R
+and checkpoint licences and terms before use; audio quality, channel conditions and
+unseen synthesis methods may affect results.
 
 ## Run it locally without Docker (4 terminals, macOS)
 

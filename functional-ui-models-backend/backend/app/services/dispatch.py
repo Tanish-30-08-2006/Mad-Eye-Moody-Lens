@@ -39,6 +39,14 @@ def queue_depth(queue: str) -> int:
 
 def ensure_capacity(queue: str) -> None:
     """503 before we accept work nobody can do (no worker) or too much of it."""
+    if queue == SSL_AUDIO_QUEUE:
+        if not settings.ssl_audio_enabled:
+            raise AnalysisError("SSL audio analysis is disabled.", 404)
+        workers = [w for w in heartbeat.live_workers() if queue in w.get("queues", [])]
+        if not workers:
+            raise AnalysisError("SSL audio worker is unavailable.", 503)
+        if not any(w.get("models", {}).get("audio_ssl", {}).get("loaded") for w in workers):
+            raise AnalysisError("SSL audio model is still loading.", 503)
     ready = heartbeat.ready_queues(include_ssl_audio=True) if queue == SSL_AUDIO_QUEUE else heartbeat.ready_queues()
     for q, n in ready.items():
         WORKERS_READY.labels(q).set(n)

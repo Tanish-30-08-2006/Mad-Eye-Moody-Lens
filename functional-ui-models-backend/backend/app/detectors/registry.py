@@ -57,7 +57,7 @@ def _build_registry() -> dict[str, Any]:
     """Build (but do not load) every detector for this process."""
     optional: dict[str, Any] = {}
     if settings.ssl_audio_enabled:
-        optional["audio_ssl"] = SSLAudioDetector(settings.ssl_audio_model_path)
+        optional["audio_ssl"] = SSLAudioDetector(settings.ssl_audio_model_path, settings.ssl_audio_sha256)
     if settings.detector_backend == "stub":
         from app.detectors.stub import (  # noqa: PLC0415
             StubAudioDetector,

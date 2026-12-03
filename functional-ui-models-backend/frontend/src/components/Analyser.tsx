@@ -94,6 +94,7 @@ export function Analyser({
   const [localError, setLocalError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [zeroTrueKey, setZeroTrueKey] = useState("");
+  const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -123,6 +124,16 @@ export function Analyser({
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [file]);
+
+  useEffect(() => {
+    setAudioDuration(null);
+    if (!file || type !== "audio" || !url) return;
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => setAudioDuration(Number.isFinite(audio.duration) ? audio.duration : null);
+    audio.src = url;
+    return () => { audio.onloadedmetadata = null; audio.removeAttribute("src"); audio.load(); };
+  }, [file, type, url]);
 
   const switchType = (t: MediaType) => {
     if (busy) return;
@@ -159,6 +170,11 @@ export function Analyser({
     }
     if (type === "audio" && effectiveSelection === "zerotrue") {
       onZeroTrueSubmit(file, zeroTrueKey.trim());
+      return;
+    }
+    if (type === "audio" && effectiveSelection === "ssl" && sslAudio?.max_duration_s != null &&
+        audioDuration != null && audioDuration > sslAudio.max_duration_s) {
+      setLocalError(`SSL audio clips must be at most ${sslAudio.max_duration_s} seconds.`);
       return;
     }
     onSubmit(type, file, type === "audio" && effectiveSelection === "ssl");
@@ -458,7 +474,8 @@ export function Analyser({
                     {sslAudio?.name ?? "SSL Anti-Spoofing"}
                   </div>
                   <p className="note" style={{ marginTop: 8 }}>
-                    Checks for synthetic speech in approximately 4-second windows. The score is averaged across the windows.
+                    Checks synthetic speech in approximately 4-second windows, weighted by duration.
+                    Maximum clip duration: {sslAudio?.max_duration_s ?? "unknown"} seconds (server enforced).
                   </p>
                 </div>
               ) : (

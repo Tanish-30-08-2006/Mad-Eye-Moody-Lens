@@ -92,12 +92,13 @@ export interface Explanation {
   items: FaceHeatmap[];
 }
 
-/** GET /api/v1/models — registry keys are image | face | audio | video */
+/** GET /api/v1/models — includes optional audio_ssl when enabled. */
 export interface ModelInfo {
   key: string;
   name: string;
   media_type: string;
   loaded: boolean;
+  max_duration_s?: number | null;
 }
 
 // ------------------------------------------------ duplicate image detection

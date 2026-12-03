@@ -70,6 +70,7 @@ class ModelInfo(BaseModel):
     name: str
     media_type: str
     loaded: bool
+    max_duration_s: float | None = None
 
 
 class FaceHeatmap(BaseModel):
