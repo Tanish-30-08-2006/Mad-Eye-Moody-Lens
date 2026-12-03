@@ -10,7 +10,7 @@ The API workflow below applies to `MODEL_MODE=backend`.
 | Voice note, or an audio file | `POST /analyze/audio` | Synthetic speech (`MelodyMachine/Deepfake-audio-detection-V2`) in 4 s windows |
 | Video, round video, GIF, or a video sent as a file | `POST /analyze/video`, then poll `/jobs/{id}` | Face manipulation on 24 frames, plus the soundtrack |
 
-Use `/start`, `/help`, `/status` (API readiness and loaded models) or `/privacy`. Reply to a media message with `/check` for an explicit result. Group admins can use `/groupmode on` to announce only likely fakes and strong known-fake matches, or `/groupmode off` to require explicit checks. New groups retain their existing automatic summaries. Use `/verbose off` for a one-line reply or `/verbose on` for details. These per-chat preferences reset when the bot restarts.
+Use `/start`, `/help`, `/status` (API readiness and loaded models) or `/privacy`. Reply to a media message with `/check` for an explicit result. Automatic group scanning is **off by default**: media is not downloaded or analysed until someone requests `/check` or a group admin enables `/groupmode on`. Once enabled, automatic checks announce only likely fakes and strong known-fake matches. `/groupmode off` returns to explicit checks only. Use `/verbose off` for a one-line reply or `/verbose on` for details. Preferences are kept in memory; every restart resets automatic scanning to **off**, so an admin must opt in again. Private chats continue to check files sent directly to the bot.
 
 In backend mode, a Telegram album is submitted as a single batch. The local scorers handle each attachment separately. Forwarding context appears only in the reply.
 

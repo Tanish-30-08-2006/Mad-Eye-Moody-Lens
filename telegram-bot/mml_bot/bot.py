@@ -72,7 +72,8 @@ HELP = (
     "/status: is the detection service ready?\n"
     "/privacy: what happens to your files\n"
     "/verbose on|off: show all checks or a short summary. In groups, reply to media with /check.\n"
-    "Group admins can enable automatic checks with /groupmode on.\n\n"
+    "Automatic group checks are off by default and after every restart. "
+    "Group admins can enable them with /groupmode on.\n\n"
     "<i>Results are probabilistic estimates from pretrained models, not forensic proof.</i>"
 )
 
@@ -83,14 +84,17 @@ PRIVACY = (
     "• The bot does not retain your files or scan results. The shared server deletes uploads "
     "after analysis and normally keeps results for 7 days.\n"
     "• Download buttons are offered only for results saved on the shared backend. "
-    "Your name and original file names are not sent to that server. Groups receive normal summaries until an admin selects quiet mode "
-    "or disables automatic checks. Group and verbosity settings are kept in memory until restart."
+    "Your name and original file names are not sent to that server.\n"
+    "• Group media is ignored unless someone requests /check or an admin enables /groupmode on. "
+    "Automatic scanning is off by default and resets to off after every restart. "
+    "Group and verbosity settings are kept in memory only."
 )
 
 
 GROUP_ON = (
     "🛡️ <b>Group mode is on.</b> I'll check every photo, voice note and video posted here and only "
-    "reply about likely fakes or known fakes. Files are deleted after analysis. See /privacy."
+    "reply about likely fakes or known fakes. Automatic checks reset to off when I restart. "
+    "Files are deleted after analysis. See /privacy."
 )
 GROUP_OFF = "Group mode is off. Reply to a file with /check to have it analysed."
 
@@ -268,7 +272,7 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if message is None or update.effective_user is None:
         return
     if not should_analyse(message.chat.type, prefs(context.chat_data).group_mode, explicit=False):
-        return  # an admin disabled automatic checks
+        return  # automatic group checks require an explicit admin opt-in
     if not _allowed(update, _settings(context)):
         if message.chat.type == PRIVATE:
             await _reply(message, "This bot is private.")
@@ -439,6 +443,8 @@ def _albums(context: ContextTypes.DEFAULT_TYPE) -> AlbumCollector:
 async def _flush_album(_key: tuple[int, str], parts: list[tuple[Message, Any]]) -> None:
     """Every part of one album, as one batch request (E4) and one reply."""
     first, context = parts[0]
+    if not should_analyse(first.chat.type, prefs(context.chat_data).group_mode, explicit=False):
+        return  # group mode may have been disabled while the album was being collected
     settings, limiter, client = _settings(context), _limiter(context), _client(context)
     assert client is not None
     quiet = _quiet(first, context, explicit=False)
@@ -514,7 +520,7 @@ async def cmd_groupmode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
     current = prefs(context.chat_data)
     if wanted is None:
-        state = "standard" if current.group_mode is None else "on" if current.group_mode else "off"
+        state = "on" if current.group_mode is True else "off"
         await _reply(
             message, f"Group mode is <b>{state}</b>. An admin can use <code>/groupmode on</code> or <code>off</code>."
         )

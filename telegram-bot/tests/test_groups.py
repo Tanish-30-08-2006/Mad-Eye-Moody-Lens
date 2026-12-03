@@ -44,6 +44,25 @@ def test_what_gets_analysed(chat, mode, explicit, analyse):
     assert groups.should_analyse(chat, mode, explicit) is analyse
 
 
+@pytest.mark.parametrize("chat", ["group", "supergroup"])
+@pytest.mark.parametrize("mode", [None, False])
+def test_groups_without_opt_in_neither_analyse_nor_publish(chat, mode):
+    assert groups.should_analyse(chat, mode, explicit=False) is False
+    for result in (REAL, FAKE, KNOWN):
+        assert groups.should_speak(result, chat, mode, explicit=False) is False
+        assert groups.album_should_speak({"items": [{"result": result}]}, chat, mode, explicit=False) is False
+    # A person can still request an individual check without enabling automatic scanning.
+    assert groups.should_analyse(chat, mode, explicit=True) is True
+    assert groups.should_speak(REAL, chat, mode, explicit=True) is True
+    assert groups.album_should_speak({"items": [{"result": REAL}]}, chat, mode, explicit=True) is True
+
+
+def test_missing_preferences_default_to_disabled_scanning():
+    assert groups.ChatPrefs().group_mode is False
+    assert groups.prefs(None).group_mode is False
+    assert groups.prefs({}).group_mode is False
+
+
 def test_group_mode_only_speaks_about_fakes_and_known_matches():
     assert groups.should_speak(REAL, "group", True, False) is False
     assert groups.should_speak(FAKE, "group", True, False) is True
@@ -188,6 +207,39 @@ def test_group_with_automatic_checks_disabled_ignores_media():
     assert client.analyzed == [] and msg.reply_text.await_count == 0
 
 
+@pytest.mark.parametrize("chat_type", ["group", "supergroup"])
+@pytest.mark.parametrize("group_id", [None, "album"])
+def test_new_groups_do_not_download_analyse_reply_or_queue_albums(chat_type, group_id):
+    client, msg = FakeClient(), _message(chat_type, group_id=group_id)
+    ctx = _context(client)
+    queued = []
+    ctx.application.bot_data["albums"] = SimpleNamespace(add=lambda *args: queued.append(args))
+    asyncio.run(bot.on_media(_update(msg), ctx))
+    assert client.analyzed == [] and client.batches == [] and queued == []
+    msg.photo[-1].get_file.assert_not_awaited()
+    msg.reply_text.assert_not_awaited()
+    ctx.bot.send_chat_action.assert_not_awaited()
+
+
+def test_queued_album_is_not_downloaded_after_admin_disables_scanning():
+    async def run():
+        client, msg = FakeClient(), _message("group", group_id="album")
+        ctx = _context(client, {"prefs": groups.ChatPrefs(group_mode=True)}, admin=True)
+        queued = []
+        ctx.application.bot_data["albums"] = SimpleNamespace(add=lambda key, item: queued.append((key, item)))
+        await bot.on_media(_update(msg), ctx)
+        assert len(queued) == 1
+        ctx.args = ["off"]
+        await bot.cmd_groupmode(_update(_message("group", media=False)), ctx)
+        key, item = queued[0]
+        await bot._flush_album(key, [item])
+        assert client.analyzed == [] and client.batches == []
+        msg.photo[-1].get_file.assert_not_awaited()
+        msg.reply_text.assert_not_awaited()
+
+    asyncio.run(run())
+
+
 def test_group_mode_is_quiet_about_real_and_speaks_about_fakes():
     chat = {"prefs": groups.ChatPrefs(group_mode=True)}
     real_client, real_msg = FakeClient(REAL), _message("group")
@@ -231,6 +283,12 @@ def test_group_mode_needs_a_group_admin():
     private = _message("private", media=False)
     asyncio.run(bot.cmd_groupmode(_update(private), _context(FakeClient())))
     assert "for groups" in private.reply_text.call_args.args[0]
+
+
+def test_groupmode_reports_default_as_off():
+    msg = _message("group", media=False)
+    asyncio.run(bot.cmd_groupmode(_update(msg), _context(FakeClient())))
+    assert "Group mode is <b>off</b>" in msg.reply_text.call_args.args[0]
 
 
 def test_verbose_off_gives_one_line():

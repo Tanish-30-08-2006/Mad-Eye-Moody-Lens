@@ -1,7 +1,7 @@
 """G3 bot features as plain functions (docs/features/07-clients.md): testable without Telegram.
 
 * **Per-chat preferences** (group mode, verbosity) live in the bot's in-memory ``chat_data``:
-  nothing is written to disk, and a restart forgets them (the design allows memory or Redis).
+  nothing is written to disk. A restart disables automatic scanning until an admin opts in again.
 * **Group mode** is opt-in by a chat admin. It checks every media message in the group but
   only *speaks* when the verdict is ``likely_fake`` or a strong known-fake match (E5), so a
   group isn't flooded with "looks real" replies. When disabled, the bot ignores group media unless
@@ -26,7 +26,7 @@ PRIVATE = "private"
 
 @dataclass
 class ChatPrefs:
-    group_mode: bool | None = None
+    group_mode: bool | None = False
     verbose: bool = True
 
 
@@ -43,7 +43,7 @@ def prefs(chat_data: dict[str, Any] | None) -> ChatPrefs:
 # ------------------------------------------------------------------ when to analyse / speak
 def should_analyse(chat_type: str, group_mode: bool | None, explicit: bool) -> bool:
     """Private chats: always. Groups: only in group mode, or when someone asked (/check)."""
-    return chat_type == PRIVATE or explicit or group_mode is not False
+    return chat_type == PRIVATE or explicit or group_mode is True
 
 
 def is_known_match(result: dict[str, Any]) -> bool:
@@ -55,8 +55,10 @@ def is_known_match(result: dict[str, Any]) -> bool:
 
 def should_speak(result: dict[str, Any], chat_type: str, group_mode: bool | None, explicit: bool) -> bool:
     """Group mode's quiet rule: reply only for likely fakes or known-fake matches."""
-    if chat_type == PRIVATE or explicit or not group_mode:
+    if chat_type == PRIVATE or explicit:
         return True
+    if group_mode is not True:
+        return False
     return result.get("verdict") == "likely_fake" or is_known_match(result)
 
 
@@ -121,7 +123,7 @@ def format_album(status: dict[str, Any]) -> str:
 
 def album_should_speak(status: dict[str, Any], chat_type: str, group_mode: bool | None, explicit: bool) -> bool:
     results = [i["result"] for i in status.get("items") or [] if i.get("result")]
-    if chat_type == PRIVATE or explicit or not group_mode:
+    if chat_type == PRIVATE or explicit:
         return True
     return any(should_speak(r, chat_type, group_mode, explicit) for r in results)
 
