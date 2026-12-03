@@ -71,8 +71,9 @@ export function EvidencePanel({ result }: { result: AnalysisResult }) {
             Why this verdict
           </span>
           <ol className="evidence__why">
-            {summary.map((s) => (
-              <li key={s.id}>
+            {summary.map((s, i) => (
+              // ids repeat when two models do the same check (e.g. "model.speech" with AASIST on)
+              <li key={`${s.id}-${s.source}-${i}`}>
                 <span>{s.text}</span>
                 <span className="label mono">{STRENGTH_LABEL[s.strength] ?? s.strength}</span>
               </li>
