@@ -1,7 +1,6 @@
 // End-to-end: the extension's "moodylens" provider against a running Mad-Eye Moody Lens API.
-// Skipped unless MML_E2E_URL is set, e.g. with the stub stack:
-//   (functional-ui-models-backend) MML_DETECTOR_BACKEND=stub ./dev.sh redis | worker | api
-//   MML_E2E_URL=http://127.0.0.1:8000 MML_E2E_VIDEO=/path/clip.mp4 node --test tests/
+// Skipped unless MML_E2E_URL is set. The audio test needs SSL enabled and its worker running.
+//   MML_E2E_URL=http://127.0.0.1:8081 MML_E2E_VIDEO=/path/clip.mp4 node --test tests/e2e-server.test.mjs
 
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

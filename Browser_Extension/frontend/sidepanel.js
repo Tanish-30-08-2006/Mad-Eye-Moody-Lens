@@ -348,7 +348,7 @@ function updateSpAudioModelBadge(mode, status = null) {
       : "Custom Audio API";
   } else if (mode === "zerotrue") badge.textContent = "ZeroTrue Voice AI";
   else if (mode === "local") badge.textContent = "SSL Anti-Spoofing";
-  else if (mode === "moodylens") badge.textContent = "Moody Lens Audio";
+  else if (mode === "moodylens") badge.textContent = "SSL Anti-Spoofing";
   else badge.textContent = "Auto";
 }
 
@@ -1934,14 +1934,14 @@ async function initSettingsPane() {
     if (res?.ok) {
       const audioMode = res.audioEngineMode || "auto";
       const spAudioDetectorBuiltins = [
-        ["moodylens", "Mad-Eye Moody Lens Server"],
+        ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
         ["zerotrue", "ZeroTrue Cloud AI"],
       ];
       const audioBuiltins = [
         ["auto", "Auto — Local + ZeroTrue fallback"],
         ["zerotrue", "ZeroTrue Voice AI"],
         ["local", "Local Model Only (127.0.0.1:8765)"],
-        ["moodylens", "Moody Lens Server"],
+        ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
       ];
       populateSpSelectOptions($("spAudioProviderSelect"), spAudioDetectorBuiltins, [], audioMode, "moodylens");
       populateSpSelectOptions($("spAudioEngineSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");

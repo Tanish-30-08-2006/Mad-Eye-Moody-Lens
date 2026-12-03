@@ -276,14 +276,14 @@ async function refresh() {
   // Keep popup Audio sub-tab and settings Audio dropdown synchronized with audioProfiles
   const audioMode = status.audioEngineMode || "auto";
   const popupAudioDetectorBuiltins = [
-    ["moodylens", "Mad-Eye Moody Lens Server"],
+    ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
     ["zerotrue", "ZeroTrue Cloud AI"],
   ];
   const audioBuiltins = [
     ["auto", "Auto — Local GPU + ZeroTrue fallback"],
     ["zerotrue", "ZeroTrue Voice AI"],
     ["local", "Local Model Only (127.0.0.1:8765)"],
-    ["moodylens", "Moody Lens Server"],
+    ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
   ];
   populateSelectOptions($("audioProviderSelect"), popupAudioDetectorBuiltins, [], audioMode, "moodylens");
   populateSelectOptions($("audioEngineSelect"), audioBuiltins, status.audioProfiles, audioMode, "auto");
@@ -546,7 +546,7 @@ function renderAudioStatus(status) {
       modeBadge.textContent = "ZeroTrue Cloud";
       modeBadge.className = "audio-stat-value good";
     } else if (mode === "moodylens") {
-      modeBadge.textContent = "Moody Lens Server";
+      modeBadge.textContent = "Moody Lens SSL";
       modeBadge.className = "audio-stat-value good";
     } else if (mode === "custom") {
       modeBadge.textContent = "Custom REST API";
@@ -575,11 +575,11 @@ function renderAudioStatus(status) {
       $("audioModelStatus").className = "audio-stat-value bad";
     }
   } else if (mode === "moodylens") {
-    if ($("audioModelName")) $("audioModelName").textContent = "Moody Lens Audio";
+    if ($("audioModelName")) $("audioModelName").textContent = "SSL Anti-Spoofing";
     if ($("audioDeviceStatus")) $("audioDeviceStatus").textContent = "SERVER (Moody Lens)";
     if (status.moodyLensConfigured) {
-      $("audioModelStatus").textContent = "READY";
-      $("audioModelStatus").className = "audio-stat-value good";
+      $("audioModelStatus").textContent = "Server configured";
+      $("audioModelStatus").className = "audio-stat-value";
     } else {
       $("audioModelStatus").textContent = "Server Required";
       $("audioModelStatus").className = "audio-stat-value bad";
@@ -677,14 +677,14 @@ async function initZeroTrueConfig() {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
       const popupAudioDetectorBuiltins = [
-        ["moodylens", "Mad-Eye Moody Lens Server"],
+        ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
         ["zerotrue", "ZeroTrue Cloud AI"],
       ];
       const audioBuiltins = [
         ["auto", "Auto — Local GPU with ZeroTrue fallback"],
         ["zerotrue", "ZeroTrue Cloud API only"],
         ["local", "Local model only (127.0.0.1:8765)"],
-        ["moodylens", "Moody Lens Server"],
+        ["moodylens", "Moody Lens Server (SSL Anti-Spoofing)"],
       ];
       populateSelectOptions($("audioEngineSelect"), audioBuiltins, res.audioProfiles, res.audioEngineMode || "auto", "auto");
       populateSelectOptions($("audioProviderSelect"), popupAudioDetectorBuiltins, [], res.audioEngineMode || "auto", "moodylens");

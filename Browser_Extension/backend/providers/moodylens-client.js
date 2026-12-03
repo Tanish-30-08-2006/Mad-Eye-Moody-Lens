@@ -3,7 +3,7 @@
  * =================================================================================================
  * The team's own backend, available as one more provider next to BitMind / ZeroTrue / custom:
  *   image -> POST /analyze/image   (Organika/sdxl-detector + EfficientNet-B0 face model)
- *   audio -> POST /analyze/audio/ssl   (SSL Anti-Spoofing)
+ *   audio -> POST /analyze/audio, or /analyze/audio/ssl for explicit SSL selection
  *   video -> POST /analyze/video   (202, then GET /jobs/{id}; 24 frames + soundtrack)
  *
  * Results are normalised to the exact shapes the image engine, the video engine and the audio
@@ -118,10 +118,10 @@ function checkSize(kind, blob) {
 }
 
 /** Image or audio: synchronous AnalysisResult. */
-export async function analyzeBlob(kind, blob, cfg) {
+export async function analyzeBlob(kind, blob, cfg, { sslAudio = false } = {}) {
   if (kind !== "image" && kind !== "audio") throw new Error(`Unsupported kind: ${kind}`);
   checkSize(kind, blob);
-  const path = kind === "audio" ? "/analyze/audio/ssl" : "/analyze/image";
+  const path = kind === "audio" && sslAudio ? "/analyze/audio/ssl" : `/analyze/${kind}`;
   return request(cfg, path, { method: "POST", body: uploadForm(blob, `upload.${kind}`) });
 }
 
