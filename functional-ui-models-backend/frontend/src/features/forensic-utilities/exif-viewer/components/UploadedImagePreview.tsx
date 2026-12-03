@@ -97,7 +97,7 @@ export function UploadedImagePreview({
         <div className="exif-preview-actions">
           <button
             type="button"
-            className="bonsai-btn-secondary"
+            className="mml-btn mml-btn--secondary mml-btn--sm"
             onClick={() => replaceInputRef.current?.click()}
             disabled={isProcessing}
           >
@@ -105,7 +105,7 @@ export function UploadedImagePreview({
           </button>
           <button
             type="button"
-            className="bonsai-btn-secondary exif-btn-danger"
+            className="mml-btn mml-btn--secondary mml-btn--sm exif-btn-danger"
             onClick={onRemoveFile}
             disabled={isProcessing}
           >

@@ -23,3 +23,16 @@ addopts = "-q"
 python_version = "3.11"
 ignore_missing_imports = true
 check_untyped_defs = true
+
+[tool.mutmut]
+source_paths = ["app/"]
+only_mutate = [
+  "app/services/verdict.py",
+  "app/detectors/base.py",
+  "app/core/uploads.py",
+  "app/core/ratelimit.py",
+  "app/core/errors.py",
+  "app/services/duplicate_detector.py",
+]
+pytest_add_cli_args_test_selection = ["tests/"]
+also_copy = ["tests/", "scripts/", "pyproject.toml"]

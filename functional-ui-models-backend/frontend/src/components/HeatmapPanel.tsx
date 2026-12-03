@@ -12,8 +12,8 @@ import { MODELS } from "../config/models";
  * gone, so the map is drawn on its own.
  */
 
-// Muted brick from the design system (--fake); alpha carries the intensity.
-const TINT: [number, number, number] = [155, 68, 52];
+// Muted crimson from the design system (--fake); alpha carries the intensity.
+const TINT: [number, number, number] = [163, 58, 42];
 const SIZE = 224;
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -92,7 +92,7 @@ async function composeTiles(items: FaceHeatmap[], file: File | null, mediaType: 
       canvas.width = SIZE;
       canvas.height = SIZE;
       const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#f7f6f2";
+      ctx.fillStyle = "#f4f4f1";
       ctx.fillRect(0, 0, SIZE, SIZE);
 
       let drawn = false;
@@ -187,9 +187,9 @@ export function HeatmapPanel({ result, file }: Props) {
             ))}
           </ul>
           <p className="note">
-            Shaded areas pushed the face model towards “manipulated”; darker means stronger.
-            {onlyMaps && " The original file is not kept, so only the attention map is shown."} Grad-CAM shows
-            where the model looked, not proof of what was edited.
+            <strong>Shaded regions pushed the face model toward &ldquo;manipulated&rdquo;;</strong> darker means stronger.
+            {onlyMaps && " The original file is not kept, so only the attention map is shown."} Attention maps show
+            where the model looked, not proof of editing.
           </p>
         </>
       )}

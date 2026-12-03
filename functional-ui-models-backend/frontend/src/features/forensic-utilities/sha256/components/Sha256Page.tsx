@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { LockIcon } from "../../../../components/Icons";
+import { Tabs } from "../../../../components/ui";
 import { CompareTab } from "./CompareTab";
 import { GenerateTab } from "./GenerateTab";
 import { ManifestTab } from "./ManifestTab";
@@ -10,114 +12,43 @@ interface Sha256PageProps {
   onNavigateExif?: () => void;
 }
 
-export function Sha256Page({ onNavigateHome, onNavigateDuplicate, onNavigateExif }: Sha256PageProps) {
+export function Sha256Page(_props: Sha256PageProps) {
   const [activeTab, setActiveTab] = useState<"generate" | "compare" | "manifest">("generate");
 
   return (
-    <div className="sha256-page">
+    <div className="sha256-page" id="sha256-generator">
       <div className="sha256-container">
-        {/* Navigation Breadcrumbs */}
-        <div className="sha256-nav-bar">
-          <a
-            href="#"
-            className="sha256-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              if (onNavigateHome) onNavigateHome();
-              else {
-                window.location.hash = "";
-                window.history.pushState(null, "", "/");
-                window.dispatchEvent(new PopStateEvent("popstate"));
-              }
-            }}
-          >
-            ← Back to Deepfake Analyser
-          </a>
-
-          <a
-            href="#duplicate-detection"
-            className="sha256-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              if (onNavigateDuplicate) onNavigateDuplicate();
-              else {
-                window.location.hash = "#duplicate-detection";
-                window.history.pushState(null, "", "/duplicate-detection");
-                window.dispatchEvent(new PopStateEvent("popstate"));
-              }
-            }}
-          >
-            Duplicate Image Detector
-          </a>
-
-          <a
-            href="#exif-viewer"
-            className="sha256-back-link"
-            onClick={(e) => {
-              e.preventDefault();
-              if (onNavigateExif) onNavigateExif();
-              else {
-                window.location.hash = "#exif-viewer";
-                window.history.pushState(null, "", "/exif-viewer");
-                window.dispatchEvent(new PopStateEvent("popstate"));
-              }
-            }}
-          >
-            Image Metadata &amp; EXIF Viewer
-          </a>
-        </div>
-
-        {/* Page Header */}
-        <header className="sha256-header">
-          <span className="sha256-tag">Forensic Utilities · Cryptographic Integrity</span>
-          <h1 className="sha256-title">SHA-256 Generator & Comparator</h1>
-          <p className="sha256-desc">
-            Calculate, compare, and verify cryptographic SHA-256 file fingerprints locally in your browser.
-            Raw byte processing with zero server uploads.
+        <header className="utility-header">
+          <p className="mml-eyebrow">Forensic Utilities · Cryptographic Integrity</p>
+          <h1 className="mml-heading-utility">SHA-256 Generator &amp; Comparator.</h1>
+          <p className="mml-lede">
+            Compute, compare, and verify SHA-256 digests directly in your browser.
           </p>
+          <div className="utility-privacy" role="note">
+            <LockIcon width={16} height={16} />
+            <span>
+              <strong>Runs entirely in your browser.</strong> Uses Web Crypto locally;{" "}
+              <strong>your files never leave this device.</strong>
+            </span>
+          </div>
         </header>
 
-        {/* Privacy Assurance Banner */}
-        <div className="sha256-privacy-notice" role="note">
-          <span className="sha256-privacy-notice__icon">🛡️</span>
-          <div>
-            <strong>100% Client-Side Privacy:</strong> All cryptographic operations execute strictly inside your local
-            browser memory using the Web Crypto API. Files, filenames, and contents are never uploaded or transmitted
-            across the network.
-          </div>
-        </div>
+        <Tabs
+          ariaLabel="SHA-256 tool modes"
+          activeId={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: "generate", label: "Generate" },
+            { id: "compare", label: "Compare" },
+            { id: "manifest", label: "Manifest" },
+          ]}
+        />
 
-        {/* Tab Navigation */}
-        <nav className="sha256-tabs" aria-label="SHA-256 Utilities Tabs">
-          <button
-            type="button"
-            className={`sha256-tab-btn ${activeTab === "generate" ? "sha256-tab-btn--active" : ""}`}
-            onClick={() => setActiveTab("generate")}
-          >
-            1. Generate Hashes
-          </button>
-          <button
-            type="button"
-            className={`sha256-tab-btn ${activeTab === "compare" ? "sha256-tab-btn--active" : ""}`}
-            onClick={() => setActiveTab("compare")}
-          >
-            2. Compare Hashes & Files
-          </button>
-          <button
-            type="button"
-            className={`sha256-tab-btn ${activeTab === "manifest" ? "sha256-tab-btn--active" : ""}`}
-            onClick={() => setActiveTab("manifest")}
-          >
-            3. Verify Manifest
-          </button>
-        </nav>
-
-        {/* Tab Body */}
-        <main>
+        <div>
           {activeTab === "generate" && <GenerateTab />}
           {activeTab === "compare" && <CompareTab />}
           {activeTab === "manifest" && <ManifestTab />}
-        </main>
+        </div>
       </div>
     </div>
   );

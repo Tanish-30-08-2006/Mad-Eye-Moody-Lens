@@ -12,7 +12,7 @@ The scope is the React website in `functional-ui-models-backend/frontend/`: imag
 
 Use the existing EQA sheets for representative inputs and validation limits. This document checks how those inputs are handled on screen. It does not repeat the equivalence classes, backend test cases or general regression-testing guidance.
 
-The existing input guides are under `docs/eqa-analysis/`, and the regression overview is under `docs/regression_testing/`. Keep GUI execution records and their screenshot references with this test plan.
+The existing input guides are under `docs/eqa-analysis/`, and the regression overview is under `docs/regression-testing/`. Keep GUI execution records and their screenshot references with this test plan.
 
 ## Before Testing
 
@@ -94,5 +94,5 @@ These references point to the documents currently published in the repository. U
 - [Duplicate image detection](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/blob/main/docs/eqa-analysis/duplicate-image-detection-eqa-test-guide.md)
 - [SHA-256 utilities](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/blob/main/docs/eqa-analysis/sha256-generator-comparator-eqa-test-guide.md)
 - [EXIF viewer](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/blob/main/docs/eqa-analysis/image-metadata-exif-viewer-eqa-test-guide.md)
-- [Regression testing](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/blob/main/docs/regression_testing/OAuth_RBAC/readme.md)
+- [Regression testing](https://github.com/Tanish-30-08-2006/Mad-Eye-Moody-Lens/blob/main/docs/regression-testing/OAuth_RBAC/readme.md)
 - [Frontend source](../../functional-ui-models-backend/frontend/)

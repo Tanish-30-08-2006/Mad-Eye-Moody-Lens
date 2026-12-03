@@ -20,7 +20,7 @@ export function ManifestVerificationResults({ summary }: ManifestVerificationRes
         <div className={`sha256-stat-card ${summary.allMatch ? "sha256-stat-card--success" : ""}`}>
           <div className="sha256-stat-label">Verification Outcome</div>
           <div className="sha256-stat-value">
-            {summary.allMatch ? "✓ Integrity Verified" : "Discrepancies Detected"}
+            {summary.allMatch ? "Integrity Verified" : "Discrepancies Detected"}
           </div>
         </div>
 

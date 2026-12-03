@@ -1,18 +1,171 @@
-#provenancePanel { overflow-wrap: anywhere; }
-#provenancePanel .provenance-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#provenancePanel .provenance-heading h2 { margin: 0; }
-#provenancePanel .provenance-heading button { flex-shrink: 0; }
-#provenancePanel .provenance-badge { display: inline-block; border: 1px solid #64748b; border-radius: 6px; padding: 5px 9px; font-weight: 700; color: #e2e8f0; }
-#provenancePanel .provenance-verified { color: #a7f3d0; border-color: #34d399; }
-#provenancePanel .provenance-untrusted_signer { color: #fde68a; border-color: #fbbf24; }
-#provenancePanel .provenance-invalid { color: #fecdd3; border-color: #fb7185; }
-#provenancePanel dl { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 6px 12px; }
-#provenancePanel dt { color: var(--text-muted, #94a3b8); }
-#provenancePanel dd { margin: 0; white-space: pre-wrap; }
-#provenancePanel ul { padding-left: 20px; }
-#provenancePanel li { margin-bottom: 5px; white-space: pre-wrap; }
-#provenancePanel .provenance-warning { color: #fde68a; font-size: 12px; }
-#provenancePanel .provenance-caution { border-top: 1px solid var(--border-color, #334155); padding-top: 10px; color: var(--text-muted, #94a3b8); font-size: 12px; }
-#provenancePanel .provenance-disagreement { border-left: 3px solid #93c5fd; padding: 8px; background: var(--bg-subtle, #162032); }
-#provenancePanel button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
-@media (max-width: 340px) { #provenancePanel dl { grid-template-columns: 1fr; } }
+/* ==========================================================================
+   Mad-Eye Moody Lens — C2PA Provenance Panel (provenance.css)
+   Compact Content Credentials summary & details styled on website tokens.
+   ========================================================================== */
+
+.provenance-panel {
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.provenance-panel[hidden] {
+  display: none !important;
+}
+
+.provenance-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.provenance-heading strong {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.provenance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sharp);
+  border: 1px solid var(--hairline);
+  background-color: var(--field-bg);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.provenance-verified {
+  border-left: 3px solid var(--real);
+}
+
+.provenance-verified .provenance-badge {
+  background-color: var(--real-bg);
+  border-color: var(--real-border);
+  color: var(--real);
+}
+
+.provenance-untrusted_signer,
+.provenance-caution,
+.provenance-warning {
+  border-left: 3px solid var(--uncertain);
+}
+
+.provenance-untrusted_signer .provenance-badge,
+.provenance-caution .provenance-badge,
+.provenance-warning .provenance-badge {
+  background-color: var(--uncertain-bg);
+  border-color: var(--uncertain-border);
+  color: var(--uncertain);
+}
+
+.provenance-invalid,
+.provenance-disagreement {
+  border-left: 3px solid var(--fake);
+}
+
+.provenance-invalid .provenance-badge,
+.provenance-disagreement .provenance-badge {
+  background-color: var(--fake-bg);
+  border-color: var(--fake-border);
+  color: var(--fake);
+}
+
+.provenance-no_credentials,
+.provenance-unavailable,
+.provenance-neutral {
+  border-left: 3px solid var(--hairline-strong);
+}
+
+.provenance-panel p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.provenance-panel h3 {
+  margin: 6px 0 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.provenance-panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+
+.provenance-panel dt {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.provenance-panel dd {
+  margin: 0;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.provenance-panel ul {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink-soft);
+}
+
+.provenance-panel li {
+  margin: 2px 0;
+}
+
+.provenance-panel details {
+  border-top: 1px solid var(--hairline);
+  padding-top: 6px;
+}
+
+.provenance-panel summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.provenance-panel summary:hover {
+  color: var(--blue-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#provenanceRecheck {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sharp);
+  background-color: transparent;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#provenanceRecheck:hover:not(:disabled) {
+  background-color: var(--ink);
+  color: var(--on-ink);
+}

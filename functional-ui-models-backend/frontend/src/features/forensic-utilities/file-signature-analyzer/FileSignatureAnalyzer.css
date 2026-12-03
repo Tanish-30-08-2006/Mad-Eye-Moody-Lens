@@ -1,0 +1,408 @@
+/* ==========================================================================
+   File Signature Analyzer — Studio Paper Theme
+   ========================================================================== */
+
+.sig-page {
+  color: var(--ink);
+}
+
+.sig-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sig-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Upload Dropzone */
+.sig-upload-box {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: clamp(22px, 3vw, 34px) 24px;
+  text-align: center;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+
+.sig-upload-box.is-dragging {
+  border-color: var(--blue);
+  background-color: var(--blue-tint);
+}
+
+.sig-upload-box.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.sig-upload-icon-wrap {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  color: var(--blue);
+}
+
+.sig-upload-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+.sig-upload-subtitle {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  margin: 0 0 20px;
+}
+
+.sig-upload-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sig-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--blue);
+  color: #ffffff;
+  border: 1px solid var(--blue);
+  border-radius: var(--radius-sharp);
+  padding: 10px 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sig-btn-primary:hover:not(:disabled) {
+  background-color: var(--blue-hover);
+  border-color: var(--blue-hover);
+}
+
+.sig-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sig-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sharp);
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sig-btn-secondary:hover:not(:disabled) {
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.sig-format-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.sig-format-chip {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border: 1px solid var(--hairline);
+  padding: 3px 9px;
+}
+
+/* Status Badges */
+.sig-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sharp);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sig-status-badge--match { background: var(--real-bg); color: var(--real); }
+.sig-status-badge--mismatch { background: var(--fake-bg); color: var(--fake); }
+.sig-status-badge--warn { background: var(--uncertain-bg); color: var(--uncertain); }
+.sig-status-badge--neutral { background: var(--paper); color: var(--ink-soft); border: 1px solid var(--hairline); }
+
+/* Cards & Grids */
+.sig-results-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sig-card {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sharp);
+  padding: 24px;
+}
+
+.sig-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.sig-card-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.sig-card-subtitle {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.sig-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  border-top: 1px solid var(--hairline);
+  border-left: 1px solid var(--hairline);
+  margin-top: 16px;
+}
+
+.sig-metric-box {
+  background-color: var(--paper);
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sig-metric-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.sig-metric-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.sig-metric-sub {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  word-break: break-word;
+}
+
+.sig-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+/* Comparison Table */
+.sig-table-wrap {
+  overflow-x: auto;
+}
+
+.sig-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.sig-table th,
+.sig-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.sig-table th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+.sig-table tr:last-child td {
+  border-bottom: none;
+}
+
+.sig-explanation-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background-color: var(--paper);
+  border: 1px solid var(--hairline);
+  font-size: 0.875rem;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+/* Header Bytes & Findings */
+.sig-hex-box {
+  background-color: var(--ink);
+  color: var(--on-ink);
+  border-radius: var(--radius-sharp);
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  word-break: break-word;
+  margin-bottom: 16px;
+}
+
+.sig-findings-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sig-finding-item {
+  border: 1px solid var(--hairline);
+  border-left-width: 3px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+  background-color: var(--paper);
+}
+
+.sig-finding-item--pass { border-left-color: var(--real); }
+.sig-finding-item--warning { border-left-color: var(--uncertain); background-color: var(--uncertain-bg); }
+.sig-finding-item--error { border-left-color: var(--fake); background-color: var(--fake-bg); }
+.sig-finding-item--info { border-left-color: var(--blue); }
+
+/* Warnings & Limitations */
+.sig-warnings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.sig-warn-panel {
+  background-color: var(--uncertain-bg);
+  border-left: 3px solid var(--uncertain);
+  padding: 18px 20px;
+}
+
+.sig-limit-panel {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  padding: 18px 20px;
+}
+
+.sig-panel-heading {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+
+.sig-bullet-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+/* Empty & Error States */
+.sig-empty-state {
+  background-color: var(--field-bg);
+  border: 1px solid var(--hairline);
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.sig-empty-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 10px 0 8px;
+}
+
+.sig-empty-desc {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  max-width: 540px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+
+.sig-error-card {
+  background-color: var(--fake-bg);
+  border-left: 3px solid var(--fake);
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sig-error-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--fake);
+  margin: 0 0 4px;
+}
+
+.sig-error-desc {
+  font-size: 0.875rem;
+  color: var(--fake);
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .sig-card {
+    padding: 18px;
+  }
+}

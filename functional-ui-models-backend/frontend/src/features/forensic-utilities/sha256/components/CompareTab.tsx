@@ -221,7 +221,7 @@ export function CompareTab() {
           <div className="sha256-compare-actions">
             <button
               type="button"
-              className="bonsai-btn-primary"
+              className="mml-btn mml-btn--primary"
               onClick={handleComparePaste}
               disabled={!hashA.trim() || !hashB.trim()}
             >
@@ -229,7 +229,7 @@ export function CompareTab() {
             </button>
             <button
               type="button"
-              className="bonsai-btn-secondary"
+              className="mml-btn mml-btn--secondary"
               onClick={handleClearPaste}
               disabled={!hashA && !hashB}
             >
@@ -259,7 +259,7 @@ export function CompareTab() {
                   )}
                   <button
                     type="button"
-                    className="bonsai-btn-secondary sha256-btn-sm"
+                    className="mml-btn mml-btn--secondary mml-btn--sm"
                     onClick={() => {
                       setFileA(null);
                       setHashFileA(null);
@@ -296,7 +296,7 @@ export function CompareTab() {
                   )}
                   <button
                     type="button"
-                    className="bonsai-btn-secondary sha256-btn-sm"
+                    className="mml-btn mml-btn--secondary mml-btn--sm"
                     onClick={() => {
                       setFileB(null);
                       setHashFileB(null);
@@ -321,7 +321,7 @@ export function CompareTab() {
             <div className="sha256-compare-actions">
               <button
                 type="button"
-                className="bonsai-btn-secondary"
+                className="mml-btn mml-btn--secondary mml-btn--sm"
                 onClick={handleClearFiles}
               >
                 Clear Files

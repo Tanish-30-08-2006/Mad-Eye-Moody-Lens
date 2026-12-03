@@ -37,7 +37,7 @@ Image.MAX_IMAGE_PIXELS = 40_000_000
 
 log = logging.getLogger("mml.telegram.scorer")
 
-BAND_LOW = 0.35
+BAND_LOW = 0.30
 BAND_HIGH = 0.65
 MAX_ANALYSIS_DIM = 512
 SAMPLE_RATE = 16_000
@@ -64,6 +64,9 @@ _AI_META_MARKERS = (
     "invokeai",
     "bing image creator",
     "adobe firefly",
+    "adobe_firefly",
+    "trainedalgorithmicmedia",
+    "c2pa.ai_generative",
     "ai generated",
     "ai-generated",
 )
@@ -80,6 +83,9 @@ _DESC_TAG = _EXIF_TAG_IDS.get("ImageDescription", 270)
 
 
 def verdict_for(fake_probability: float) -> str:
+    if not math.isfinite(fake_probability):
+        log.warning("non_finite_probability fallback=uncertain")
+        return "uncertain"
     if fake_probability >= BAND_HIGH:
         return "likely_fake"
     if fake_probability <= BAND_LOW:
@@ -99,12 +105,15 @@ def _sigmoid(x: float) -> float:
     return z / (1.0 + z)
 
 
-def _metadata_signals(img: Image.Image) -> tuple[bool, int]:
+def _metadata_signals(img: Image.Image, raw_bytes: bytes = b"") -> tuple[bool, int]:
     """Inspect in-memory metadata for explicit AI generator markers and camera EXIF count.
 
     Metadata values are never logged or returned to preserve user privacy.
     """
     chunks: list[str] = []
+    if raw_bytes:
+        # Check bounded header bytes for XMP/C2PA AI assertions not exposed via img.info.
+        chunks.append(raw_bytes[:65536].decode("latin-1", errors="ignore"))
     for k, v in (img.info or {}).items():
         if isinstance(v, (str, bytes)):
             txt = v.decode("utf-8", errors="ignore") if isinstance(v, bytes) else v
@@ -113,7 +122,8 @@ def _metadata_signals(img: Image.Image) -> tuple[bool, int]:
     camera_hits = 0
     try:
         exif = img.getexif()
-    except Exception:
+    except Exception as exc:
+        log.debug("exif_read_skipped error=%s", type(exc).__name__)
         exif = None
     if exif:
         for tag in (_SOFTWARE_TAG, _DESC_TAG):
@@ -149,10 +159,10 @@ def _score_rgb_array(rgb: np.ndarray, *, has_ai_marker: bool = False, camera_hit
     ela_blocks = ela_crop.mean(axis=(1, 3)).ravel()
     ela_cv = float(np.std(ela_blocks) / (np.mean(ela_blocks) + 1e-5))
 
-    # Very low ELA (< 0.004) or high spatial splicing variance (ela_cv > 0.75) increases suspicion.
-    f_ela_smooth = _sigmoid((0.0055 - ela_mean) * 350.0)
-    f_ela_splice = _sigmoid((ela_cv - 0.70) * 3.0)
-    f_ela = 0.55 * f_ela_smooth + 0.45 * f_ela_splice
+    # Very low ELA or spatial splicing variance (ela_cv > 0.34) increases suspicion.
+    f_ela_smooth = _sigmoid((0.0040 - ela_mean) * 450.0)
+    f_ela_splice = _sigmoid((ela_cv - 0.34) * 7.0)
+    f_ela = max(0.55 * f_ela_smooth + 0.45 * f_ela_splice, f_ela_splice)
 
     # 2. Laplacian noise residual: real camera sensors exhibit a consistent micro-noise floor.
     lap = (
@@ -170,10 +180,10 @@ def _score_rgb_array(rgb: np.ndarray, *, has_ai_marker: bool = False, camera_hit
     q75, q25 = np.percentile(block_stds, [75, 25])
     noise_iqr_ratio = float((q75 - q25) / (med_noise + 1e-5))
 
-    # Over-smoothed images (med_noise < 0.012) or uneven noise patches raise suspicion.
-    f_low_noise = _sigmoid((0.015 - med_noise) * 160.0)
-    f_uneven_noise = _sigmoid((noise_iqr_ratio - 1.35) * 1.8)
-    f_noise = 0.65 * f_low_noise + 0.35 * f_uneven_noise
+    # Over-smoothed images or uneven noise patches raise suspicion.
+    f_low_noise = _sigmoid((0.022 - med_noise) * 140.0)
+    f_uneven_noise = _sigmoid((noise_iqr_ratio - 0.55) * 3.5)
+    f_noise = max(0.60 * f_low_noise + 0.40 * f_uneven_noise, f_uneven_noise)
 
     # 3. 2D FFT radial spectrum & periodic artifact detection.
     win_h = np.hanning(h).astype(np.float32)[:, None]
@@ -194,7 +204,7 @@ def _score_rgb_array(rgb: np.ndarray, *, has_ai_marker: bool = False, camera_hit
     high_vals = mag[high_band]
     hf_peak_ratio = float(np.percentile(high_vals, 99.5) / (np.median(high_vals) + 1e-5)) if high_vals.size else 1.0
 
-    f_hf_drop = _sigmoid((0.28 - hf_ratio) * 9.0)
+    f_hf_drop = _sigmoid((0.70 - hf_ratio) * 7.5)
     f_hf_spikes = _sigmoid((hf_peak_ratio - 2.3) * 2.2)
     f_fft = max(f_hf_drop, f_hf_spikes)
 
@@ -204,24 +214,23 @@ def _score_rgb_array(rgb: np.ndarray, *, has_ai_marker: bool = False, camera_hit
     chroma_grad = float(np.mean(np.abs(np.diff(cb, axis=1))) + np.mean(np.abs(np.diff(cr, axis=0))))
     lum_grad = float(np.mean(np.abs(np.diff(lum, axis=1))) + np.mean(np.abs(np.diff(lum, axis=0))))
     chroma_to_lum = chroma_grad / (lum_grad + 1e-4)
-    f_chroma = _sigmoid((0.18 - chroma_to_lum) * 10.0)
+    f_chroma = _sigmoid((0.06 - chroma_to_lum) * 35.0)
 
-    # Weighted forensic log-odds blend centered around realistic natural vs synthetic priors.
-    raw_score = (
-        0.30 * f_noise
-        + 0.28 * f_fft
-        + 0.24 * f_ela
-        + 0.18 * f_chroma
-    )
+    # Combine blend + strongest anomaly so localized manipulations are not diluted by real background.
+    base_blend = 0.28 * f_noise + 0.28 * f_fft + 0.24 * f_ela + 0.20 * f_chroma
+    peak_signal = max(f_noise, f_fft, f_ela, f_chroma)
+    raw_score = 0.60 * base_blend + 0.40 * peak_signal
 
-    if camera_hits >= 3 and not has_ai_marker:
-        raw_score -= 0.10
-    elif camera_hits >= 1 and not has_ai_marker:
+    # Apply camera EXIF prior only when pixel signals are clean (never mask a face-swap).
+    if camera_hits >= 3 and not has_ai_marker and peak_signal < 0.45:
         raw_score -= 0.04
 
     if has_ai_marker:
         raw_score = max(raw_score, 0.78) + 0.12
 
+    if not math.isfinite(raw_score):
+        log.warning("non_finite_raw_score fallback=0.5")
+        return 0.5
     return round(min(0.97, max(0.03, raw_score)), 4)
 
 
@@ -405,11 +414,14 @@ class LightweightForensicScorer:
             with Image.open(io.BytesIO(data)) as raw:
                 raw.verify()
             with Image.open(io.BytesIO(data)) as raw:
-                has_ai_marker, camera_hits = _metadata_signals(raw)
+                has_ai_marker, camera_hits = _metadata_signals(raw, data)
                 img = raw.convert("RGB")
                 width, height = img.size
                 if max(width, height) > MAX_ANALYSIS_DIM:
-                    img.thumbnail((MAX_ANALYSIS_DIM, MAX_ANALYSIS_DIM), Image.Resampling.BILINEAR)
+                    # Crop native 1:1 center pixels so bilinear scaling does not blur high-freq artifacts.
+                    x0 = max(0, (width - MAX_ANALYSIS_DIM) // 2)
+                    y0 = max(0, (height - MAX_ANALYSIS_DIM) // 2)
+                    img = img.crop((x0, y0, min(width, x0 + MAX_ANALYSIS_DIM), min(height, y0 + MAX_ANALYSIS_DIM)))
                 rgb = np.asarray(img, dtype=np.uint8)
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             log.info("invalid_image error=%s", type(exc).__name__)
@@ -606,8 +618,9 @@ class LightweightForensicScorer:
                                 "fake_probability": audio_p,
                             }
                         )
-                except ApiError:
-                    pass
+                except ApiError as exc:
+                    log.warning("video_audio_check_refused status=%s", exc.status)
+                    details["audio_checked"] = False
                 except Exception as exc:
                     log.warning("video_audio_check_failed error=%s", type(exc).__name__)
                     details["audio_checked"] = False

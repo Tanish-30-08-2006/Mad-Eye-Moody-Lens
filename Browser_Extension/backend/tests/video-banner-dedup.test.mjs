@@ -324,6 +324,7 @@ test("Video Banner Dedup Suite", async (t) => {
   const contentPath = fileURLToPath(new URL("../../frontend/content.js", import.meta.url));
   const contentCode = fs.readFileSync(contentPath, "utf8");
   const runtimeListeners = [];
+  let scanVideoHandler = null;
 
   const context = {
     globalThis: {},
@@ -364,6 +365,7 @@ test("Video Banner Dedup Suite", async (t) => {
             };
           }
           if (msg.type === "SCAN_VIDEO") {
+            if (scanVideoHandler) return await scanVideoHandler(msg.payload);
             return {
               ok: true,
               data: { isAI: false, confidence: 0.95, verdict: "authentic", providerName: "BitMind" }
@@ -535,7 +537,16 @@ test("Video Banner Dedup Suite", async (t) => {
     for (const listener of runtimeListeners) {
       listener({
         type: "DS_SETTINGS_CHANGED",
-        settings: { scanEnabled: true, videoScanEnabled: true }
+        settings: {
+          scanEnabled: true,
+          videoScanEnabled: true,
+          activeProvider: "bitmind",
+          videoActiveProvider: "bitmind",
+          providerConfigured: true,
+          videoProviderConfigured: true,
+          imageReadiness: { state: "verified" },
+          videoReadiness: { state: "verified" }
+        }
       }, {}, () => {});
     }
     await new Promise(resolve => setTimeout(resolve, 30));
@@ -567,5 +578,138 @@ test("Video Banner Dedup Suite", async (t) => {
       assert.notEqual(ib.parentElement, ytdPlayer, "No image badge inside YouTube player");
       assert.notEqual(ib.parentElement, ytThumbnail, "No image badge inside YouTube thumbnail");
     }
+  });
+
+  await t.test("10. Video source changes while analysis is pending discard the stale response and analyze the new source", async () => {
+    let resolveOldScan;
+    const oldScanPromise = new Promise(res => { resolveOldScan = res; });
+    let oldScanCalled = false;
+    let newScanCalled = false;
+
+    scanVideoHandler = async (payload) => {
+      if (payload.videoUrl.includes("clip-stale.mp4")) {
+        oldScanCalled = true;
+        return await oldScanPromise;
+      }
+      if (payload.videoUrl.includes("clip-fresh.mp4")) {
+        newScanCalled = true;
+        return {
+          ok: true,
+          data: { isAI: false, confidence: 0.99, verdict: "authentic", providerName: "BitMind" }
+        };
+      }
+      return { ok: true, data: { isAI: false, confidence: 0.9 } };
+    };
+
+    const staleVideo = dom.mockDocument.createElement("video");
+    staleVideo.src = "https://x.com/videos/clip-stale.mp4";
+    staleVideo.currentSrc = "https://x.com/videos/clip-stale.mp4";
+    dom.mockDocument.body.appendChild(staleVideo);
+
+    staleVideo.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.ok(oldScanCalled, "Initial scan for stale video started");
+
+    // Change source while old scan is still pending
+    staleVideo.src = "https://x.com/videos/clip-fresh.mp4";
+    staleVideo.currentSrc = "https://x.com/videos/clip-fresh.mp4";
+    staleVideo.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    // Resolve old scan with FAKE verdict (AI-generated)
+    resolveOldScan({
+      ok: true,
+      data: { isAI: true, confidence: 0.95, verdict: "likely_ai", providerName: "BitMind" }
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    assert.ok(newScanCalled, "New scan for fresh video ran");
+    // Verify the badge shows authentic/fresh result, NEVER the stale AI result
+    const badge = dom.mockDocument.querySelector(".ds-video-badge");
+    assert.ok(!badge.textContent.includes("AI VIDEO"), "Stale AI verdict must not be applied to fresh video");
+    scanVideoHandler = null;
+  });
+
+  await t.test("11. Late error response from an old video source is discarded after source change", async () => {
+    let rejectOldScan;
+    const oldScanPromise = new Promise((_, rej) => { rejectOldScan = rej; });
+    let oldScanStarted = false;
+
+    scanVideoHandler = async (payload) => {
+      if (payload.videoUrl.includes("clip-err-stale.mp4")) {
+        oldScanStarted = true;
+        return await oldScanPromise;
+      }
+      return {
+        ok: true,
+        data: { isAI: false, confidence: 0.95, verdict: "authentic", providerName: "BitMind" }
+      };
+    };
+
+    const errVideo = dom.mockDocument.createElement("video");
+    errVideo.src = "https://x.com/videos/clip-err-stale.mp4";
+    errVideo.currentSrc = "https://x.com/videos/clip-err-stale.mp4";
+    dom.mockDocument.body.appendChild(errVideo);
+
+    errVideo.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.ok(oldScanStarted, "Old scan started");
+
+    // Switch source before old scan fails
+    errVideo.src = "https://x.com/videos/clip-recovered.mp4";
+    errVideo.currentSrc = "https://x.com/videos/clip-recovered.mp4";
+    errVideo.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    // Old scan rejects with an error
+    rejectOldScan(new Error("Old video timed out"));
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    // Verify badge does NOT show Error
+    const badge = dom.mockDocument.querySelector(".ds-video-badge");
+    assert.ok(!badge.classList.contains("ds-video-badge-error"), "Late error from stale source must not overwrite status");
+    scanVideoHandler = null;
+  });
+
+  await t.test("12. Detaching one video of shared-source pair preserves detection on remaining video", async () => {
+    const sharedSource = "https://x.com/videos/shared-clip.mp4";
+    let resolveShared;
+    const sharedPromise = new Promise(res => { resolveShared = res; });
+
+    scanVideoHandler = async () => await sharedPromise;
+
+    const videoA = dom.mockDocument.createElement("video");
+    videoA.src = sharedSource;
+    videoA.currentSrc = sharedSource;
+    dom.mockDocument.body.appendChild(videoA);
+
+    const videoB = dom.mockDocument.createElement("video");
+    videoB.src = sharedSource;
+    videoB.currentSrc = sharedSource;
+    dom.mockDocument.body.appendChild(videoB);
+
+    videoA.dispatchEvent("loadeddata");
+    videoB.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    // Change videoA's source, leaving videoB on sharedSource
+    videoA.src = "https://x.com/videos/video-a-new.mp4";
+    videoA.currentSrc = "https://x.com/videos/video-a-new.mp4";
+    videoA.dispatchEvent("loadeddata");
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    // Resolve shared scan
+    resolveShared({
+      ok: true,
+      data: { isAI: true, confidence: 0.95, verdict: "likely_ai", providerName: "BitMind" }
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    // Video B should receive the AI verdict
+    const badges = dom.mockDocument.querySelectorAll(".ds-video-badge");
+    const bBadge = badges.find(b => b.dataset.dsTargetVideoId === videoB.dataset.dsVideoId);
+    assert.ok(bBadge && bBadge.textContent.includes("AI VIDEO"), "Video B received shared detection result");
+
+    scanVideoHandler = null;
   });
 });

@@ -53,7 +53,13 @@ export class Element {
 }
 export const walk = el => [el, ...el.childNodes.flatMap(walk)];
 export function makeDocument() {
-  const doc = { nodes: new Map(), downloads: [], autoMedia: false, createElement(tag) { return new Element(tag, doc); } };
+  const doc = {
+    nodes: new Map(),
+    downloads: [],
+    autoMedia: false,
+    createElement(tag) { return new Element(tag, doc); },
+    createTextNode(text) { return { textContent: String(text), tagName: "#text", childNodes: [] }; },
+  };
   doc.getElementById = id => {
     if (!doc.nodes.has(id)) { const el = doc.createElement("div"); el.id = id; doc.nodes.set(id, el); }
     return doc.nodes.get(id);
