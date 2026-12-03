@@ -13,6 +13,7 @@
  *   routing user API keys through the Mad-Eye Moody Lens backend.
  */
 
+import type { MediaType } from "../api/client.ts";
 import { createTestWavFile, extractVideoFramesFromFile, type ExtractedVideoFrame } from "./videoFrameExtractor.ts";
 
 export type ExternalModality = "image" | "audio" | "video";

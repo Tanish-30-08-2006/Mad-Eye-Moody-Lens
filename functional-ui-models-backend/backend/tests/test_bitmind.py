@@ -432,7 +432,7 @@ def test_bitmind_routes_validate_key_and_format(monkeypatch):
 
 
 def test_video_route_cleans_up_if_thread_submit_fails(monkeypatch):
-    client = TestClient(app)
+    client = TestClient(app, raise_server_exceptions=False)
     probe_ok = ProbeResult(duration_s=2.0, has_video=True, has_audio=False, width=320, height=240)
     monkeypatch.setattr("app.core.uploads.probe", lambda _p: probe_ok)
     monkeypatch.setattr(
