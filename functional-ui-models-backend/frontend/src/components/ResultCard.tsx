@@ -1,8 +1,12 @@
-import type { AnalysisResult } from "../api/client";
-import { BANDS, MEDIA, MODELS, TASK_TO_MODEL, VERDICT_TEXT, VIDEO_FRAMES, verdictFor } from "../config/models";
-import type { Task } from "../api/client";
+import { useState } from "react";
+import { type AnalysisResult, type Task, getReceipt } from "../api/client";
+import { BANDS, MEDIA, VERDICT_TEXT, VIDEO_FRAMES, specForScore, verdictFor } from "../config/models";
+import { aggregationText } from "../lib/aggregation";
+import { AudioSaliencyPanel } from "./AudioSaliencyPanel";
+import { EvidencePanel } from "./EvidencePanel";
 import { HeatmapPanel } from "./HeatmapPanel";
 import { SegmentChart } from "./SegmentChart";
+import { Disclosure, Tag, VerdictBadge } from "./ui";
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -14,7 +18,8 @@ function detailRows(r: AnalysisResult): [string, string][] {
   }
   if (r.media_type === "audio") {
     if (typeof d.duration_s === "number") rows.push(["Duration", `${d.duration_s.toFixed(1)} s`]);
-    rows.push(["Windows scored", String(r.segments.length)]);
+    if (d.provider === "ZeroTrue") rows.push(["Provider", "ZeroTrue cloud"]);
+    else rows.push(["Windows scored", String(r.segments.length)]);
   }
   if (r.media_type === "video") {
     if (typeof d.frames_sampled === "number") rows.push(["Frames sampled", `${d.frames_sampled} / ${VIDEO_FRAMES}`]);
@@ -30,6 +35,7 @@ function detailRows(r: AnalysisResult): [string, string][] {
           : "No audio track found",
     ]);
   }
+  if (d.cached) rows.push(["Result", "Reused: identical file, same models"]);
   rows.push(["Analysis ID", r.analysis_id.slice(0, 12)]);
   return rows;
 }
@@ -43,9 +49,15 @@ function notes(r: AnalysisResult): string[] {
   if (r.media_type === "video" && typeof d.frames_with_face === "number" && typeof d.frames_sampled === "number") {
     if (d.frames_with_face < d.frames_sampled / 2) {
       out.push(
-        `Only ${d.frames_with_face} of ${d.frames_sampled} sampled frames showed a detectable face, so the visual score rests on few frames.`,
+        `Only ${d.frames_with_face} of ${d.frames_sampled} sampled frames showed a detectable face, so the visual score rests on few frames.`
       );
     }
+  }
+  if (d.models_agree === false) {
+    out.push("The checks disagree by more than 30 points, so the overall score rests on one of them. Compare the individual checks below.");
+  }
+  if (d.verdict_override) {
+    out.push(`The verdict was set by the ${String(d.verdict_override).replace("_", " ")} evidence, not by the model scores.`);
   }
   if (r.verdict === "uncertain") {
     out.push("The score sits in the uncertain band. Look for visual or audio artefacts yourself before drawing a conclusion.");
@@ -53,15 +65,51 @@ function notes(r: AnalysisResult): string[] {
   return out;
 }
 
+/** B4: the server-signed receipt as a JSON file; POST it to /api/v1/receipts/verify to check it. */
+function ReceiptButton({ analysisId }: { analysisId: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const download = async () => {
+    setState("busy");
+    try {
+      const receipt = await getReceipt(analysisId);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mad-eye-receipt-${analysisId.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setState("idle");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      setState("error");
+    }
+  };
+  return (
+    <>
+      <button type="button" className="mml-btn mml-btn--ghost mml-btn--sm" onClick={download} disabled={state === "busy"}>
+        {state === "busy" ? "Preparing…" : "Download signed receipt"}
+      </button>
+      {state === "error" && (
+        <span className="note" role="alert">
+          {message}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function ResultCard({
   result,
   fileName,
   file = null,
+  showSegmentChart = true,
 }: {
   result: AnalysisResult;
   fileName?: string;
   /** Original file, if still in this tab: lets the heatmaps sit over the real face. */
   file?: File | null;
+  showSegmentChart?: boolean;
 }) {
   const v = VERDICT_TEXT[result.verdict];
   const rows = detailRows(result);
@@ -74,28 +122,29 @@ export function ResultCard({
           Result · {MEDIA[result.media_type].label}
           {fileName ? ` · ${fileName}` : ""}
         </span>
-        <span className="label">Processed in {(result.processing_ms / 1000).toFixed(1)} s</span>
+        <span className="label mono">Processed in {(result.processing_ms / 1000).toFixed(1)} s</span>
       </header>
 
       <div className="result__hero">
-        <div className="result__verdict">
-          <span className={`verdict-chip v-${result.verdict}`}>
-            <span className="vmark" aria-hidden="true" />
-            {v.short}
-          </span>
+        <div>
+          <VerdictBadge band={result.verdict} label={v.short} />
           <h3 id="result-title" className="result__title">
             {v.title}
           </h3>
-          {extra.map((n) => (
-            <p className="note" key={n}>
-              {n}
-            </p>
-          ))}
+          {extra.length > 0 && (
+            <div className="result__notes">
+              {extra.map((n) => (
+                <p className="note" key={n}>
+                  {n}
+                </p>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="result__prob">
           <span className="label">Estimated probability of manipulation</span>
-          <div className="big-num">
+          <div className="big-num mono">
             {Math.round(result.fake_probability * 100)}
             <small>%</small>
           </div>
@@ -122,47 +171,55 @@ export function ResultCard({
         </div>
       </div>
 
-      <div className="result__block" style={{ paddingBottom: 0, borderBottom: 0 }}>
-        <span className="label">Individual checks · overall = highest score</span>
+      <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
+        <span className="label">Individual checks · {aggregationText(result.details?.aggregation).short}</span>
       </div>
       <ul className="checks">
         {result.scores.map((s) => {
-          const key = TASK_TO_MODEL[s.task as Task];
-          const spec = key ? MODELS[key] : undefined;
+          const spec = specForScore(s.task as Task, s.model);
           const sv = verdictFor(s.fake_probability);
           return (
             <li className="check" key={`${s.task}-${s.model}`}>
               <div>
                 <div className="check__name">{spec?.checkName ?? s.task}</div>
                 <div className="check__model">
-                  <span>{s.model}</span>
-                  {spec && <span className={`tag ${spec.family === "CNN" ? "tag--cnn" : ""}`}>{spec.architecture}</span>}
+                  <span className="mono">{s.model}</span>
+                  {spec && result.details?.provider !== "ZeroTrue" && <Tag>{spec.architecture}</Tag>}
                 </div>
               </div>
               <div className="mini-bar" aria-hidden="true">
                 <div className={`v-${sv}`} style={{ width: pct(s.fake_probability) }} />
               </div>
               <div className="check__pct">
-                <span className="sr-only">{VERDICT_TEXT[sv].short}: </span>
-                {pct(s.fake_probability)}
+                <VerdictBadge band={sv} label={VERDICT_TEXT[sv].short} />
+                <span>{pct(s.fake_probability)}</span>
               </div>
             </li>
           );
         })}
       </ul>
 
-      <div className="result__grid">
-        {result.segments.length > 1 && (
-          <div className="result__block">
-            <span className="label">
-              Over time · {result.media_type === "audio" ? "4 s windows" : "sampled frames with a face"}
-            </span>
-            <SegmentChart segments={result.segments} mediaType={result.media_type} />
-          </div>
-        )}
-        <div className="result__block" style={result.segments.length > 1 ? undefined : { gridColumn: "1 / -1" }}>
-          <span className="label">Details</span>
-          <dl className="kv">
+      {showSegmentChart && result.segments.length > 1 && (
+        <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
+          <span className="label">
+            Over time · {result.media_type === "audio" ? "4 s windows" : "sampled frames with a face"}
+          </span>
+          <SegmentChart segments={result.segments} mediaType={result.media_type} />
+        </div>
+      )}
+
+      <EvidencePanel result={result} />
+
+      {result.explanation_available && result.media_type !== "audio" && (
+        <HeatmapPanel key={result.analysis_id} result={result} file={file} />
+      )}
+      {result.explanation_available && result.media_type === "audio" && result.details?.provider !== "ZeroTrue" && (
+        <AudioSaliencyPanel analysisId={result.analysis_id} />
+      )}
+
+      <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)", paddingBlock: 14 }}>
+        <Disclosure summary="Technical run details" meta={`ID ${result.analysis_id.slice(0, 8)}`}>
+          <dl className="kv" style={{ marginTop: 4 }}>
             {rows.map(([k, val]) => (
               <div key={k} style={{ display: "contents" }}>
                 <dt>{k}</dt>
@@ -170,19 +227,18 @@ export function ResultCard({
               </div>
             ))}
           </dl>
-        </div>
+        </Disclosure>
       </div>
 
-      {result.explanation_available && <HeatmapPanel result={result} file={file} />}
-
       <p className="disclaimer">
-        <strong>Read this</strong>
+        <strong>Analysis disclaimer:</strong>
         {result.disclaimer}
       </p>
 
       <footer className="result__foot">
         <span className="label">Scores are model confidence, not calibrated probability</span>
-        <a className="link-btn" href="#limitations">
+        {result.details?.provider !== "ZeroTrue" && <ReceiptButton analysisId={result.analysis_id} />}
+        <a className="mml-btn mml-btn--ghost mml-btn--sm" href="#limitations">
           Known limitations
         </a>
       </footer>

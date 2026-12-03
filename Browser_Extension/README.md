@@ -103,23 +103,30 @@ The video adapter uses BitMind's documented `POST /oracle/v1/34/detect-video` en
 
 Official API reference: https://docs.bitmind.ai/api-reference
 
-## Configuring a Custom REST API
+### Video evidence reports
 
-1. Open the extension popup and select **Manage provider settings**.
-2. Enter a provider display name and absolute POST endpoint URL.
-3. Select authentication: Bearer token, API key in a custom header, or no authentication.
+The Video tab shows the evidence scope returned by the selected adapter: a whole-video summary, timestamped backend segments, captured-frame results, a submitted still image, or an unverified provider breakdown. Missing frame results remain **No result**. An unknown scope or provider row index is never treated as a video timestamp.
+
+Uploaded browser-supported videos retain a local preview. Matching captured-frame positions can seek that preview; cached results and evidence from another input cannot. Backend segments retain both start and end positions. Up to 500 evidence rows are displayed and exported, with an explicit truncation notice for larger responses.
+
+**Download report (JSON)** exports validated result fields and evidence only. It excludes the input URL, filename, media bytes, analysis identifiers, credentials and arbitrary provider text. Changing input/provider or clearing a pending scan invalidates its report; replacing or closing the preview releases its object URL.
+
+## Configuring Multi-Model Custom REST Profiles (Image, Audio & Video)
+
+1. Open the extension popup or side panel and select **Manage provider settings** (**Settings → Providers**, Section 4).
+2. Choose a modality (**Image**, **Audio**, or **Video**), enter a provider name, display name, optional Model ID, and absolute POST endpoint URL (HTTPS for remote hosts; HTTP allowed only for `localhost` / `127.0.0.1` / `[::1]`). Multiple profiles with identical display names or shared endpoints with distinct `modelId` values are supported.
+3. Select authentication: Bearer token, API key in a custom header, or no authentication. Do not pass API keys or tokens in URL query parameters.
 4. Add optional non-reserved headers as a JSON object.
-5. Select how the image is sent:
-   - **JSON image URL** – sends the public image URL as a JSON field. This is the lightest option and does not require the extension to download image bytes.
-   - **JSON Base64 data URI** – downloads the image bytes and sends a Base64 data URI in JSON.
-   - **Multipart file upload** – downloads the image bytes and sends them as a multipart file field.
-   - **Raw image bytes** – sends the image bytes as the request body and sets the image content type.
-6. Configure the image field name and optional model ID/field or model header.
-7. Map the response fields using dot paths. Numeric array indexes are supported (for example, `predictions.0.label`).
-8. Define the labels that mean AI-generated and not AI-generated for label-based responses.
-9. Select **Save custom provider** and approve the exact API origin permission requested by Chrome.
-10. Select **Test saved provider**. In JSON image URL mode, the test sends a public sample image URL; in Base64, multipart, and raw-byte modes, it sends a small bundled sample image.
-11. Return to the popup and select **Custom REST API** as the active provider.
+5. Configure request formatting per modality:
+   - **Image**: `url_json`, `base64_json`, `multipart`, or `binary`.
+   - **Audio**: `multipart` (WAV upload), `base64_json`, or `binary` (`audio/wav`).
+   - **Video**: `url_json`, `base64_json`, `multipart`, or `binary`, plus an explicit **Video Execution Mode**:
+     - **Direct Video Upload / URL Only**: sends the uploaded video file or public URL directly without substituting sampled frames.
+     - **Extracted Frames**: extracts keyframe images and sends each frame with its timestamp.
+     - **Auto**: uses whole-video upload when supported or falls back to captured frames.
+6. Map response fields (`isAIPath`, `labelPath`, `confidencePath`, optional `similarityPath`, `explanationPath`, `modelPath`) using dot paths (e.g. `predictions.0.label`) and comma-separated `aiLabels` / `realLabels`.
+7. Save the profile (approving Chrome's exact host permission for that API origin) and click **Test** to verify connectivity with a lightweight modality-appropriate probe.
+8. Select any enabled custom profile directly from the active **Image Provider**, **Audio Provider**, or **Video Provider** dropdowns in the popup and side panel, or toggle/delete saved profiles at any time.
 
 ### Supported request formats
 
@@ -229,6 +236,16 @@ node --test tests/provider-engine.test.cjs
 ```
 
 The tests cover response mapping, confidence normalization, inconclusive results, endpoint validation, authentication requirements and request configuration validation. They do not replace live integration tests against a real provider account.
+
+Run the service-worker, video report, DOM interaction and video-pane state regression suites from this directory:
+
+```bash
+npm --prefix backend test
+```
+
+These offline tests include single-frame fallback and whole-video adapter scope, malformed positions, segment boundaries, redacted export, seek controls, interrupted preparation, late responses, download failures and object URL cleanup. On Node 20.17, the separate CommonJS provider-engine command above needs `--experimental-require-module`.
+
+For browser verification, reload the unpacked extension, open **Video**, and check a short MP4/WebM upload, a still image and a public media URL. Confirm a matching frame seeks the local preview, a cached scan has no seek buttons, missing frames are labelled **No result**, and downloaded JSON contains no source URL or filename. Change input/provider and clear while a scan is pending; the old response must not replace the current view. Check keyboard focus and the evidence table at a 320px panel width. Live detector checks require a configured provider account.
 
 No npm install or build process is required. Reload the unpacked extension in Chrome after source changes.
 

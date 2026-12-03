@@ -29,7 +29,7 @@
   let imageReadinessState = "unverified";
   let videoReadinessState = "unverified";
   let imageScanEnabled = false;
-  let videoScanEnabled = true;
+  let videoScanEnabled = false;
   let enabled = false;
   let scanGeneration = 0;
   let intersectionObserver = null;
@@ -52,6 +52,8 @@
   const videoJobsBySource = new Map();
   let states = new WeakMap();
   let videoStates = new WeakMap();
+  let videoJobIdCounter = 0;
+  let videoElementGenerations = new WeakMap();
   const overlays = new Map();
   const videoOverlays = new Map();
 
@@ -683,37 +685,61 @@
     }
 
     const current = videoStates.get(video);
-    if (current && ["queued", "running", "done"].includes(current.status)) {
-      if (current.source === source) return;
-      if (current.status === "running") return;
+    if (current) {
+      if (current.source === source) {
+        if (["queued", "running", "done"].includes(current.status)) return;
+      } else {
+        // Source has changed: detach video from the previous job's targets
+        const oldJob = videoJobsBySource.get(current.source);
+        if (oldJob) {
+          oldJob.targets.delete(video);
+        }
+      }
     }
+
+    const nextGen = (videoElementGenerations.get(video) || 0) + 1;
+    videoElementGenerations.set(video, nextGen);
 
     let job = videoJobsBySource.get(source);
     if (job) {
       job.targets.add(video);
-      videoStates.set(video, { source, status: job.status });
+      videoStates.set(video, { source, status: job.status, gen: nextGen, jobId: job.id });
       if (job.status === "queued") setVideoBadge(video, "queued", "Queued", "Waiting for video detection slot.");
       else if (job.status === "running") setVideoBadge(video, "loading", "Checking Video", "Analyzing video for deepfake artifacts.");
-      else if (job.result) applyVideoResult(video, source, job.result);
+      else if (job.result) applyVideoResult(video, source, job.result, nextGen, job);
       return;
     }
 
-    job = { source, targets: new Set([video]), status: "queued", result: null };
+    job = {
+      id: ++videoJobIdCounter,
+      source,
+      targets: new Set([video]),
+      status: "queued",
+      result: null,
+      provider: activeVideoProviderName,
+      providerVersion: activeProviderVersion,
+      scanGen: scanGeneration
+    };
     videoJobsBySource.set(source, job);
     videoQueue.push(job);
-    videoStates.set(video, { source, status: "queued" });
+    videoStates.set(video, { source, status: "queued", gen: nextGen, jobId: job.id });
     setVideoBadge(video, "queued", "Queued", "Waiting for video detection slot.");
     pumpVideoQueue();
   }
 
-  function applyVideoResult(video, source, result) {
-    if (!enabled || !videoScanEnabled || !video.isConnected) return;
+  function applyVideoResult(video, source, result, expectedGen, job) {
+    if (!enabled || !videoScanEnabled || !video?.isConnected) return;
+    if (videoSourceOf(video) !== source) return; // Stale source! Discard.
+    const currentGen = videoElementGenerations.get(video);
+    if (expectedGen !== undefined && currentGen !== expectedGen) return; // Stale generation! Discard.
+    if (job && (job.provider !== activeVideoProviderName || job.scanGen !== scanGeneration)) return; // Provider changed or scanner reset.
+
     const check = videoCheck(video);
     if (!check.ok) { removeVideoBadge(video); return; }
     if (!result?.ok) {
       const message = result?.error || "Video detection failed.";
       setVideoBadge(video, "error", "Error", message);
-      videoStates.set(video, { source, status: "error", error: message });
+      videoStates.set(video, { source, status: "error", error: message, gen: currentGen });
       return;
     }
     const data = result.data;
@@ -730,17 +756,18 @@
     } else {
       setVideoBadge(video, "uncertain", `INCONCLUSIVE`, "Video verdict inconclusive. Open side panel for details.");
     }
-    videoStates.set(video, { source, status: "done", result: data });
+    videoStates.set(video, { source, status: "done", result: data, gen: currentGen });
   }
 
   async function processVideoJob(job) {
     const generation = scanGeneration;
-    const targets = [...job.targets].filter(v => v.isConnected && videoCheck(v).ok);
-    if (!enabled || !videoScanEnabled || !targets.length) {
+    const providerAtStart = activeVideoProviderName;
+    const targets = [...job.targets].filter(v => v.isConnected && videoSourceOf(v) === job.source && videoCheck(v).ok);
+    if (!enabled || !videoScanEnabled || !targets.length || generation !== job.scanGen || providerAtStart !== job.provider) {
       for (const v of job.targets) {
         const s = videoStates.get(v);
         if (s?.source === job.source && s.status === "queued") videoStates.delete(v);
-        removeVideoBadge(v);
+        if (videoSourceOf(v) === job.source) removeVideoBadge(v);
       }
       videoJobsBySource.delete(job.source);
       return;
@@ -748,7 +775,8 @@
 
     job.status = "running";
     for (const v of targets) {
-      videoStates.set(v, { source: job.source, status: "running" });
+      const currentGen = videoElementGenerations.get(v);
+      videoStates.set(v, { source: job.source, status: "running", gen: currentGen, jobId: job.id });
       setVideoBadge(v, "loading", "Checking Video", "Analyzing video for deepfake artifacts.");
     }
 
@@ -760,7 +788,7 @@
         videoUrl: job.source.startsWith("http") ? job.source : location.href,
         frames,
         scanType: "auto_scan",
-        provider: activeVideoProviderName
+        provider: job.provider
       };
 
       const result = await chrome.runtime.sendMessage({ type: "SCAN_VIDEO", payload });
@@ -768,16 +796,27 @@
 
       job.result = result;
       job.status = "done";
-      if (enabled && generation === scanGeneration) {
-        for (const v of job.targets) applyVideoResult(v, job.source, result);
+      if (enabled && generation === scanGeneration && activeVideoProviderName === job.provider) {
+        for (const v of [...job.targets]) {
+          if (!v.isConnected || videoSourceOf(v) !== job.source) continue;
+          const vGen = videoElementGenerations.get(v);
+          const vState = videoStates.get(v);
+          if (vState?.jobId === job.id) {
+            applyVideoResult(v, job.source, result, vGen, job);
+          }
+        }
       }
     } catch (err) {
       const msg = err?.message || "Unknown video detection error.";
-      if (enabled && generation === scanGeneration) {
-        for (const v of job.targets) {
-          if (!v.isConnected) continue;
-          setVideoBadge(v, "error", "Error", msg);
-          videoStates.set(v, { source: job.source, status: "error", error: msg });
+      if (enabled && generation === scanGeneration && activeVideoProviderName === job.provider) {
+        for (const v of [...job.targets]) {
+          if (!v.isConnected || videoSourceOf(v) !== job.source) continue;
+          const vGen = videoElementGenerations.get(v);
+          const vState = videoStates.get(v);
+          if (vState?.jobId === job.id) {
+            setVideoBadge(v, "error", "Error", msg);
+            videoStates.set(v, { source: job.source, status: "error", error: msg, gen: vGen });
+          }
         }
       }
     } finally {
@@ -1214,6 +1253,7 @@
     observedVideos = new WeakSet();
     states = new WeakMap();
     videoStates = new WeakMap();
+    videoElementGenerations = new WeakMap();
     queue.length = 0; jobsByUrl.clear();
     videoQueue.length = 0; videoJobsBySource.clear();
     removeEventListener('scroll', schedulePositionUpdate, true);
@@ -1238,6 +1278,7 @@
     observedVideos = new WeakSet();
     states = new WeakMap();
     videoStates = new WeakMap();
+    videoElementGenerations = new WeakMap();
     for (const badge of overlays.values()) badge.remove();
     overlays.clear();
     for (const badge of videoOverlays.values()) badge.remove();
@@ -1266,7 +1307,7 @@
     const prevVideoScan = videoScanEnabled;
 
     imageScanEnabled = Boolean(settings.scanEnabled);
-    videoScanEnabled = settings.videoScanEnabled !== false;
+    videoScanEnabled = Boolean(settings.videoScanEnabled);
 
     const imageScanChanged = prevImageScan !== imageScanEnabled;
     const videoScanChanged = prevVideoScan !== videoScanEnabled;
@@ -1298,6 +1339,7 @@
       for (const badge of videoOverlays.values()) badge.remove();
       videoOverlays.clear();
       videoStates = new WeakMap();
+      videoElementGenerations = new WeakMap();
       if (typeof document !== 'undefined' && document.querySelectorAll) {
         document.querySelectorAll('.ds-video-badge').forEach(b => b.remove());
       }
@@ -1350,6 +1392,7 @@
       for (const badge of videoOverlays.values()) badge.remove();
       videoOverlays.clear();
       videoStates = new WeakMap();
+      videoElementGenerations = new WeakMap();
       if (typeof document !== 'undefined' && document.querySelectorAll) {
         document.querySelectorAll('.ds-video-badge').forEach(b => b.remove());
       }

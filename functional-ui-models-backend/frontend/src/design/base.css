@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Mad-Eye Moody Lens — Foundation Base Helpers
+   Additive presentation primitives compatible with gradual page migration.
+   ========================================================================== */
+
+.mml-container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.mml-section {
+  padding-block: var(--section-py);
+}
+
+.mml-section--dark {
+  background-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.mml-heading-hero {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.5rem, 5.4vw, 5.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.mml-heading-section {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.875rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.mml-heading-utility {
+  margin: 0;
+  max-width: 24ch;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2rem, 4.1vw, 4.125rem);
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+}
+
+.mml-lede {
+  margin: 0;
+  max-width: 58ch;
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 1.15vw, 1.125rem);
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.mml-lede strong,
+.mml-lede .mml-lede-emphasis {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.mml-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mml-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mml-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 200;
+  padding: 12px 20px;
+  background: var(--blue);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mml-skip-link:focus {
+  left: 16px;
+  top: 16px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .mml-reveal,
+  .mml-row,
+  .mml-btn,
+  .mml-word-swap {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}

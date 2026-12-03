@@ -21,12 +21,6 @@
   let lastAlertTime = 0;
   let currentOverlay = null;
 
-  // Link the CSS
-  const link = document.createElement("link");
-  link.rel  = "stylesheet";
-  link.href = chrome.runtime.getURL("frontend/audio/audio-alert.css");
-  document.head.appendChild(link);
-
   // ---------------------------------------------------------------------------
   // Listen for inference results forwarded by background.js
   // ---------------------------------------------------------------------------
@@ -55,13 +49,15 @@
     if (now - lastAlertTime < COOLDOWN_MS) return; // respect cooldown
     lastAlertTime = now;
 
+    const fmtPct = val => (typeof val === "number" && Number.isFinite(val)) ? `${(val * 100).toFixed(1)}%` : "Unavailable";
+
     showOverlay({
       category,
-      p_spoof:    (p_spoof * 100).toFixed(1),
-      p_bonafide: (p_bonafide * 100).toFixed(1),
-      ema_spoof:  ema_spoof != null ? (ema_spoof * 100).toFixed(1) : (p_spoof * 100).toFixed(1),
-      cm_score:   cm_score?.toFixed(4) ?? "N/A",
-      latency_ms: latency_ms?.toFixed(0) ?? "?",
+      p_spoof:    fmtPct(p_spoof),
+      p_bonafide: fmtPct(p_bonafide),
+      ema_spoof:  fmtPct(ema_spoof ?? p_spoof),
+      cm_score:   typeof cm_score === "number" && Number.isFinite(cm_score) ? cm_score.toFixed(4) : "N/A",
+      latency_ms: typeof latency_ms === "number" && Number.isFinite(latency_ms) ? latency_ms.toFixed(0) : "?",
       model_name: model_name ?? "SSL Anti-Spoofing",
       verdict:    verdict ?? category,
       reason:          alertReason || "Multi-window temporal threshold exceeded",
@@ -81,43 +77,93 @@
     el.setAttribute("role", "alertdialog");
     el.setAttribute("aria-live", "assertive");
 
-    const intervalRow = data.timestamp_range
-      ? `<tr><td>Speech interval</td><td><strong>${data.timestamp_range}</strong></td></tr>`
-      : "";
+    // Header
+    const header = document.createElement("div");
+    header.className = "madeye-alert-header";
 
-    el.innerHTML = `
-      <div class="madeye-alert-header">
-        <span class="madeye-alert-icon">${isSuspicious ? "⚠️" : "⚡"}</span>
-        <strong>${isSuspicious ? "POSSIBLE AUDIO DEEPFAKE DETECTED" : "UNCERTAIN AUDIO SIGNAL"}</strong>
-        <button class="madeye-alert-close" aria-label="Dismiss alert">✕</button>
-      </div>
-      <div class="madeye-alert-body">
-        <p><strong>Warning:</strong> ${data.reason}</p>
-        <table class="madeye-alert-table">
-          <tr><td>Detection category</td><td>${data.category.replace(/_/g, " ")}</td></tr>
-          ${intervalRow}
-          <tr><td>Smoothed Risk (EMA)</td><td>${data.ema_spoof}%</td></tr>
-          <tr><td>Current P(Synthetic)</td><td>${data.p_spoof}%</td></tr>
-          <tr><td>Model</td><td>${data.model_name}</td></tr>
-          <tr><td>CM Score</td><td>${data.cm_score}</td></tr>
-          <tr><td>Inference time</td><td>${data.latency_ms} ms</td></tr>
-          <tr><td>Detected at</td><td>${data.timestamp}</td></tr>
-        </table>
-        <p class="madeye-alert-note">
-          <em>Recommendation: Verify caller identity and critical instructions via an out-of-band communication channel.</em>
-        </p>
-      </div>
-      <div class="madeye-alert-footer">
-        <button class="madeye-btn-report">VIEW REPORT</button>
-        <button class="madeye-btn-dismiss">DISMISS</button>
-      </div>`;
+    const icon = document.createElement("span");
+    icon.className = "madeye-alert-icon";
+    icon.textContent = isSuspicious ? "!" : "?";
+
+    const title = document.createElement("strong");
+    title.textContent = isSuspicious ? "POSSIBLE AUDIO DEEPFAKE DETECTED" : "UNCERTAIN AUDIO SIGNAL";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "madeye-alert-close";
+    closeBtn.setAttribute("aria-label", "Dismiss alert");
+    closeBtn.textContent = "✕";
+
+    header.append(icon, title, closeBtn);
+
+    // Body
+    const body = document.createElement("div");
+    body.className = "madeye-alert-body";
+
+    const warningP = document.createElement("p");
+    const warningLabel = document.createElement("strong");
+    warningLabel.textContent = "Warning: ";
+    warningP.append(warningLabel, document.createTextNode(String(data.reason || "")));
+
+    const table = document.createElement("table");
+    table.className = "madeye-alert-table";
+
+    function appendRow(label, value, strongValue = false) {
+      const tr = document.createElement("tr");
+      const tdLabel = document.createElement("td");
+      tdLabel.textContent = label;
+      const tdVal = document.createElement("td");
+      if (strongValue) {
+        const strong = document.createElement("strong");
+        strong.textContent = String(value);
+        tdVal.append(strong);
+      } else {
+        tdVal.textContent = String(value);
+      }
+      tr.append(tdLabel, tdVal);
+      table.append(tr);
+    }
+
+    appendRow("Detection category", String(data.category || "").replace(/_/g, " "));
+    if (data.timestamp_range) {
+      appendRow("Speech interval", data.timestamp_range, true);
+    }
+    appendRow("Smoothed Risk (EMA)", String(data.ema_spoof || "Unavailable"));
+    appendRow("Current P(Synthetic)", String(data.p_spoof || "Unavailable"));
+    appendRow("Model", data.model_name || "SSL Anti-Spoofing");
+    appendRow("CM Score", String(data.cm_score ?? "N/A"));
+    appendRow("Inference time", `${data.latency_ms ?? "?"} ms`);
+    appendRow("Detected at", String(data.timestamp || ""));
+
+    const noteP = document.createElement("p");
+    noteP.className = "madeye-alert-note";
+    const noteEm = document.createElement("em");
+    noteEm.textContent = "Recommendation: Verify caller identity and critical instructions via an out-of-band communication channel.";
+    noteP.append(noteEm);
+
+    body.append(warningP, table, noteP);
+
+    // Footer
+    const footer = document.createElement("div");
+    footer.className = "madeye-alert-footer";
+
+    const reportBtn = document.createElement("button");
+    reportBtn.className = "madeye-btn-report";
+    reportBtn.textContent = "VIEW REPORT";
+
+    const dismissBtn = document.createElement("button");
+    dismissBtn.className = "madeye-btn-dismiss";
+    dismissBtn.textContent = "DISMISS";
+
+    footer.append(reportBtn, dismissBtn);
+
+    el.append(header, body, footer);
 
     document.body.appendChild(el);
     currentOverlay = el;
 
-    el.querySelector(".madeye-alert-close").onclick  = removeOverlay;
-    el.querySelector(".madeye-btn-dismiss").onclick  = removeOverlay;
-    el.querySelector(".madeye-btn-report").onclick   = () => {
+    closeBtn.onclick = removeOverlay;
+    dismissBtn.onclick = removeOverlay;
+    reportBtn.onclick = () => {
       chrome.runtime.sendMessage({ type: "OPEN_AUDIO_REPORT" });
       removeOverlay();
     };

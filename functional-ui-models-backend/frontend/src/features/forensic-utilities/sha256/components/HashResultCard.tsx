@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CloseIcon, CopyIcon } from "../../../../components/Icons";
 import { HashedFile } from "../types/sha256.types";
 import { formatBytes, getFileExtension } from "../utils/file-format";
 
@@ -48,7 +49,7 @@ export function HashResultCard({ item, onRemove, onHashSingle, disabled }: HashR
           {item.status === "idle" && (
             <button
               type="button"
-              className="bonsai-btn-secondary sha256-btn-sm"
+              className="mml-btn mml-btn--secondary mml-btn--sm"
               onClick={() => onHashSingle(item.id)}
               disabled={disabled}
             >
@@ -68,7 +69,7 @@ export function HashResultCard({ item, onRemove, onHashSingle, disabled }: HashR
             title="Remove file from list"
             aria-label={`Remove ${item.file.name}`}
           >
-            ✕
+            <CloseIcon width={14} height={14} />
           </button>
         </div>
       </div>
@@ -88,8 +89,8 @@ export function HashResultCard({ item, onRemove, onHashSingle, disabled }: HashR
       )}
 
       {item.status === "error" && (
-        <div className="sha256-error-badge">
-          ⚠️ {item.error || "Failed to generate SHA-256 hash."}
+        <div className="sha256-error-badge" role="alert">
+          {item.error || "Failed to generate SHA-256 hash."}
         </div>
       )}
 
@@ -98,11 +99,12 @@ export function HashResultCard({ item, onRemove, onHashSingle, disabled }: HashR
           <code className="sha256-hash-code">{item.hash}</code>
           <button
             type="button"
-            className="bonsai-btn-secondary sha256-copy-btn"
+            className="mml-btn mml-btn--ghost mml-btn--sm sha256-copy-btn"
             onClick={handleCopy}
             title="Copy full 64-character SHA-256 digest"
           >
-            {copied ? "✓ Copied" : "Copy"}
+            <CopyIcon width={14} height={14} />
+            <span>{copied ? "Copied" : "Copy digest"}</span>
           </button>
         </div>
       )}

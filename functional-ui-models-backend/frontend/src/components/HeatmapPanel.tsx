@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { AnalysisResult, Explanation, FaceHeatmap, getExplanation } from "../api/client";
+import {
+  AnalysisResult,
+  ExplainMethod,
+  ExplainTarget,
+  Explanation,
+  ExplanationRef,
+  FaceHeatmap,
+  MethodName,
+  getExplanation,
+} from "../api/client";
 import { MODELS } from "../config/models";
 
 /**
- * Grad-CAM heatmaps from the EfficientNet-B0 face model (Sprint 3).
+ * Class-activation heatmaps (B1): the EfficientNet-B0 face model on each face, or the Swin
+ * image model over the whole image, with Grad-CAM, Grad-CAM++ or Eigen-CAM. The pickers list
+ * only the (target, method) pairs the server stored for this analysis (`available`).
  *
  * The server returns attention maps and face boxes only — it never keeps or
  * sends image pixels. When the user's own file is still in this browser tab,
@@ -12,8 +23,8 @@ import { MODELS } from "../config/models";
  * gone, so the map is drawn on its own.
  */
 
-// Muted brick from the design system (--fake); alpha carries the intensity.
-const TINT: [number, number, number] = [155, 68, 52];
+// Muted crimson from the design system (--fake); alpha carries the intensity.
+const TINT: [number, number, number] = [163, 58, 42];
 const SIZE = 224;
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -92,7 +103,7 @@ async function composeTiles(items: FaceHeatmap[], file: File | null, mediaType: 
       canvas.width = SIZE;
       canvas.height = SIZE;
       const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#f7f6f2";
+      ctx.fillStyle = "#f4f4f1";
       ctx.fillRect(0, 0, SIZE, SIZE);
 
       let drawn = false;
@@ -122,20 +133,43 @@ interface Props {
   file: File | null;
 }
 
+const METHOD_LABEL: Record<ExplainMethod, string> = {
+  gradcam: "Grad-CAM",
+  gradcampp: "Grad-CAM++",
+  eigencam: "Eigen-CAM",
+  scorecam: "Score-CAM",
+};
+const METHOD_FROM_NAME: Record<MethodName, ExplainMethod> = {
+  "grad-cam": "gradcam",
+  "grad-cam++": "gradcampp",
+  "eigen-cam": "eigencam",
+  "score-cam": "scorecam",
+};
+const TARGET_LABEL: Record<ExplainTarget, string> = { face: "Face model", image: "Whole-image model" };
+
+/** Keyed by analysis id in ResultCard, so a new result starts with fresh picker state. */
 export function HeatmapPanel({ result, file }: Props) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [message, setMessage] = useState("");
+  const [choice, setChoice] = useState<Partial<ExplanationRef>>({});
+  const [shown, setShown] = useState<ExplanationRef>({ target: "face", method: "gradcam" });
+  const [available, setAvailable] = useState<ExplanationRef[]>([]);
   const run = useRef(0);
 
   useEffect(() => {
     const id = ++run.current;
     setState("loading");
     setTiles([]);
-    getExplanation(result.analysis_id)
-      .then((ex: Explanation) => composeTiles(ex.items, file, result.media_type))
-      .then((t) => {
+    getExplanation(result.analysis_id, choice)
+      .then(async (ex: Explanation) => {
+        const t = await composeTiles(ex.items, file, result.media_type);
+        return { ex, t };
+      })
+      .then(({ ex, t }) => {
         if (run.current !== id) return;
+        setShown({ target: ex.target ?? "face", method: METHOD_FROM_NAME[ex.method] ?? "gradcam" });
+        if (ex.available?.length) setAvailable(ex.available);
         setTiles(t);
         setState("ready");
       })
@@ -144,18 +178,67 @@ export function HeatmapPanel({ result, file }: Props) {
         setMessage(e instanceof Error ? e.message : String(e));
         setState("error");
       });
-  }, [result.analysis_id, result.media_type, file]);
+  }, [result.analysis_id, result.media_type, file, choice]);
 
   const onlyMaps = tiles.length > 0 && tiles.every((t) => !t.withSource);
+  const lowFaith = tiles.some((t) => t.item.faithfulness?.applicable && t.item.faithfulness.low);
+  const targets = [...new Set(available.map((a) => a.target))];
+  const methods = available.filter((a) => a.target === shown.target).map((a) => a.method);
+  const pick = (next: Partial<ExplanationRef>) => {
+    const target = next.target ?? shown.target;
+    const wanted = next.method ?? shown.method;
+    const ok = available.some((a) => a.target === target && a.method === wanted);
+    setChoice({ target, method: ok ? wanted : available.find((a) => a.target === target)?.method });
+  };
+  const arch = MODELS[shown.target === "image" ? "image" : "face"].architecture;
 
   return (
     <section className="heatmaps" aria-labelledby={`hm-${result.analysis_id}`}>
       <div className="heatmaps__head">
         <span className="label" id={`hm-${result.analysis_id}`}>
-          Where the face model looked · Grad-CAM
+          Where the {shown.target === "image" ? "image" : "face"} model looked · {METHOD_LABEL[shown.method]}
         </span>
-        <span className="label">{MODELS.face.architecture}</span>
+        <span className="label">{arch}</span>
       </div>
+
+      {(targets.length > 1 || methods.length > 1) && (
+        <div className="heatmaps__controls">
+          {targets.length > 1 && (
+            <label className="label">
+              Model
+              <select
+                className="form-input"
+                value={shown.target}
+                disabled={state === "loading"}
+                onChange={(e) => pick({ target: e.target.value as ExplainTarget })}
+              >
+                {targets.map((t) => (
+                  <option key={t} value={t}>
+                    {TARGET_LABEL[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {methods.length > 1 && (
+            <label className="label">
+              Method
+              <select
+                className="form-input"
+                value={shown.method}
+                disabled={state === "loading"}
+                onChange={(e) => pick({ method: e.target.value as ExplainMethod })}
+              >
+                {methods.map((m) => (
+                  <option key={m} value={m}>
+                    {METHOD_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       {state === "loading" && <p className="note">Loading heatmaps…</p>}
       {state === "error" && (
@@ -174,11 +257,15 @@ export function HeatmapPanel({ result, file }: Props) {
                     src={dataUrl}
                     width={SIZE}
                     height={SIZE}
-                    alt={`Attention map for ${item.source === "frame" ? `the face at ${item.time_s?.toFixed(1)} seconds` : `face ${item.face_index + 1}`}, face score ${pct(item.fake_probability)}`}
+                    alt={`Attention map for ${item.source === "frame" ? `the face at ${item.time_s?.toFixed(1)} seconds` : shown.target === "image" ? "the whole image" : `face ${item.face_index + 1}`}, score ${pct(item.fake_probability)}`}
                   />
                   <figcaption>
                     <span>
-                      {item.source === "frame" ? `Frame ${item.time_s?.toFixed(1)} s` : `Face ${item.face_index + 1}`}
+                      {item.source === "frame"
+                        ? `Frame ${item.time_s?.toFixed(1)} s`
+                        : shown.target === "image"
+                          ? "Whole image"
+                          : `Face ${item.face_index + 1}`}
                     </span>
                     <span>{pct(item.fake_probability)}</span>
                   </figcaption>
@@ -186,10 +273,16 @@ export function HeatmapPanel({ result, file }: Props) {
               </li>
             ))}
           </ul>
+          {lowFaith && (
+            <p className="note" role="note">
+              <strong>Low faithfulness:</strong> hiding the highlighted area lowered the score no more than hiding random
+              pixels, so this map may not show what the model really used.
+            </p>
+          )}
           <p className="note">
-            Shaded areas pushed the face model towards “manipulated”; darker means stronger.
-            {onlyMaps && " The original file is not kept, so only the attention map is shown."} Grad-CAM shows
-            where the model looked, not proof of what was edited.
+            <strong>Shaded regions pushed the model toward &ldquo;manipulated&rdquo;;</strong> darker means stronger.
+            {onlyMaps && " The original file is not kept, so only the attention map is shown."} Attention maps show
+            where the model looked, not proof of editing.
           </p>
         </>
       )}

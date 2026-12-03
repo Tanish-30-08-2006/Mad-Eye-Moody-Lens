@@ -1,0 +1,202 @@
+subsystem,component,test,outcome,seconds
+Backend,"API, contract and errors",backend/tests/test_api.py::test_audio_rejects_image_bytes,passed,0.016
+Backend,"API, contract and errors",backend/tests/test_api.py::test_audio_windows,passed,0.600
+Backend,"API, contract and errors",backend/tests/test_api.py::test_cancel_queued_job,passed,0.027
+Backend,"API, contract and errors",backend/tests/test_api.py::test_docs_available_outside_production[/docs],passed,0.008
+Backend,"API, contract and errors",backend/tests/test_api.py::test_docs_available_outside_production[/openapi.json],passed,0.348
+Backend,"API, contract and errors",backend/tests/test_api.py::test_health_and_headers,passed,0.009
+Backend,"API, contract and errors",backend/tests/test_api.py::test_image_result_and_explanation,passed,0.251
+Backend,"API, contract and errors",backend/tests/test_api.py::test_image_without_face_has_no_explanation,passed,0.097
+Backend,"API, contract and errors",backend/tests/test_api.py::test_models_contract,passed,0.011
+Backend,"API, contract and errors",backend/tests/test_api.py::test_queue_full,passed,0.010
+Backend,"API, contract and errors",backend/tests/test_api.py::test_rate_limit,passed,0.201
+Backend,"API, contract and errors",backend/tests/test_api.py::test_ready,passed,0.013
+Backend,"API, contract and errors",backend/tests/test_api.py::test_rejects_empty,passed,0.011
+Backend,"API, contract and errors",backend/tests/test_api.py::test_rejects_pixel_bomb,passed,0.011
+Backend,"API, contract and errors",backend/tests/test_api.py::test_rejects_too_large,passed,0.011
+Backend,"API, contract and errors",backend/tests/test_api.py::test_rejects_wrong_type,passed,0.011
+Backend,"API, contract and errors",backend/tests/test_api.py::test_unknown_job_and_analysis,passed,0.024
+Backend,"API, contract and errors",backend/tests/test_api.py::test_video_job_lifecycle,passed,0.509
+Backend,"API, contract and errors",backend/tests/test_api.py::test_video_without_faces_fails_cleanly,passed,0.111
+Backend,"API, contract and errors",backend/tests/test_api_keys.py::test_bad_values_get_the_error_contract_not_framework_detail,passed,0.014
+Backend,"API, contract and errors",backend/tests/test_api_keys.py::test_invalid_keys_are_refused_not_downgraded,passed,0.253
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_jpeg_with_corrupt_image_data_is_422_not_500,passed,0.023
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_portrait_video_is_accepted_end_to_end[120-240-202],passed,0.342
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_portrait_video_is_accepted_end_to_end[240-120-202],passed,0.358
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_portrait_video_is_accepted_end_to_end[320-320-422],passed,0.133
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_metrics_can_be_hidden,passed,0.030
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_cross_origin_sign_in_may_send_a_bearer_token,passed,0.007
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_each_operation_is_documented_once,passed,0.008
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_extension_origin_gets_cors_but_websites_do_not,passed,0.009
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_video_audio_check_skips_missing_and_silent_tracks[None-False],passed,0.289
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_video_audio_check_skips_missing_and_silent_tracks[anullsrc=r=16000:cl=mono-False],passed,0.293
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_video_audio_check_skips_missing_and_silent_tracks[sine=frequency=440:duration=2-True],passed,0.308
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_maintenance_sweep_rolls_up,passed,0.012
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_rollup_from_real_analyses_is_idempotent,passed,0.593
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_a_real_analysis_is_counted_and_nothing_else_is_kept,passed,0.179
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_gauges_come_from_the_day_counts,passed,0.064
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_metrics_survive_a_monitoring_failure,passed,0.029
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_only_bin_and_verdict_counters_exist,passed,0.162
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_a_changed_key_id_is_reported_as_another_key,passed,0.152
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_an_unchanged_receipt_verifies,passed,0.159
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>0],passed,0.162
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>1],passed,0.162
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>2],passed,0.167
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>3],passed,0.169
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>4],passed,0.160
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_any_edit_is_detected[<lambda>5],passed,0.154
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_anything_else_is_not_a_receipt[[]],passed,0.009
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_anything_else_is_not_a_receipt[],passed,0.016
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_anything_else_is_not_a_receipt[not json],passed,0.009
+Backend,"Receipts, monitoring and analytics","backend/tests/test_receipts.py::test_anything_else_is_not_a_receipt[{""analysis_id"": ""x""}]",passed,0.009
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_oversized_bodies_are_refused_before_parsing,passed,0.008
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_receipt_carries_the_result_and_nothing_identifying,passed,0.171
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_rotating_the_key_retires_old_receipts,passed,0.148
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_unknown_analysis_has_no_receipt,passed,0.009
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_unsigned_extra_claims_and_other_algorithms_are_refused,passed,0.157
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_cache_hits_are_visible,passed,0.151
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_no_file_name_ip_or_raw_path_in_any_span,passed,0.158
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_one_trace_from_request_to_worker,passed,0.157
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_video_jobs_are_traced_with_their_job,passed,0.256
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_worker_gauges_reflect_now_not_the_last_upload,passed,0.037
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_anonymous_video_is_shed_first,passed,0.524
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_below_the_threshold_nobody_is_shed,passed,0.234
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_flat_rgb_and_normal_photos_pass,passed,2.614
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_hard_cap_still_applies_to_keyed_clients,passed,0.013
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_internal_callers_are_not_shed,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_one_bit_bomb_is_refused,passed,0.011
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_shedding_can_be_disabled,passed,0.242
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_small_images_are_never_refused,passed,1.359
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_video_above_the_fps_cap_is_refused,passed,0.271
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_anonymous_public_fallback,passed,0.014
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_demo_accounts_listing,passed,0.009
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_google_oauth_sovereign_clearance_enforcement,passed,0.038
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_invalid_login_credentials,passed,0.021
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_login_and_token_generation,passed,0.087
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_oauth_providers_and_callback,passed,0.027
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_rbac_gatekeeping,passed,0.133
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_token_refresh,passed,0.034
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_user_registration,passed,0.032
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_zero_login_public_image_analysis_unaffected,passed,0.172
+Backend,"Upload validation, security and access",backend/tests/test_security_hardening.py::test_allocation_cap_is_enforced_and_fails_closed,passed,0.342
+Backend,"Upload validation, security and access",backend/tests/test_security_hardening.py::test_normal_files_pass_with_the_default_caps,passed,0.609
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_demo_accounts_empty_in_production,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_demo_accounts_in_dev_contain_no_plaintext_passwords,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_logout_revokes_token_and_blocks_reuse,passed,0.030
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_mock_oauth_allowed_only_in_configured_test_env,passed,0.021
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_mock_oauth_rejected_in_production_environment,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_mock_oauth_rejected_when_disabled,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_enterprise_admin_rejected,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_government_officer_rejected,passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_journalist_success,passed,0.022
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_privilege_escalation_bypass_attempts[ADMIN],passed,0.009
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_privilege_escalation_bypass_attempts[Administrator],passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_privilege_escalation_bypass_attempts[GOVT_OFFICER],passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_privilege_escalation_bypass_attempts[enterprise_admin],passed,0.008
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_registration_public_success,passed,0.099
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_a_failing_second_model_never_fails_the_analysis,passed,0.173
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_second_score_joins_the_ensemble,passed,1.927
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_audio_gets_container_and_watermark_evidence,passed,0.142
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_display_policy_keeps_model_verdict,passed,0.052
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_forensics_404s,passed,0.194
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_forensics_endpoint_returns_numeric_grids,passed,0.215
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_layers_hold_no_pixels,passed,0.432
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_provenance_override_sets_likely_fake,passed,0.054
+Media Analysis,Evidence checks,backend/tests/test_evidence_api.py::test_result_carries_evidence_and_summary,passed,0.436
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_an_upload_that_matches_gets_the_finding_and_can_drive_the_verdict,passed,0.257
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_operator_script_adds_lists_and_removes,passed,0.028
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_the_list_has_no_http_routes,passed,0.012
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_a_temporal_failure_never_fails_the_video,passed,0.267
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_temporal_can_be_switched_off,passed,0.244
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_video_result_lists_tracks,passed,0.265
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_video_with_one_swapped_face,passed,0.357
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_audio_explanation_endpoint_and_hints,passed,0.692
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_audio_explanation_off_switch,passed,0.279
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_image_analyses_have_no_audio_explanation,passed,0.163
+Media Analysis,Explanations,"backend/tests/test_explain.py::test_bad_parameters_are_plain_language_422[params0-Unknown explanation method. Use one of: gradcam, gradcampp, eigencam, scorecam.]",passed,0.145
+Media Analysis,Explanations,backend/tests/test_explain.py::test_bad_parameters_are_plain_language_422[params1-Unknown explanation target. Use face or image.],passed,0.142
+Media Analysis,Explanations,backend/tests/test_explain.py::test_default_request_is_unchanged,passed,0.168
+Media Analysis,Explanations,backend/tests/test_explain.py::test_explanations_switched_off,passed,0.076
+Media Analysis,Explanations,backend/tests/test_explain.py::test_no_face_defaults_to_the_whole_image,passed,0.114
+Media Analysis,Explanations,backend/tests/test_explain.py::test_older_analyses_without_an_index_still_work,passed,0.148
+Media Analysis,Explanations,backend/tests/test_explain.py::test_other_methods_with_faithfulness[eigencam-eigen-cam],passed,0.145
+Media Analysis,Explanations,backend/tests/test_explain.py::test_other_methods_with_faithfulness[gradcampp-grad-cam++],passed,0.145
+Media Analysis,Explanations,backend/tests/test_explain.py::test_scorecam_is_opt_in_and_never_on_video,passed,0.523
+Media Analysis,Explanations,backend/tests/test_explain.py::test_whole_image_target,passed,0.143
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_a_single_check_has_no_agreement_flag,passed,0.137
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_disagreeing_checks_under_mean_logit,passed,0.190
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_result_says_how_checks_were_combined,passed,0.176
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_downloaded_non_media_file_is_refused,passed,0.013
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_failed_image_job_reports_the_pipeline_message,passed,0.019
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_file_over_its_kinds_cap_is_refused,passed,0.011
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_full_queue_refuses_the_whole_batch_before_storing,passed,0.010
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_kind_given_up_front_sets_the_cap_and_is_enforced,passed,0.317
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_link_becomes_a_job_and_leaves_nothing_behind,passed,0.228
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_mixed_batch_runs_every_item_as_a_job,passed,0.817
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_a_refused_file_fails_alone_with_its_message,passed,0.181
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_an_image_job_has_no_video_stages,passed,0.164
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_each_item_counts_against_the_rate_limit,passed,0.009
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_features_say_what_this_server_allows,passed,0.012
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_identical_files_in_a_batch_reuse_the_first_result,passed,0.168
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_links_have_their_own_rate_limit,passed,0.180
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_malformed_bodies[[]],passed,0.009
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_malformed_bodies[not json],passed,0.011
+Task Management,"Jobs, queues, events, batches and webhooks","backend/tests/test_batch_url.py::test_malformed_bodies[{""url"": ""https://media.example.com/private/token-abc123/photo.png"", ""extra"": 1}]",passed,0.018
+Task Management,"Jobs, queues, events, batches and webhooks","backend/tests/test_batch_url.py::test_malformed_bodies[{""url"": 5}]",passed,0.016
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_malformed_bodies[{}],passed,0.008
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_non_media_items_are_refused_before_touching_the_disk,passed,0.162
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_non_media_items_still_count_against_the_rate_limit,passed,0.010
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_the_fetchers_refusal_reaches_the_user,passed,0.019
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_too_many_files,passed,0.009
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_unknown_batches[6f878b1b17894678b6e12f16842312a5],passed,0.009
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_unknown_batches[batch_id2],passed,0.008
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_unknown_batches[not-a-batch],passed,0.008
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_batch_url.py::test_url_analysis_is_off_by_default,passed,0.010
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_cancel_is_pushed,passed,0.334
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_every_wakeup_sees_committed_state,passed,0.014
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_failed_job_reports_the_error,passed,0.329
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_finished_job_sends_one_event_and_closes,passed,0.018
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_missed_message_is_recovered_by_the_safety_reread,passed,1.042
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_rate_limit_counts_once_per_connection[1],passed,0.028
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_stream_cap_returns_503_and_releases,passed,0.016
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_stream_follows_a_job_to_done,passed,0.638
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_time_cap_closes_an_idle_stream,passed,1.024
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_unknown_job_is_404_before_streaming,passed,0.020
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_cached_result_still_notifies,passed,0.298
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_done_job_is_delivered_signed,passed,0.290
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_failed_job_is_delivered_as_job_failed,passed,0.059
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_features_report_webhooks,passed,0.012
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_redirects_are_not_followed,passed,0.261
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_refused_callbacks_store_nothing[None-https://hooks.example.org/mml?token=abc123-True-403-Webhooks need an API key (X-API-Key header).],passed,0.013
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_refused_callbacks_store_nothing[not-a-key-https://hooks.example.org/mml?token=abc123-True-401-This API key is not valid or has been revoked.],passed,0.010
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_refused_callbacks_store_nothing[webhook-test-key-1-ftp://hooks.example.org/x-True-422-The callback URL must be a public https:// address.],passed,0.011
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_refused_callbacks_store_nothing[webhook-test-key-1-https://hooks.example.org/mml?token=abc123-False-422-Webhooks are not enabled on this server.],passed,0.010
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_refused_callbacks_store_nothing[webhook-test-key-1-https://localhost/hook-True-403-The callback URL must be a public https:// address.],passed,0.011
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_retries_are_bounded,passed,0.250
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_retries_reuse_the_delivery_id_then_succeed,passed,0.257
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_secret_endpoint,passed,0.022
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_video_without_callback_is_unchanged,passed,0.313
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_api.py::test_retention_sweep,passed,0.168
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_audio_explain.py::test_audio_explanation_purged_with_the_analysis,passed,0.286
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_evidence_api.py::test_no_prompt_exif_or_file_name_is_stored,passed,0.435
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_evidence_api.py::test_purge_removes_forensic_layers,passed,0.248
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_explain.py::test_storage_layout_and_purge,passed,0.148
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_known_fakes.py::test_upload_hashes_are_never_stored,passed,0.219
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_receipts.py::test_a_receipt_outlives_the_result,passed,0.161
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_security_remediation.py::test_duplicate_registration_database_constraint,passed,0.024
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_security_remediation.py::test_user_persisted_to_database_and_retrievable,passed,0.038
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_webhooks.py::test_callback_url_is_never_stored,passed,0.249
+Database and Storage,Result cache,backend/tests/test_cache.py::test_audio_is_cached_too,passed,0.251
+Database and Storage,Result cache,backend/tests/test_cache.py::test_config_changes_invalidate[band_high-0.7],passed,0.317
+Database and Storage,Result cache,backend/tests/test_cache.py::test_config_changes_invalidate[evidence_policy-provenance_override],passed,0.290
+Database and Storage,Result cache,backend/tests/test_cache.py::test_config_changes_invalidate[forensics_enabled-value3],passed,0.283
+Database and Storage,Result cache,backend/tests/test_cache.py::test_config_changes_invalidate[image_model_revision-abc123],passed,0.314
+Database and Storage,Result cache,backend/tests/test_cache.py::test_different_bytes_same_name_is_a_miss,passed,0.310
+Database and Storage,Result cache,backend/tests/test_cache.py::test_disabled_cache,passed,0.287
+Database and Storage,Result cache,backend/tests/test_cache.py::test_expired_analysis_is_a_miss,passed,0.333
+Database and Storage,Result cache,backend/tests/test_cache.py::test_failed_analysis_is_not_cached,passed,0.020
+Database and Storage,Result cache,backend/tests/test_cache.py::test_in_process_caller_without_a_hash,passed,0.150
+Database and Storage,Result cache,backend/tests/test_cache.py::test_pipeline_version_bump_invalidates,passed,0.284
+Database and Storage,Result cache,backend/tests/test_cache.py::test_redis_holds_only_an_hmac_and_an_id,passed,0.149
+Database and Storage,Result cache,backend/tests/test_cache.py::test_same_image_twice_runs_once,passed,0.158
+Database and Storage,Result cache,backend/tests/test_cache.py::test_video_hit_returns_a_done_job,passed,0.416

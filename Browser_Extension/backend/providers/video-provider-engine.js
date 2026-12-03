@@ -35,8 +35,10 @@
   });
 
   const TRANSPORTS = new Set(["multipart", "url_json", "base64_json", "binary"]);
+  const VIDEO_MODES = new Set(["direct_video", "extracted_frames"]);
   const AUTH_TYPES = new Set(["none", "bearer", "header"]);
-  const RESERVED_HEADERS = new Set(["authorization", "content-type", "content-length", "host", "origin"]);
+  const RESERVED_HEADERS = new Set(["authorization", "content-type", "content-length", "host", "origin", "connection", "cookie"]);
+  const SENSITIVE_QUERY_KEYS = /^(?:api[_-]?key|key|token|access[_-]?token|secret|auth|authorization|bearer)$/i;
 
   function getPath(value, path) {
     if (!path || typeof path !== "string") return undefined;
@@ -176,6 +178,11 @@
     }
     if (endpoint.username || endpoint.password) throw new Error("Do not embed credentials in the endpoint URL; use authentication fields.");
     if (endpoint.hash) throw new Error("The endpoint URL must not contain a fragment.");
+    for (const param of endpoint.searchParams.keys()) {
+      if (SENSITIVE_QUERY_KEYS.test(param)) {
+        throw new Error(`Do not put API keys or tokens in URL parameters ('${param}').`);
+      }
+    }
     if (!AUTH_TYPES.has(settings.authType)) throw new Error("Choose a supported authentication method.");
     if (settings.authType !== "none" && !String(settings.apiKey || "").trim()) {
       throw new Error("Enter the API token or key for this provider.");
@@ -186,8 +193,12 @@
       if (RESERVED_HEADERS.has(headerName.toLowerCase())) throw new Error("That header cannot be used for API-key authentication.");
     }
     if (!TRANSPORTS.has(settings.videoTransport)) throw new Error("Choose a supported video transport format.");
+    if (settings.videoMode && !VIDEO_MODES.has(settings.videoMode)) throw new Error("Choose a supported video analysis mode.");
     if (!String(settings.videoField || "").trim() && settings.videoTransport !== "binary") {
       throw new Error("Enter the request video field name.");
+    }
+    if (settings.videoTransport !== "binary" && settings.modelId && settings.modelField && settings.videoField === settings.modelField) {
+      throw new Error("The video field and model field must be different.");
     }
     if (settings.videoTransport === "binary" && settings.modelId && settings.modelHeaderName) {
       const modelHeader = String(settings.modelHeaderName).trim();

@@ -57,7 +57,7 @@ export function DateMetadata({ dateTime }: DateMetadataProps) {
                   <td className="exif-table-action">
                     <button
                       type="button"
-                      className="bonsai-btn-link exif-copy-btn"
+                      className="exif-copy-btn"
                       onClick={() => handleCopy(row.label, String(row.value))}
                       title={`Copy ${row.label}`}
                     >

@@ -34,8 +34,7 @@ new original-image acquisition path:
 Preserving paths: background loadImageBlob returns response.blob or raw base64
 bytes. Side-panel readFile and website externalProvider readAsDataURL encode the
 original file bytes without rasterizing. Telegram's bot forwards its downloaded
-bytearray, and Reddit's optional pHash reads pixels without rewriting the upload;
-neither participates in this local feature. If any platform or user supplies an
+bytearray; it does not participate in this local feature. If any platform or user supplies an
 already recompressed photo/heatmap/frame/screenshot, credentials lost upstream
 cannot be restored and absence must remain neutral. There is no claim that a
 URL response is identical to a server's historical/original upload.

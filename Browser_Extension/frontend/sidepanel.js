@@ -81,7 +81,18 @@ setupSidepanelTabs();
 // IMAGE FORENSICS (Intake, Dropzone, Providers & Analysis)
 // ─────────────────────────────────────────────────────────────────────────────
 
+function clearSelectedImageState() {
+  selectedImage = "";
+  $("preview").removeAttribute("src");
+  $("preview").classList.remove("visible");
+  lastImageResult = null;
+  lastImageExplanation = null;
+  hideGradcam();
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = true;
+}
+
 function setImage(value, label = "") {
+  clearErrorBanner("imageErrorBanner");
   selectedImage = value || "";
   if (selectedImage.startsWith("data:image/") || selectedImage.startsWith("https://") || selectedImage.startsWith("http://")) {
     $("preview").src = selectedImage;
@@ -113,6 +124,24 @@ function getImageMimeType(file) {
   return SUPPORTED_IMAGE_MIME_BY_EXTENSION[extension] || "";
 }
 
+function showErrorBanner(bannerId, prefix, message) {
+  const banner = $(bannerId);
+  if (!banner) return;
+  banner.style.display = "block";
+  banner.className = "playback-status-banner status-banner--error";
+  banner.replaceChildren();
+  const strong = document.createElement("strong");
+  strong.textContent = prefix;
+  banner.append(strong, document.createTextNode(String(message || "")));
+}
+
+function clearErrorBanner(bannerId) {
+  const banner = $(bannerId);
+  if (!banner) return;
+  banner.style.display = "none";
+  banner.replaceChildren();
+}
+
 function readFile(file) {
   if (!file) {
     $("status").textContent = "No file received";
@@ -121,19 +150,31 @@ function readFile(file) {
   }
   const mimeType = getImageMimeType(file);
   if (!mimeType) {
+    $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "Unsupported image file";
+    $("status").className = "pill bad";
     $("explanation").textContent = "Use a JPEG, PNG, WebP or GIF image.";
+    showErrorBanner("imageErrorBanner", "⚠️ Unsupported File: ", "Selected file is not an image (.jpg, .jpeg, .png, .webp, .gif).");
     return;
   }
   if (file.size > 8 * 1024 * 1024) {
+    $("fileInput").value = "";
+    clearSelectedImageState();
     $("status").textContent = "File exceeds 8 MB";
+    $("status").className = "pill bad";
     $("explanation").textContent = "Choose an image smaller than 8 MB.";
+    showErrorBanner("imageErrorBanner", "⚠️ File Too Large: ", "Choose an image smaller than 8 MB.");
     return;
   }
+  clearErrorBanner("imageErrorBanner");
   const imageBlob = file.type === mimeType ? file : file.slice(0, file.size, mimeType);
   const reader = new FileReader();
   reader.onload = () => setImage(reader.result, file.name || "Dropped image");
-  reader.onerror = () => { $("status").textContent = "Could not read file"; };
+  reader.onerror = () => {
+    $("status").textContent = "Could not read file";
+    showErrorBanner("imageErrorBanner", "⚠️ Read Error: ", "Could not read the selected image file.");
+  };
   reader.readAsDataURL(imageBlob);
 }
 
@@ -217,8 +258,40 @@ const dropzone = $("dropzone");
 ["dragleave"].forEach(name => dropzone.addEventListener(name, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
 dropzone.addEventListener("drop", handleImageDrop);
 
+function formatSpProfileOptionLabel(p) {
+  const primary = p.name && p.name !== "Custom REST API"
+    ? p.name
+    : (p.providerName && p.providerName !== "Custom REST API" ? p.providerName : (p.name || "Custom REST API"));
+  const vendor = p.providerName && p.providerName !== primary && p.providerName !== "Custom REST API"
+    ? ` (${p.providerName})`
+    : "";
+  const model = p.modelId ? ` [${p.modelId}]` : "";
+  return `${primary}${vendor}${model}`;
+}
+
+function populateSpSelectOptions(selectEl, builtins, profiles, activeValue, fallbackValue) {
+  if (!selectEl) return;
+  const enabledProfiles = Array.isArray(profiles) ? profiles.filter(p => p.enabled !== false) : [];
+  selectEl.replaceChildren();
+  for (const [value, label] of builtins) {
+    if (value === "custom" && enabledProfiles.length > 0 && activeValue !== "custom") continue;
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    selectEl.appendChild(opt);
+  }
+  for (const p of enabledProfiles) {
+    const opt = document.createElement("option");
+    opt.value = p.selectionKey || `profile:${p.id}`;
+    opt.textContent = formatSpProfileOptionLabel(p);
+    selectEl.appendChild(opt);
+  }
+  const hasActive = Array.from(selectEl.options).some(o => o.value === activeValue);
+  selectEl.value = hasActive ? activeValue : fallbackValue;
+}
+
 // Model badge & provider selection handling
-function updateSpImageModelBadge(provider) {
+function updateSpImageModelBadge(provider, status = null) {
   const badge = $("spImageModelBadge");
   const notice = $("spImageProviderNotice");
   if (!badge) return;
@@ -230,7 +303,13 @@ function updateSpImageModelBadge(provider) {
     badge.textContent = "Server Pipeline";
     if (notice) notice.style.display = "none";
   } else if (provider === "custom") {
-    badge.textContent = "Configured Model ID";
+    badge.textContent = status?.customProviderName || "Configured Model ID";
+    if (notice) notice.style.display = "none";
+  } else if (typeof provider === "string" && provider.startsWith("profile:")) {
+    const profile = (status?.imageProfiles || []).find(p => p.selectionKey === provider);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : "Custom Profile";
     if (notice) notice.style.display = "none";
   } else if (provider === "zerotrue") {
     badge.textContent = "ZeroTrue Multi-Modal";
@@ -239,6 +318,38 @@ function updateSpImageModelBadge(provider) {
     badge.textContent = "Managed by provider";
     if (notice) notice.style.display = "none";
   }
+}
+
+function updateSpVideoModelBadge(provider, status = null) {
+  const badge = $("spVideoModelBadge");
+  if (!badge) return;
+  if (typeof provider === "string" && (provider.startsWith("profile:") || provider === "custom")) {
+    const profile = (status?.videoProfiles || []).find(p => p.selectionKey === provider);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : (status?.activeVideoProfileName || "Custom Video API");
+    badge.dataset.videoMode = profile?.videoMode || "auto";
+    return;
+  }
+  delete badge.dataset.videoMode;
+  if (provider === "bitmind") badge.textContent = "BitMind detect-video";
+  else if (provider === "zerotrue") badge.textContent = "ZeroTrue Video AI";
+  else if (provider === "moodylens") badge.textContent = "Moody Lens Server";
+  else badge.textContent = "Managed by engine";
+}
+
+function updateSpAudioModelBadge(mode, status = null) {
+  const badge = $("spAudioModelBadge");
+  if (!badge) return;
+  if (typeof mode === "string" && (mode.startsWith("profile:") || mode === "custom")) {
+    const profile = (status?.audioProfiles || []).find(p => p.selectionKey === mode);
+    badge.textContent = profile
+      ? `${profile.name}${profile.modelId ? ` (${profile.modelId})` : ""}`
+      : "Custom Audio API";
+  } else if (mode === "zerotrue") badge.textContent = "ZeroTrue Voice AI";
+  else if (mode === "local") badge.textContent = "SSL Anti-Spoofing";
+  else if (mode === "moodylens") badge.textContent = "Moody Lens Audio";
+  else badge.textContent = "Auto";
 }
 
 $("spImageProviderSelect")?.addEventListener("change", async () => {
@@ -349,6 +460,17 @@ function renderResult(result) {
   }
   const explanation = data.explanation ? ` Note: ${data.explanation}.` : "";
   $("explanation").textContent = `${providerName} · ${modelName}. ${assessment}${explanation}`;
+  lastImageResult = {
+    exportedAt: new Date().toISOString(),
+    provider: providerName,
+    model: modelName,
+    normalizedResult: data,
+    cached: Boolean(result.cached),
+    durationMs: result.durationMs,
+    gradcam: null,
+  };
+  lastImageExplanation = null;
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = false;
   $("raw").textContent = JSON.stringify({
     provider: providerName,
     model: modelName,
@@ -356,12 +478,137 @@ function renderResult(result) {
     cached: Boolean(result.cached),
     durationMs: result.durationMs
   }, null, 2);
+
+  hideGradcam();
+  if (data.provider === "moodylens" && data.explanationAvailable && data.analysisId) {
+    loadAndRenderGradcam(data.analysisId);
+  }
 }
+
+let lastImageResult = null;
+let lastImageExplanation = null;
+
+function hideGradcam() {
+  const sec = $("gradcamSection");
+  if (sec) sec.style.display = "none";
+  const meta = $("gradcamMeta");
+  if (meta) meta.textContent = "";
+}
+
+function loadImageElement(src) {
+  const attempt = (withCors) => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (withCors) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not load image for heatmap overlay."));
+    img.src = src;
+  });
+  const isHttp = typeof src === "string" && (src.startsWith("http://") || src.startsWith("https://"));
+  return isHttp ? attempt(true).catch(() => attempt(false)) : attempt(false);
+}
+
+async function drawGradcamOverlay(explanation, expectedAnalysisId = null) {
+  const sec = $("gradcamSection");
+  const canvas = $("gradcamCanvas");
+  const meta = $("gradcamMeta");
+  if (!sec || !canvas || !selectedImage) return;
+  const items = Array.isArray(explanation?.items) ? explanation.items : [];
+  if (!items.length) {
+    hideGradcam();
+    return;
+  }
+  const baseImg = await loadImageElement(selectedImage);
+  if (expectedAnalysisId && lastImageResult?.normalizedResult?.analysisId !== expectedAnalysisId) return;
+  const w = baseImg.naturalWidth || baseImg.width;
+  const h = baseImg.naturalHeight || baseImg.height;
+  if (!w || !h) return;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(baseImg, 0, 0, w, h);
+
+  const showOverlay = $("gradcamToggle") ? $("gradcamToggle").checked : true;
+  if (showOverlay) {
+    for (const item of items) {
+      const [x0, y0, x1, y1] = Array.isArray(item.box) ? item.box : [0, 0, w, h];
+      const bw = Math.max(1, x1 - x0);
+      const bh = Math.max(1, y1 - y0);
+      if (item.heatmap_png) {
+        const hmImg = await loadImageElement(`data:image/png;base64,${item.heatmap_png}`);
+        const off = document.createElement("canvas");
+        off.width = hmImg.width || 224;
+        off.height = hmImg.height || 224;
+        const octx = off.getContext("2d");
+        octx.drawImage(hmImg, 0, 0, off.width, off.height);
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const px = imgData.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const v = px[i] / 255;
+          px[i] = 255;
+          px[i + 1] = Math.round(255 * Math.max(0, 1 - v * 1.3));
+          px[i + 2] = 0;
+          px[i + 3] = Math.round(v * 180);
+        }
+        octx.putImageData(imgData, 0, 0);
+        ctx.drawImage(off, x0, y0, bw, bh);
+      }
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.004));
+      ctx.strokeRect(x0, y0, bw, bh);
+    }
+  }
+  if (meta) {
+    meta.textContent = `${items.length} face(s) · ${explanation.model || "face detector"} (${explanation.method || "grad-cam"})`;
+  }
+  sec.style.display = "block";
+}
+
+async function loadAndRenderGradcam(analysisId) {
+  try {
+    const res = await send({ type: "GET_MOODYLENS_EXPLANATION", analysisId });
+    if (!res?.ok || !res.explanation) return;
+    if (lastImageResult?.normalizedResult?.analysisId !== analysisId) return;
+    lastImageExplanation = res.explanation;
+    if (lastImageResult) {
+      lastImageResult.gradcam = res.explanation;
+      $("raw").textContent = JSON.stringify(lastImageResult, null, 2);
+    }
+    await drawGradcamOverlay(res.explanation, analysisId);
+  } catch (err) {
+    console.warn("Grad-CAM explanation unavailable:", err);
+  }
+}
+
+$("gradcamToggle")?.addEventListener("change", () => {
+  if (lastImageExplanation) drawGradcamOverlay(lastImageExplanation).catch(() => {});
+});
+
+$("downloadImageReport")?.addEventListener("click", () => {
+  if (!lastImageResult) return;
+  const blob = new Blob([JSON.stringify(lastImageResult, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "image-forensic-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
 
 $("clear").addEventListener("click", () => {
   selectedImage = "";
+  lastImageResult = null;
+  lastImageExplanation = null;
+  hideGradcam();
+  if ($("downloadImageReport")) $("downloadImageReport").disabled = true;
   $("imageUrl").value = "";
   $("fileInput").value = "";
+  clearErrorBanner("imageErrorBanner");
   $("preview").removeAttribute("src");
   $("preview").classList.remove("visible");
   $("status").textContent = "Not analyzed";
@@ -385,8 +632,8 @@ $("copy").addEventListener("click", async () => {
   ].join("\n\n");
   try {
     await navigator.clipboard.writeText(text);
-    $("copy").textContent = "Copied!";
-    setTimeout(() => $("copy").textContent = "Copy Report", 1300);
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy summary", 1300);
   } catch {
     $("copy").textContent = "Copy unavailable";
   }
@@ -396,12 +643,59 @@ $("copy").addEventListener("click", async () => {
 // VIDEO FORENSICS (Inspection & SCAN_VIDEO integration with Drag & Drop)
 // ─────────────────────────────────────────────────────────────────────────────
 
-let selectedVideoFile = null;
-let selectedVideoFrames = [];
-let selectedVideoDuration = 0;
-let selectedVideoReady = Promise.resolve();
-let selectedVideoObjectUrl = "";
+let selectedVideo = null;
+let videoInputRevision = 0;
+let videoReportPanel;
 const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+const videoReportReady = import("./video-report-panel.mjs")
+  .then(({ mountVideoReport }) => {
+    videoReportPanel = mountVideoReport($("videoEvidence"), $("videoPreviewPlayer"));
+  })
+  .catch(error => console.warn("Could not load the video report panel:", error));
+
+function resetVideoResult() {
+  videoInputRevision++;
+  $("btnAnalyzeVideo").disabled = false;
+  $("btnAnalyzeVideo").textContent = "Analyze Video";
+  $("videoResultCard").style.display = "none";
+  videoReportPanel?.clear();
+}
+
+function showVideoStatus(status, verdict, explanation, tone = "") {
+  $("videoResultCard").style.display = "block";
+  $("videoStatusPill").textContent = status;
+  $("videoStatusPill").className = tone ? `pill ${tone}` : "pill";
+  $("videoVerdict").textContent = verdict;
+  $("videoVerdict").className = "verdict empty";
+  $("videoConfidence").textContent = "—";
+  $("videoDuration").textContent = "—";
+  $("videoProviderName").textContent = "—";
+  $("videoExplanation").textContent = explanation;
+}
+
+function clearSelectedVideo() {
+  const previous = selectedVideo;
+  selectedVideo = null;
+  previous?.controller.abort();
+  if (previous?.objectUrl) {
+    const player = $("videoPreviewPlayer");
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    player.style.display = "none";
+    URL.revokeObjectURL(previous.objectUrl);
+    previous.objectUrl = "";
+  }
+  $("videoFileInput").value = "";
+  $("videoFileInfo").style.display = "none";
+  clearErrorBanner("videoErrorBanner");
+}
+
+function selectVideoUrl(url) {
+  clearSelectedVideo();
+  $("spVideoUrlInput").value = url;
+  resetVideoResult();
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes <= 0) return "0 B";
@@ -410,7 +704,29 @@ function formatBytes(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-async function extractVideoFrames(videoEl, duration) {
+function waitForVideoEvent(video, event, signal, timeoutMs, start = () => {}) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      listeners.abort();
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer = setTimeout(() => finish(new Error("Timed out reading the video.")), timeoutMs);
+    video.addEventListener(event, () => finish(), options);
+    video.addEventListener("error", () => finish(new Error("Could not decode the video.")), options);
+    signal.addEventListener("abort", () => finish(signal.reason), options);
+    try { start(); } catch (error) { finish(error); }
+  });
+}
+
+async function extractVideoFrames(videoEl, duration, signal) {
   const frames = [];
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -421,104 +737,75 @@ async function extractVideoFrames(videoEl, duration) {
     : [dur * 0.5];
 
   for (const time of targetTimes) {
+    signal.throwIfAborted();
     try {
       if (Math.abs(videoEl.currentTime - time) > 0.08) {
-        await new Promise((resolve, reject) => {
-          let settled = false;
-          let timer;
-          const finish = (fn) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            videoEl.removeEventListener("seeked", onSeeked);
-            videoEl.removeEventListener("error", onError);
-            fn();
-          };
-          const onSeeked = () => finish(resolve);
-          const onError = () => finish(() => reject(new Error("Video seek failed.")));
-          timer = setTimeout(() => finish(() => reject(new Error("Timed out seeking video frame."))), 5000);
-          videoEl.addEventListener("seeked", onSeeked, { once: true });
-          videoEl.addEventListener("error", onError, { once: true });
-          try { videoEl.currentTime = Math.max(0, Math.min(time, dur)); }
-          catch (e) { finish(() => reject(e)); }
+        await waitForVideoEvent(videoEl, "seeked", signal, 5000, () => {
+          videoEl.currentTime = Math.max(0, Math.min(time, dur));
         });
+      } else if (videoEl.readyState < 2) {
+        await waitForVideoEvent(videoEl, "loadeddata", signal, 5000);
       }
-      if (!videoEl.videoWidth || !videoEl.videoHeight) throw new Error("Video metadata is unavailable.");
-      canvas.width = Math.min(videoEl.videoWidth, 1280);
-      canvas.height = Math.round((videoEl.videoHeight / videoEl.videoWidth) * canvas.width);
+      signal.throwIfAborted();
+      if (![videoEl.videoWidth, videoEl.videoHeight].every(value => Number.isFinite(value) && value > 0)) {
+        throw new Error("Video metadata is unavailable.");
+      }
+      const scale = Math.min(1, 1280 / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+      canvas.width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(videoEl.videoHeight * scale));
       ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-      frames.push({ dataUri: canvas.toDataURL("image/jpeg", 0.88), timestamp: Math.round(time * 10) / 10 });
-    } catch (e) { console.warn("Could not extract frame at " + time, e); }
+      frames.push({ dataUri: canvas.toDataURL("image/jpeg", 0.88), timestamp: Math.round(videoEl.currentTime * 10) / 10 });
+    } catch (error) {
+      signal.throwIfAborted();
+      console.warn("Could not extract frame at " + time, error);
+    }
   }
   return frames;
 }
 
+async function prepareVideoFile(selection) {
+  const { file, controller: { signal } } = selection;
+  const fileMeta = $("videoFileMeta");
+  const size = formatBytes(file.size);
+
+  const player = $("videoPreviewPlayer");
+  selection.objectUrl = URL.createObjectURL(file);
+  player.style.display = "block";
+  await waitForVideoEvent(player, "loadedmetadata", signal, 15000, () => { player.src = selection.objectUrl; });
+  signal.throwIfAborted();
+  selection.duration = player.duration || 0;
+  const durationLabel = Number.isFinite(player.duration) ? `${player.duration.toFixed(1)}s` : "stream";
+  fileMeta.textContent = `${durationLabel} • ${size} • Extracting frames…`;
+  selection.frames = await extractVideoFrames(player, selection.duration, signal);
+  signal.throwIfAborted();
+  fileMeta.textContent = `${durationLabel} • ${size} • ${selection.frames.length} frame(s) ready`;
+}
 
 function handleVideoFile(file) {
   if (!file) return;
-  const name = String(file.name || "");
-  const ext = name.split(".").pop().toLowerCase();
+  selectVideoUrl("");
+  const ext = file.name.split(".").pop().toLowerCase();
   const isVideo = String(file.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(ext);
-  const isImage = String(file.type || "").startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(ext);
-  if (!isVideo && !isImage) {
-    const message = $("videoVerdict"); if (message) message.textContent = "Unsupported file. Drop a video or image.";
+  if (!isVideo) {
+    clearSelectedVideo();
+    showErrorBanner("videoErrorBanner", "⚠️ Unsupported File: ", "Selected file is not a video (.mp4, .webm, .mov, .m4v, .avi, .mkv).");
+    showVideoStatus("Unsupported file", "Choose a video file", "Use a video file such as MP4, WebM, MOV, M4V, AVI, or MKV.", "bad");
     return;
   }
   if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
-    const message = $("videoVerdict"); if (message) message.textContent = "Video exceeds 100 MB. Choose a smaller file.";
+    clearSelectedVideo();
+    showErrorBanner("videoErrorBanner", "⚠️ File Too Large: ", "Video uploads are limited to 100 MB.");
+    showVideoStatus("File too large", "Choose a smaller file", "Video uploads are limited to 100 MB.", "bad");
     return;
   }
-  selectedVideoFile = file;
-  selectedVideoFrames = [];
-  selectedVideoDuration = 0;
-  selectedVideoReady = Promise.resolve();
-  if (selectedVideoObjectUrl) URL.revokeObjectURL(selectedVideoObjectUrl);
-  selectedVideoObjectUrl = "";
-
-  const videoPlayer = $("videoPreviewPlayer");
-  const fileInfo = $("videoFileInfo");
-  const fileName = $("videoFileName");
-  const fileMeta = $("videoFileMeta");
-
-  if (isImage) {
-    selectedVideoReady = new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        selectedVideoFrames = [{ dataUri: reader.result, timestamp: 0 }];
-        selectedVideoDuration = 0;
-        if (videoPlayer) { videoPlayer.pause?.(); videoPlayer.removeAttribute("src"); videoPlayer.load?.(); videoPlayer.style.display = "none"; }
-        if (fileInfo) fileInfo.style.display = "block";
-        if (fileName) fileName.textContent = file.name;
-        if (fileMeta) fileMeta.textContent = `Frame Image • ${formatBytes(file.size)}`;
-        if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-        resolve();
-      };
-      reader.onerror = () => resolve();
-      reader.readAsDataURL(file);
-    });
-    return;
-  }
-
-  if (!videoPlayer) return;
-  selectedVideoObjectUrl = URL.createObjectURL(file);
-  videoPlayer.src = selectedVideoObjectUrl;
-  videoPlayer.style.display = "block";
-  selectedVideoReady = new Promise(resolve => {
-    videoPlayer.onloadedmetadata = async () => {
-      selectedVideoDuration = videoPlayer.duration || 0;
-      if (fileInfo) fileInfo.style.display = "block";
-      if (fileName) fileName.textContent = file.name;
-      if (fileMeta) {
-        const durStr = Number.isFinite(videoPlayer.duration) ? `${videoPlayer.duration.toFixed(1)}s` : "stream";
-        fileMeta.textContent = `${durStr} • ${formatBytes(file.size)} • Extracting frames…`;
-      }
-      try { selectedVideoFrames = await extractVideoFrames(videoPlayer, selectedVideoDuration); }
-      catch (err) { console.warn("Frame extraction failed:", err); }
-      if (fileMeta) fileMeta.textContent = `${Number.isFinite(videoPlayer.duration) ? `${videoPlayer.duration.toFixed(1)}s` : "stream"} • ${formatBytes(file.size)} • ${selectedVideoFrames.length} frame(s) ready`;
-      if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-      resolve();
-    };
-    videoPlayer.onerror = () => resolve();
+  clearErrorBanner("videoErrorBanner");
+  const selection = { file, isVideo: true, controller: new AbortController(), objectUrl: "", duration: 0, frames: [] };
+  selectedVideo = selection;
+  $("videoFileInfo").style.display = "block";
+  $("videoFileName").textContent = file.name;
+  $("videoFileMeta").textContent = "Reading file…";
+  selection.ready = prepareVideoFile(selection).catch(error => {
+    if (!selection.controller.signal.aborted) $("videoFileMeta").textContent = error.message;
   });
 }
 function setupVideoDropzone() {
@@ -546,7 +833,10 @@ function setupVideoDropzone() {
 }
 setupVideoDropzone();
 
+$("spVideoUrlInput")?.addEventListener("input", event => selectVideoUrl(event.target.value));
+
 $("spVideoProviderSelect")?.addEventListener("change", async () => {
+  resetVideoResult();
   const provider = $("spVideoProviderSelect").value;
   try {
     await send({ type: "VIDEO_SET_ACTIVE_PROVIDER", provider });
@@ -572,38 +862,20 @@ function isBitMindSupportedVideoUrl(urlStr) {
 }
 
 $("btnAnalyzeVideo")?.addEventListener("click", async () => {
-  const url = $("spVideoUrlInput")?.value?.trim();
+  resetVideoResult();
+  const revision = videoInputRevision;
+  const selection = selectedVideo;
+  const url = selection ? "" : $("spVideoUrlInput").value.trim();
   const provider = $("spVideoProviderSelect")?.value || "bitmind";
 
-  if (!url && (!selectedVideoFrames.length && !selectedVideoFile)) {
-    const card = $("videoResultCard");
-    if (card) card.style.display = "block";
-    $("videoStatusPill").textContent = "Input required";
-    $("videoStatusPill").className = "pill warn";
-    $("videoVerdict").textContent = "No video selected";
-    $("videoVerdict").className = "verdict empty";
-    $("videoConfidence").textContent = "—";
-    $("videoDuration").textContent = "—";
-    $("videoProviderName").textContent = providerNames[provider] || provider;
-    $("videoExplanation").textContent = "Please drop a video file (.mp4, .webm, .mov) or enter a public video URL to analyze.";
+  if (!url && !selection) {
+    showVideoStatus("Input required", "No video selected", "Choose a video file, a still image, or enter a public video URL.", "warn");
     return;
   }
 
-  // Pre-validate BitMind video URL limitations
-  if (provider === "bitmind" && url && !selectedVideoFile && !selectedVideoFrames.length) {
-    if (!isBitMindSupportedVideoUrl(url)) {
-      const card = $("videoResultCard");
-      if (card) card.style.display = "block";
-      $("videoStatusPill").textContent = "Unsupported URL";
-      $("videoStatusPill").className = "pill warn";
-      $("videoVerdict").textContent = "BitMind video detection requires supported platform or video file";
-      $("videoVerdict").className = "verdict empty";
-      $("videoConfidence").textContent = "N/A";
-      $("videoDuration").textContent = "—";
-      $("videoProviderName").textContent = "BitMind Video";
-      $("videoExplanation").textContent = "BitMind video detection currently only supports X/Twitter, TikTok, Facebook URLs, or uploaded video files. For other websites, switch provider to ZeroTrue or download the video and drag & drop it here.";
-      return;
-    }
+  if (provider === "bitmind" && url && !isBitMindSupportedVideoUrl(url)) {
+    showVideoStatus("Unsupported URL", "BitMind video source unsupported", "Use a direct video file URL, an X/Twitter, TikTok or Facebook link, or upload a video file.", "warn");
+    return;
   }
 
   // The service worker downloads direct public video URLs before uploading them to
@@ -625,33 +897,33 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Analyzing Video…";
 
-  const card = $("videoResultCard");
-  if (card) card.style.display = "block";
-  $("videoStatusPill").textContent = "Processing…";
-  $("videoStatusPill").className = "pill";
-  $("videoVerdict").textContent = "Analyzing video frames…";
-  $("videoVerdict").className = "verdict empty";
+  showVideoStatus("Processing…", "Analyzing video input…", "");
 
   try {
     if (!(await videoHostPermission)) {
       throw new Error("Chrome site access was not granted. Allow access to the video host and click Analyze Video again.");
     }
+    if (revision !== videoInputRevision) return;
     let payload;
-    if (selectedVideoFrames.length > 0 || selectedVideoFile) {
-      await selectedVideoReady;
-      const isUploadedVideo = Boolean(selectedVideoFile && (String(selectedVideoFile.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(String(selectedVideoFile.name || "").split(".").pop().toLowerCase())));
-      if (isUploadedVideo && provider !== "zerotrue" && selectedVideoFrames.length === 0) {
+    if (selection) {
+      await selection.ready;
+      if (revision !== videoInputRevision) return;
+      const { file, frames, duration, isVideo } = selection;
+      const videoMode = $("spVideoModelBadge")?.dataset?.videoMode || "";
+      if (isVideo && provider !== "zerotrue" && videoMode !== "direct_video" && frames.length === 0) {
         throw new Error("Video frames could not be extracted. Try a browser-supported MP4 or WebM file, or choose ZeroTrue for whole-video analysis.");
       }
+      if (!isVideo && frames.length === 0) throw new Error("Could not read the selected image.");
       payload = {
-        title: selectedVideoFile?.name || "Uploaded Video",
-        videoFile: selectedVideoFile && (String(selectedVideoFile.type || "").startsWith("video/") || ["mp4", "webm", "mov", "m4v", "avi", "mkv"].includes(String(selectedVideoFile.name || "").split(".").pop().toLowerCase())) ? selectedVideoFile : null,
-        videoFileName: selectedVideoFile?.name || "uploaded-video",
-        videoFileType: selectedVideoFile?.type || "",
-        videoFileIsVideo: isUploadedVideo,
-        frames: selectedVideoFrames,
-        frameDataUri: selectedVideoFrames[0]?.dataUri || "",
-        videoDuration: selectedVideoDuration,
+        title: file.name || "Uploaded Video",
+        videoFile: isVideo ? file : null,
+        videoFileName: file.name || "uploaded-video",
+        videoFileType: file.type,
+        videoFileIsVideo: isVideo,
+        frames,
+        frameDataUri: frames[0]?.dataUri || "",
+        videoDuration: duration,
+        explicitFrameExtraction: videoMode === "extracted_frames",
         scanType: "drag_drop",
         provider,
       };
@@ -664,60 +936,60 @@ $("btnAnalyzeVideo")?.addEventListener("click", async () => {
       };
     }
 
+    if (revision !== videoInputRevision) return;
     const res = await send({ type: "SCAN_VIDEO", payload });
+    await videoReportReady;
+    if (revision !== videoInputRevision) return;
     if (!res || !res.ok) throw new Error(res?.error || "Video analysis failed.");
     const data = res.data;
 
-    const isFake = data.isAI === true;
-    const isUncertain = data.verdict === "uncertain";
-    $("videoVerdict").textContent = isFake ? "LIKELY AI-GENERATED VIDEO" : (isUncertain ? "UNCERTAIN / INCONCLUSIVE" : "LIKELY AUTHENTIC VIDEO");
+    const report = videoReportPanel?.show(data, payload);
+    const verdict = report?.verdict || data.verdict || (data.isAI === true ? "likely_ai" : data.isAI === false ? "likely_not_ai" : "unknown");
+    const isFake = verdict === "likely_ai";
+    const isUncertain = !isFake && verdict !== "likely_not_ai";
+    const media = selection && !selection.isVideo ? "IMAGE" : "VIDEO";
+    $("videoVerdict").textContent = isFake ? `LIKELY AI-GENERATED ${media}` : (isUncertain ? "UNCERTAIN / INCONCLUSIVE" : `LIKELY AUTHENTIC ${media}`);
     $("videoVerdict").className = `verdict ${isFake ? "ai" : (isUncertain ? "uncertain" : "real")}`;
     $("videoStatusPill").textContent = data.fromCache ? "Cached" : "Complete";
     $("videoStatusPill").className = `pill ${isFake ? "bad" : (isUncertain ? "warn" : "good")}`;
 
-    const confPct = data.confidence != null ? `${Math.round(data.confidence * 100)}%` : "N/A";
-    $("videoConfidence").textContent = confPct;
-    $("videoDuration").textContent = data.durationMs ? `${data.durationMs} ms` : "—";
-    $("videoProviderName").textContent = data.providerName || data.provider || "BitMind";
-    $("videoExplanation").textContent = data.explanation || `Video analysis completed by ${data.providerName || "video engine"}.`;
+    const confidence = report ? report.confidence : data.confidence;
+    const duration = report ? report.processingMs : data.durationMs;
+    $("videoConfidence").textContent = Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "N/A";
+    $("videoDuration").textContent = Number.isFinite(duration) ? `${duration} ms` : "—";
+    $("videoProviderName").textContent = data.providerName || data.provider || "—";
+    $("videoExplanation").textContent = (data.explanation || `Video analysis completed by ${data.providerName || "video engine"}.`)
+      + (videoReportPanel ? "" : " Evidence reports could not load. Reopen the side panel to retry.");
 
     await loadHistory();
   } catch (err) {
-    $("videoVerdict").textContent = "Analysis failed: " + err.message;
-    $("videoVerdict").className = "verdict empty";
-    $("videoStatusPill").textContent = "Error";
-    $("videoStatusPill").className = "pill bad";
+    if (revision === videoInputRevision) {
+      videoReportPanel?.clear();
+      showVideoStatus("Error", "Analysis failed", err.message, "bad");
+    }
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Analyze Video";
+    if (revision === videoInputRevision) {
+      btn.disabled = false;
+      btn.textContent = "Analyze Video";
+    }
   }
 });
 
-$("btnClearVideo")?.addEventListener("click", () => {
-  selectedVideoFile = null;
-  selectedVideoFrames = [];
-  selectedVideoDuration = 0;
-  selectedVideoReady = Promise.resolve();
-  if (selectedVideoObjectUrl) URL.revokeObjectURL(selectedVideoObjectUrl);
-  selectedVideoObjectUrl = "";
-  const player = $("videoPreviewPlayer");
-  if (player) {
-    player.pause();
-    player.removeAttribute("src");
-    player.load();
-    player.style.display = "none";
-  }
-  if ($("videoFileInput")) $("videoFileInput").value = "";
-  if ($("videoFileInfo")) $("videoFileInfo").style.display = "none";
-  if ($("spVideoUrlInput")) $("spVideoUrlInput").value = "";
-  if ($("videoResultCard")) $("videoResultCard").style.display = "none";
-});
+$("btnClearVideo")?.addEventListener("click", () => selectVideoUrl(""));
+window.addEventListener("pagehide", () => { clearSelectedVideo(); resetVideoResult(); });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AUDIO FORENSICS (Deep Analysis & Tab Playback Capture)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function clearAudioReport() {
+  lastAudioReport = null;
+  lastAudioPcm = null;
+  lastAudioVisualData = null;
+  const dlBtn = $("downloadAudioReport");
+  if (dlBtn) dlBtn.disabled = true;
+  const visSec = $("audioVisualSection");
+  if (visSec) visSec.style.display = "none";
   const reportCard = $("audioReportCard");
   const banner = $("audioForensicStatusBanner");
   if (reportCard) reportCard.style.display = "none";
@@ -729,6 +1001,33 @@ function clearAudioReport() {
   }
 }
 
+let lastAudioReport = null;
+let lastAudioPcm = null;
+let lastAudioVisualData = null;
+
+function sanitizeAudioReportForExport(rep, visuals = null) {
+  return {
+    exportedAt: new Date().toISOString(),
+    overallVerdict: rep.overall_verdict ?? null,
+    verdictLabel: rep.verdict_label ?? null,
+    source: rep.source ?? null,
+    engine: rep.engine ?? null,
+    modelName: rep.model_name ?? null,
+    durationSec: typeof rep.duration_sec === "number" ? rep.duration_sec : null,
+    processingTimeMs: typeof rep.processing_time_ms === "number" ? rep.processing_time_ms : null,
+    aiProbability: typeof rep.ai_probability === "number" ? rep.ai_probability : null,
+    confidence: typeof rep.confidence === "number" ? rep.confidence : null,
+    analyzedWindows: typeof rep.analyzed_windows === "number" ? rep.analyzed_windows : null,
+    totalWindows: typeof rep.total_windows === "number" ? rep.total_windows : null,
+    incidentsCount: typeof rep.incidents_count === "number" ? rep.incidents_count : 0,
+    flaggedIncidents: Array.isArray(rep.flagged_incidents) ? rep.flagged_incidents : [],
+    timeline: Array.isArray(rep.timeline) ? rep.timeline : [],
+    visuals,
+    analysisId: rep.analysis_id ?? null,
+    disclaimer: rep.disclaimer ?? null,
+  };
+}
+
 function showPlaybackCaptureUI(visible) {
   const box = $("playbackLiveBox");
   if (!box) return;
@@ -738,7 +1037,7 @@ function showPlaybackCaptureUI(visible) {
     clearAudioReport();
     const pill = $("audioForensicPill");
     if (pill) {
-      pill.textContent = "● RECORDING";
+      pill.textContent = "Recording";
       pill.className = "pill good";
     }
   }
@@ -754,9 +1053,11 @@ function showPlaybackCaptureError(msg) {
   }
   if (banner) {
     banner.style.display = "block";
-    banner.style.background = "#3b1219";
-    banner.style.color = "#ffabb9";
-    banner.innerHTML = `<strong>⚠️ Playback Error:</strong> ${msg}`;
+    banner.className = "playback-status-banner status-banner--error";
+    banner.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = "Playback Error: ";
+    banner.append(strong, document.createTextNode(String(msg || "")));
   }
 }
 
@@ -771,26 +1072,54 @@ function renderCompleteAudioReport(rep) {
   const reportCard = $("audioReportCard");
   if (!reportCard) return;
 
-  const isFake = rep.incidents_count > 0 || rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED";
-  const isNoSpeech = rep.analyzed_windows === 0;
+  const isFailed = rep.status === "error"
+    || rep.overall_verdict === "ANALYSIS_FAILED"
+    || rep.verdict === "analysis_failed";
+  const isFake = !isFailed && (
+    rep.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
+    || rep.verdict === "likely_ai"
+    || (rep.incidents_count > 0
+      && rep.overall_verdict !== "CLEAN_SPEECH"
+      && rep.overall_verdict !== "NO_SPEECH"
+      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
+      && rep.overall_verdict !== "UNCERTAIN")
+  );
+  const isNoSpeech = !isFailed && !isFake && (
+    rep.overall_verdict === "NO_SPEECH"
+    || rep.verdict === "no_speech"
+    || (rep.analyzed_windows === 0
+      && rep.overall_verdict !== "UNCERTAIN_AUDIO"
+      && rep.overall_verdict !== "UNCERTAIN"
+      && rep.verdict !== "uncertain"
+      && rep.verdict !== "inconclusive")
+  );
+  const isGenuine = !isFailed && !isFake && !isNoSpeech && (rep.overall_verdict === "CLEAN_SPEECH" || rep.verdict === "likely_human");
+  const isInconclusive = !isFailed && !isFake && !isNoSpeech && !isGenuine;
 
-  let maxSpoof = 0;
-  let minCm = 999;
-  let avgCm = 0;
+  let maxSpoof = null;
+  let minCm = null;
+  let sumCm = 0;
+  let activeCmCount = 0;
   let activeCount = 0;
   if (Array.isArray(rep.timeline)) {
     for (const w of rep.timeline) {
-      if (w.is_speech && w.p_spoof != null) {
+      if (w.is_speech) {
         activeCount++;
-        if (w.p_spoof > maxSpoof) maxSpoof = w.p_spoof;
-        if (w.cm_score < minCm) minCm = w.cm_score;
-        avgCm += w.cm_score;
+        if (typeof w.p_spoof === "number" && Number.isFinite(w.p_spoof)) {
+          if (maxSpoof === null || w.p_spoof > maxSpoof) maxSpoof = w.p_spoof;
+        }
+        if (typeof w.cm_score === "number" && Number.isFinite(w.cm_score)) {
+          if (minCm === null || w.cm_score < minCm) minCm = w.cm_score;
+          sumCm += w.cm_score;
+          activeCmCount++;
+        }
       }
     }
   }
-  if (activeCount > 0) avgCm = avgCm / activeCount;
-  else avgCm = 0;
-  if (minCm === 999) minCm = 0;
+  const avgCm = activeCmCount > 0 ? sumCm / activeCmCount : null;
+  const topLevelCm = typeof rep.cm_score === "number" && Number.isFinite(rep.cm_score) ? rep.cm_score : null;
+  const effectiveMinCm = minCm !== null ? minCm : topLevelCm;
+  const effectiveAvgCm = avgCm !== null ? avgCm : topLevelCm;
 
   const verdictBanner = $("reportVerdictBanner");
   const verdictIcon   = $("reportVerdictIcon");
@@ -804,90 +1133,279 @@ function renderCompleteAudioReport(rep) {
   const incListEl     = $("reportIncidentsList");
   const modelInfoEl   = $("reportModelInfo");
 
-  if (isFake) {
-    pill.textContent = "⚠️ SYNTHETIC VOICE";
+  const isZeroTrue = rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue");
+  const isCustomRest = rep.engine === "custom_audio" || rep.engine === "custom_rest" || String(rep.provider || "").startsWith("profile:");
+  const customProviderLabel = rep.providerName || rep.model_name || "Custom Audio API";
+
+  if (isFailed) {
+    pill.textContent = "Analysis Failed";
     pill.className = "pill bad";
-    verdictBanner.style.background = "linear-gradient(180deg, #3b1219, #250b10)";
-    verdictBanner.style.color = "#ffadba";
-    verdictIcon.textContent = "⚠️";
+    verdictBanner.className = "verdict-banner verdict-banner--bad";
+    verdictIcon.textContent = "×";
+    verdictTitle.textContent = "AUDIO ANALYSIS FAILED";
+    verdictTitle.className = "verdict-title tone-bad";
+    verdictSub.textContent = rep.verdict_label || "The analysis provider could not complete audio evaluation";
+
+    confEl.textContent = "Unavailable";
+    confEl.className = "metric-val tone-muted";
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.className = "metric-val tone-muted";
+    expEl.replaceChildren(document.createTextNode("Audio analysis did not complete successfully. Verify your provider configuration and try scanning again."));
+    incListEl.style.display = "none";
+    incListEl.replaceChildren();
+  } else if (isFake) {
+    pill.textContent = "Synthetic Voice";
+    pill.className = "pill bad";
+    verdictBanner.className = "verdict-banner verdict-banner--bad";
+    verdictIcon.textContent = "!";
     verdictTitle.textContent = "SYNTHETIC / AI-GENERATED AUDIO";
-    verdictTitle.style.color = "#ff4d6d";
-    verdictSub.textContent = `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`;
+    verdictTitle.className = "verdict-title tone-bad";
+    verdictSub.textContent = rep.incidents_count > 0
+      ? `Acoustic artifacts detected in ${rep.incidents_count} speech segment(s)`
+      : "Provider detected synthetic speech patterns";
 
-    confEl.textContent = `${(maxSpoof * 100).toFixed(1)}% Synthetic`;
-    confEl.style.color = "#ff6b81";
-    cmEl.textContent = minCm.toFixed(2);
-    cmEl.style.color = "#ff4d6d";
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
+        ? rep.ai_probability
+        : (maxSpoof !== null ? maxSpoof : null));
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Synthetic` : "Unavailable";
+    confEl.className = "metric-val tone-bad";
 
-    if (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue")) {
-      expEl.innerHTML = `ZeroTrue Online API detected <strong>AI-generated voice patterns</strong>. Acoustic phase continuity and spectral signatures indicate synthetic speech generation.`;
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.className = effectiveMinCm !== null ? "metric-val tone-bad" : "metric-val tone-muted";
+
+    expEl.replaceChildren();
+    if (isZeroTrue) {
+      const pfx = document.createTextNode("ZeroTrue Online API detected ");
+      const st = document.createElement("strong");
+      st.textContent = "AI-generated voice patterns";
+      const sfx = document.createTextNode(". Acoustic phase continuity and spectral signatures indicate synthetic speech generation.");
+      expEl.append(pfx, st, sfx);
+    } else if (isCustomRest) {
+      const pfx = document.createTextNode(`${customProviderLabel} detected `);
+      const st = document.createElement("strong");
+      st.textContent = "synthetic voice patterns";
+      const sfx = document.createTextNode(rep.explanation ? `. ${rep.explanation}` : ".");
+      expEl.append(pfx, st, sfx);
     } else {
-      expEl.innerHTML = `Local wav2vec 2.0 XLSR-300M + AASIST neural model detected <strong>synthetic speech markers</strong>. Anomalous spectral phase signatures drove the countermeasure (CM) score negative.`;
+      const pfx = document.createTextNode("Local wav2vec 2.0 XLSR-300M + AASIST neural model detected ");
+      const st = document.createElement("strong");
+      st.textContent = "synthetic speech markers";
+      const sfx = document.createTextNode(". Anomalous spectral phase signatures drove the countermeasure (CM) score negative.");
+      expEl.append(pfx, st, sfx);
     }
 
     if (Array.isArray(rep.flagged_incidents) && rep.flagged_incidents.length > 0) {
       incListEl.style.display = "block";
-      let incHtml = `<div style="font-weight:600; color:#ff9090; margin-bottom:4px;">Flagged Suspicious Passages:</div><ul style="padding-left:16px; margin:0;">`;
+      incListEl.replaceChildren();
+      const header = document.createElement("div");
+      header.className = "incidents-heading";
+      header.textContent = "Flagged Suspicious Passages:";
+      const ul = document.createElement("ul");
+      ul.className = "incidents-list";
       for (const inc of rep.flagged_incidents) {
-        incHtml += `<li style="margin:2px 0;"><strong>[${inc.timestamp_range}]</strong> ${inc.description}</li>`;
+        const li = document.createElement("li");
+        const strong = document.createElement("strong");
+        strong.textContent = `[${inc.timestamp_range || "00:00"}] `;
+        li.append(strong, document.createTextNode(String(inc.description || "")));
+        ul.append(li);
       }
-      incHtml += `</ul>`;
-      incListEl.innerHTML = incHtml;
+      incListEl.append(header, ul);
     } else {
       incListEl.style.display = "none";
+      incListEl.replaceChildren();
     }
   } else if (isNoSpeech) {
     pill.textContent = "Low Audio";
     pill.className = "pill muted";
-    verdictBanner.style.background = "linear-gradient(180deg, #261e12, #1a140b)";
-    verdictBanner.style.color = "#ffd166";
-    verdictIcon.textContent = "🎙️";
+    verdictBanner.className = "verdict-banner verdict-banner--muted";
+    verdictIcon.textContent = "—";
     verdictTitle.textContent = "NO ACTIVE SPEECH DETECTED";
-    verdictTitle.style.color = "#fcd34d";
+    verdictTitle.className = "verdict-title tone-muted";
     verdictSub.textContent = "Audio contained silence, noise, or sound without detectable human speech";
 
-    confEl.textContent = "Inconclusive";
-    confEl.style.color = "#94a3b8";
-    cmEl.textContent = "0.00";
-    cmEl.style.color = "#94a3b8";
-    expEl.textContent = "Audio did not contain sufficient voice energy for anti-spoofing feature extraction.";
+    confEl.textContent = "Unavailable";
+    confEl.className = "metric-val tone-muted";
+    cmEl.textContent = "N/A";
+    cmEl.className = "metric-val tone-muted";
+    expEl.replaceChildren(document.createTextNode("Audio did not contain sufficient voice energy for anti-spoofing feature extraction."));
     incListEl.style.display = "none";
+    incListEl.replaceChildren();
+  } else if (isInconclusive) {
+    pill.textContent = "Inconclusive";
+    pill.className = "pill warn";
+    verdictBanner.className = "verdict-banner verdict-banner--warn";
+    verdictIcon.textContent = "?";
+    verdictTitle.textContent = "INCONCLUSIVE AUDIO VERDICT";
+    verdictTitle.className = "verdict-title tone-warn";
+    verdictSub.textContent = "Audio signals were ambiguous or confidence was insufficient for classification";
+
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : null;
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% (Uncertain)` : "Unavailable";
+    confEl.className = "metric-val tone-warn";
+    cmEl.textContent = effectiveMinCm !== null ? effectiveMinCm.toFixed(2) : "N/A";
+    cmEl.className = effectiveMinCm !== null ? "metric-val tone-warn" : "metric-val tone-muted";
+    expEl.replaceChildren(document.createTextNode("The detection engine could not reach a high-confidence determination. Recommend manual inspection or gathering additional audio."));
+    incListEl.style.display = "none";
+    incListEl.replaceChildren();
   } else {
+    // Verified Genuine
     pill.textContent = "Verified Genuine";
     pill.className = "pill good";
-    verdictBanner.style.background = "linear-gradient(180deg, #0e291e, #071711)";
-    verdictBanner.style.color = "#8ff0bd";
-    verdictIcon.textContent = "✅";
+    verdictBanner.className = "verdict-banner verdict-banner--good";
+    verdictIcon.textContent = "✓";
     verdictTitle.textContent = "VERIFIED GENUINE AUDIO";
-    verdictTitle.style.color = "#4ade80";
-    verdictSub.textContent = `All ${rep.analyzed_windows} speech segments verified as authentic human voice`;
+    verdictTitle.className = "verdict-title tone-good";
+    verdictSub.textContent = rep.analyzed_windows > 1
+      ? `All ${rep.analyzed_windows} speech segments verified as authentic human voice`
+      : "Speech evaluated as authentic human voice";
 
-    const authenticPct = Math.min(99.9, Math.max(90.0, 100 - (maxSpoof * 100)));
-    confEl.textContent = `${authenticPct.toFixed(1)}% Authentic`;
-    confEl.style.color = "#4ade80";
-    cmEl.textContent = avgCm >= 0 ? `+${avgCm.toFixed(2)}` : avgCm.toFixed(2);
-    cmEl.style.color = "#4ade80";
+    const confVal = typeof rep.confidence === "number" && Number.isFinite(rep.confidence)
+      ? rep.confidence
+      : (typeof rep.human_probability === "number" && Number.isFinite(rep.human_probability)
+        ? rep.human_probability
+        : (typeof rep.ai_probability === "number" && Number.isFinite(rep.ai_probability)
+          ? (1 - rep.ai_probability)
+          : (activeCount > 0 && maxSpoof !== null ? (1 - maxSpoof) : null)));
+    confEl.textContent = confVal !== null ? `${(confVal * 100).toFixed(1)}% Authentic` : "Unavailable";
+    confEl.className = "metric-val tone-good";
 
-    if (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue")) {
-      expEl.innerHTML = `ZeroTrue Online API verified this audio as <strong>authentic human speech</strong>. Organic acoustic distribution confirmed.`;
+    cmEl.textContent = effectiveAvgCm !== null
+      ? (effectiveAvgCm >= 0 ? `+${effectiveAvgCm.toFixed(2)}` : effectiveAvgCm.toFixed(2))
+      : "N/A";
+    cmEl.className = effectiveAvgCm !== null ? "metric-val tone-good" : "metric-val tone-muted";
+
+    expEl.replaceChildren();
+    if (isZeroTrue) {
+      const pfx = document.createTextNode("ZeroTrue Online API verified this audio as ");
+      const st = document.createElement("strong");
+      st.textContent = "authentic human speech";
+      const sfx = document.createTextNode(". Organic acoustic distribution confirmed.");
+      expEl.append(pfx, st, sfx);
+    } else if (isCustomRest) {
+      const pfx = document.createTextNode(`${customProviderLabel} evaluated this audio as `);
+      const st = document.createElement("strong");
+      st.textContent = "authentic human speech";
+      const sfx = document.createTextNode(rep.explanation ? `. ${rep.explanation}` : ".");
+      expEl.append(pfx, st, sfx);
     } else {
-      expEl.innerHTML = `Acoustic feature analysis passed verification criteria. Vocal tract resonance and spectro-temporal phase graphs show organic human speech patterns.`;
+      const pfx = document.createTextNode("Acoustic feature analysis passed verification criteria. Vocal tract resonance and spectro-temporal phase graphs show organic human speech patterns.");
+      expEl.append(pfx);
     }
     incListEl.style.display = "none";
+    incListEl.replaceChildren();
   }
 
-  durEl.textContent = `${rep.duration_sec}s`;
+  durEl.textContent = `${rep.duration_sec ?? 0}s`;
   latEl.textContent = `${rep.processing_time_ms || 0} ms`;
   if (modelInfoEl && rep.model_name) modelInfoEl.textContent = rep.model_name;
 
   const engineBadge = $("reportEngineBadge");
   if (engineBadge) {
-    engineBadge.textContent = (rep.engine === "cloud_zerotrue" || rep.source?.includes("ZeroTrue"))
-      ? "ZeroTrue Cloud API"
-      : "Local Engine (CUDA)";
+    if (isZeroTrue) engineBadge.textContent = "ZeroTrue Cloud API";
+    else if (isCustomRest) engineBadge.textContent = customProviderLabel;
+    else if (rep.engine === "moodylens_server") engineBadge.textContent = "Moody Lens Server";
+    else if (rep.engine === "custom") engineBadge.textContent = "Custom REST API";
+    else engineBadge.textContent = rep.source || "Local Engine (CUDA)";
   }
 
+  lastAudioVisualData = null;
+  lastAudioReport = sanitizeAudioReportForExport(rep, null);
+  const dlBtn = $("downloadAudioReport");
+
   reportCard.style.display = "block";
+
+  if (lastAudioPcm && lastAudioPcm.length >= 512 && $("audioVisualSection")) {
+    if (dlBtn) dlBtn.disabled = true;
+    const pcmSnapshot = lastAudioPcm;
+    import("./audio/audio-visuals.mjs")
+      .then(({ renderAudioVisuals }) => {
+        const visuals = renderAudioVisuals({
+          pcm: pcmSnapshot,
+          sampleRate: 16000,
+          timeline: rep.timeline || [],
+          durationSec: rep.duration_sec ?? (pcmSnapshot.length / 16000),
+          waveformCanvas: $("audioWaveformCanvas"),
+          spectrogramCanvas: $("audioSpectrogramCanvas"),
+        });
+        lastAudioVisualData = visuals;
+        if ($("audioVisualMeta")) {
+          $("audioVisualMeta").textContent = `${visuals.spectrogramFrames} frames · 0–8 kHz`;
+        }
+        $("audioVisualSection").style.display = "block";
+        lastAudioReport = sanitizeAudioReportForExport(rep, visuals);
+      })
+      .catch(err => console.warn("Could not render audio visuals:", err))
+      .finally(() => { if (dlBtn) dlBtn.disabled = false; });
+  } else {
+    if (dlBtn) dlBtn.disabled = false;
+  }
+}
+
+$("downloadAudioReport")?.addEventListener("click", () => {
+  if (!lastAudioReport) return;
+  const blob = new Blob([JSON.stringify(lastAudioReport, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "audio-forensic-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+
+let selectedAudioFile = null;
+let selectedAudioObjectUrl = "";
+
+function clearSelectedAudio() {
+  selectedAudioFile = null;
+  lastAudioPcm = null;
+  lastAudioVisualData = null;
+  const player = $("audioPreviewPlayer");
+  if (player) {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    player.style.display = "none";
+  }
+  if (selectedAudioObjectUrl) {
+    URL.revokeObjectURL(selectedAudioObjectUrl);
+    selectedAudioObjectUrl = "";
+  }
+  if ($("audioFileInput")) $("audioFileInput").value = "";
+  if ($("audioFileInfo")) $("audioFileInfo").style.display = "none";
+  if ($("btnAnalyzeAudio")) $("btnAnalyzeAudio").disabled = true;
+}
+
+function selectAudioFile(file) {
+  if (!file) return;
+  const validExts = [".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac", ".aac"];
+  const name = file.name.toLowerCase();
+  if (!file.type.startsWith("audio/") && !validExts.some(ext => name.endsWith(ext))) {
+    clearSelectedAudio();
+    showPlaybackCaptureError("Selected file is not an audio file (.wav, .mp3, .m4a, .webm).");
+    return;
+  }
+  clearSelectedAudio();
+  clearAudioReport();
+  selectedAudioFile = file;
+  selectedAudioObjectUrl = URL.createObjectURL(file);
+  const player = $("audioPreviewPlayer");
+  if (player) {
+    player.src = selectedAudioObjectUrl;
+    player.style.display = "block";
+  }
+  if ($("audioFileInfo")) $("audioFileInfo").style.display = "block";
+  if ($("audioFileName")) $("audioFileName").textContent = file.name;
+  if ($("audioFileMeta")) $("audioFileMeta").textContent = formatBytes(file.size);
+  if ($("btnAnalyzeAudio")) $("btnAnalyzeAudio").disabled = false;
 }
 
 async function processSharedAudioFile(file) {
@@ -903,14 +1421,19 @@ async function processSharedAudioFile(file) {
   const pill = $("audioForensicPill");
   const banner = $("audioForensicStatusBanner");
   if (pill) {
-    pill.textContent = "● ANALYZING";
+    pill.textContent = "Checking";
     pill.className = "pill good";
   }
   if (banner) {
     banner.style.display = "block";
-    banner.style.background = "#141e30";
-    banner.style.color = "#bdc8da";
-    banner.innerHTML = `<strong>📁 Analyzing "${file.name}"...</strong><br><span>Decoding stream and extracting acoustic embeddings...</span>`;
+    banner.className = "playback-status-banner status-banner--info";
+    banner.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = `Analyzing "${file.name}"…`;
+    const br = document.createElement("br");
+    const span = document.createElement("span");
+    span.textContent = "Decoding stream and extracting acoustic embeddings…";
+    banner.append(strong, br, span);
   }
 
   try {
@@ -918,6 +1441,7 @@ async function processSharedAudioFile(file) {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
     const pcm = audioBuffer.getChannelData(0);
+    lastAudioPcm = new Float32Array(pcm);
 
     let binary = "";
     const bytes = new Uint8Array(pcm.buffer);
@@ -927,9 +1451,16 @@ async function processSharedAudioFile(file) {
     }
     const pcm_b64 = btoa(binary);
     const durSec = Number((pcm.length / 16000).toFixed(2));
+    const selectedAudioProvider = $("spAudioProviderSelect")?.value || undefined;
     const rep = await send({
       type: "AUDIO_TRIGGER_DEEP_ANALYSIS",
-      payload: { pcm_b64, sample_rate: 16000, duration_sec: durSec }
+      payload: {
+        pcm_b64,
+        sample_rate: 16000,
+        duration_sec: durSec,
+        fileName: file.name,
+        ...(selectedAudioProvider ? { provider: selectedAudioProvider } : {}),
+      }
     });
 
     if (rep?.ok && rep.report) renderCompleteAudioReport(rep.report);
@@ -940,7 +1471,7 @@ async function processSharedAudioFile(file) {
 }
 
 $("audioFileInput")?.addEventListener("change", () => {
-  if ($("audioFileInput").files?.length) processSharedAudioFile($("audioFileInput").files[0]);
+  if ($("audioFileInput").files?.length) selectAudioFile($("audioFileInput").files[0]);
 });
 
 const audioDropzone = $("audioFileDropzone");
@@ -950,9 +1481,36 @@ if (audioDropzone) {
   audioDropzone.addEventListener("drop", e => {
     e.preventDefault();
     audioDropzone.classList.remove("dragover");
-    if (e.dataTransfer?.files?.length) processSharedAudioFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer?.files?.length) selectAudioFile(e.dataTransfer.files[0]);
   });
 }
+
+$("btnAnalyzeAudio")?.addEventListener("click", async () => {
+  if (!selectedAudioFile) return;
+  const btn = $("btnAnalyzeAudio");
+  btn.disabled = true;
+  btn.textContent = "Analyzing...";
+  try {
+    const provider = $("spAudioProviderSelect")?.value;
+    if (provider) await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: provider });
+    await processSharedAudioFile(selectedAudioFile);
+  } finally {
+    btn.textContent = "Analyze Audio";
+    btn.disabled = !selectedAudioFile;
+  }
+});
+
+$("btnClearAudio")?.addEventListener("click", () => {
+  clearSelectedAudio();
+  clearAudioReport();
+});
+
+window.addEventListener("pagehide", () => {
+  if (selectedAudioObjectUrl) {
+    URL.revokeObjectURL(selectedAudioObjectUrl);
+    selectedAudioObjectUrl = "";
+  }
+});
 
 $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
   const btn = $("btnStartPlaybackCapture");
@@ -966,7 +1524,7 @@ $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
     if ($("playbackTimerText")) $("playbackTimerText").textContent = "0.0s / 30s";
     if ($("playbackSpeechIndicator")) {
       $("playbackSpeechIndicator").textContent = "Waiting for audio…";
-      $("playbackSpeechIndicator").style.color = "#cbd5e1";
+      $("playbackSpeechIndicator").className = "speech-status-text";
     }
     showPlaybackCaptureUI(true);
 
@@ -982,7 +1540,7 @@ $("btnStartPlaybackCapture")?.addEventListener("click", async () => {
 $("btnStopAndAnalyzePlayback")?.addEventListener("click", async () => {
   const btn = $("btnStopAndAnalyzePlayback");
   if (btn) btn.disabled = true;
-  if ($("playbackLiveStatus")) $("playbackLiveStatus").textContent = "Stopping & analyzing audio...";
+  if ($("playbackLiveStatus")) $("playbackLiveStatus").textContent = "Stopping & analyzing audio…";
   try {
     await send({ type: "AUDIO_STOP_PLAYBACK_CAPTURE", reason: "manual_stop" });
   } catch (err) {
@@ -998,8 +1556,8 @@ chrome.runtime.onMessage.addListener(msg => {
     clearAudioReport();
     showPlaybackCaptureUI(true);
     if ($("playbackSpeechIndicator")) {
-      $("playbackSpeechIndicator").textContent = "🔊 Audio playing - capturing...";
-      $("playbackSpeechIndicator").style.color = "#86efac";
+      $("playbackSpeechIndicator").textContent = "Audio playing — capturing…";
+      $("playbackSpeechIndicator").className = "speech-status-text is-active";
     }
   }
 
@@ -1010,11 +1568,11 @@ chrome.runtime.onMessage.addListener(msg => {
     if ($("playbackTimerText")) $("playbackTimerText").textContent = `${msg.durationSec}s / ${msg.maxSec || 30}s`;
     if ($("playbackSpeechIndicator")) {
       if (msg.speechDetected) {
-        $("playbackSpeechIndicator").textContent = "🔊 Audio playing - capturing...";
-        $("playbackSpeechIndicator").style.color = "#86efac";
+        $("playbackSpeechIndicator").textContent = "Audio playing — capturing…";
+        $("playbackSpeechIndicator").className = "speech-status-text is-active";
       } else {
         $("playbackSpeechIndicator").textContent = "Waiting for audio…";
-        $("playbackSpeechIndicator").style.color = "#cbd5e1";
+        $("playbackSpeechIndicator").className = "speech-status-text";
       }
     }
   }
@@ -1024,12 +1582,14 @@ chrome.runtime.onMessage.addListener(msg => {
     clearAudioReport();
     const pill = $("audioForensicPill");
     const banner = $("audioForensicStatusBanner");
-    if (pill) { pill.textContent = "● ANALYZING"; pill.className = "pill good"; }
+    if (pill) { pill.textContent = "Checking"; pill.className = "pill good"; }
     if (banner) {
       banner.style.display = "block";
-      banner.style.background = "#141e30";
-      banner.style.color = "#bdc8da";
-      banner.innerHTML = `<strong>Executing GPU neural analysis (wav2vec 2.0 + AASIST)...</strong>`;
+      banner.className = "playback-status-banner status-banner--info";
+      banner.replaceChildren();
+      const strong = document.createElement("strong");
+      strong.textContent = "Executing GPU neural analysis (wav2vec 2.0 + AASIST)…";
+      banner.append(strong);
     }
   }
 
@@ -1045,9 +1605,11 @@ chrome.runtime.onMessage.addListener(msg => {
     if (pill) { pill.textContent = "No Audio"; pill.className = "pill muted"; }
     if (banner) {
       banner.style.display = "block";
-      banner.style.background = "#2a151b";
-      banner.style.color = "#ffabb9";
-      banner.innerHTML = `<strong>⚠️ Capture Cancelled:</strong> Ensure audio is actively playing in the tab.`;
+      banner.className = "playback-status-banner status-banner--error";
+      banner.replaceChildren();
+      const strong = document.createElement("strong");
+      strong.textContent = "Capture Cancelled: ";
+      banner.append(strong, document.createTextNode("Ensure audio is actively playing in the tab."));
     }
   }
 
@@ -1057,35 +1619,63 @@ chrome.runtime.onMessage.addListener(msg => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HISTORY (Image & Video Detection History)
+// HISTORY (Image, audio and video detection history)
 // ─────────────────────────────────────────────────────────────────────────────
+
+const RECENT_HISTORY_LIMIT = 15;
+let showAllHistory = false;
+let historyLoadId = 0;
 
 async function loadHistory() {
   const el = $("history");
   if (!el) return;
+  const loadId = ++historyLoadId;
   el.textContent = "Loading detection history…";
 
   try {
-    const [imgRes, vidRes] = await Promise.all([
-      send({ type: "GET_HISTORY" }).catch(() => ({ items: [] })),
-      send({ type: "VIDEO_GET_HISTORY" }).catch(() => ({ data: [] }))
+    const [imgRes, vidRes, audioRes] = await Promise.all([
+      send({ type: "GET_HISTORY" }).catch(() => null),
+      send({ type: "VIDEO_GET_HISTORY" }).catch(() => null),
+      send({ type: "AUDIO_GET_HISTORY" }).catch(() => null)
     ]);
+    if (loadId !== historyLoadId) return;
 
-    const imgItems = (imgRes?.items || []).map(i => ({ ...i, mediaType: "Image", timestamp: i.time }));
-    const vidItems = (Array.isArray(vidRes?.data) ? vidRes.data : []).map(v => ({ ...v, mediaType: "Video", timestamp: v.timestamp }));
+    const imageHistory = !imgRes?.error && Array.isArray(imgRes?.items) ? imgRes.items : null;
+    const videoHistory = vidRes?.ok === true && Array.isArray(vidRes.data) ? vidRes.data : null;
+    const audioHistory = audioRes?.ok === true && Array.isArray(audioRes.items) ? audioRes.items : null;
+    const unavailable = [imageHistory === null && "image", videoHistory === null && "video", audioHistory === null && "audio"].filter(Boolean).join(", ");
+    const imgItems = (imageHistory ?? []).map(i => ({ ...i, mediaType: "Image", timestamp: i?.time }));
+    const vidItems = (videoHistory ?? []).map(v => ({ ...v, mediaType: "Video", timestamp: v?.timestamp }));
+    const audioItems = (audioHistory ?? []).map(a => ({ ...a, mediaType: "Audio" }));
 
-    const combined = [...imgItems, ...vidItems]
+    const combined = [...imgItems, ...vidItems, ...audioItems]
       .filter(x => x && (x.timestamp || x.time))
-      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0))
-      .slice(0, 15);
+      .sort((a, b) => (b.timestamp || b.time || 0) - (a.timestamp || a.time || 0));
 
-    if (!combined.length) {
+    const toggle = $("spToggleHistory");
+    const hasOlderScans = combined.length > RECENT_HISTORY_LIMIT;
+    showAllHistory = hasOlderScans && showAllHistory;
+    if (toggle) {
+      toggle.style.display = hasOlderScans ? "" : "none";
+      toggle.setAttribute("aria-expanded", String(showAllHistory));
+      const scanLabel = unavailable ? " available scans" : " saved scans";
+      toggle.textContent = showAllHistory ? "Show recent scans" : "Show all " + combined.length + scanLabel;
+    }
+
+    if (!combined.length && !unavailable) {
       el.textContent = "No detections recorded yet.";
       return;
     }
 
     el.replaceChildren();
-    for (const item of combined) {
+    if (unavailable) {
+      const notice = document.createElement("p");
+      notice.className = "message error";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Could not load " + unavailable + " detection history. Select Refresh to try again.";
+      el.appendChild(notice);
+    }
+    for (const item of showAllHistory ? combined : combined.slice(0, RECENT_HISTORY_LIMIT)) {
       const row = document.createElement("div");
       row.className = "history-item";
 
@@ -1099,27 +1689,55 @@ async function loadHistory() {
       sub.style.color = "var(--text-subtle)";
       const dateStr = item.dateFormatted || new Date(item.timestamp || item.time).toLocaleString();
       const modelStr = item.model || item.provider || "";
-      sub.textContent = `${dateStr}${modelStr ? " · " + modelStr : ""}`;
+      const audioSource = item.mediaType === "Audio" ? (item.fileName || item.audioSource || "") : "";
+      sub.textContent = [audioSource, dateStr, modelStr].filter(Boolean).join(" · ");
 
       left.append(label, sub);
+      if (item.mediaType === "Audio" && item.sourceUrl) {
+        try {
+          const url = new URL(item.sourceUrl);
+          if (url.protocol === "http:" || url.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open captured page";
+            left.appendChild(link);
+          }
+        } catch {}
+      }
 
       const pill = document.createElement("span");
       pill.className = `pill ${item.isAI ? "bad" : item.isAI === false ? "good" : "muted"}`;
-      pill.textContent = item.confidence ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
+      pill.textContent = item.confidence != null ? `${Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}%` : "Done";
 
       row.append(left, pill);
       el.appendChild(row);
     }
   } catch (err) {
-    el.textContent = "Could not load history: " + err.message;
+    if (loadId === historyLoadId) el.textContent = "Could not load history: " + err.message;
   }
 }
 $("refreshHistory")?.addEventListener("click", loadHistory);
+$("spToggleHistory")?.addEventListener("click", () => {
+  showAllHistory = !showAllHistory;
+  return loadHistory();
+});
 
-$("spClearHistory")?.addEventListener("click", async () => {
-  if (confirm("Clear local detection history?")) {
-    await chrome.storage.local.set({ detectionHistory: [], videoDetectionHistory: [] });
+$("spClearHistory")?.addEventListener("click", async event => {
+  if (!confirm("Clear saved image, audio and video detection history?")) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  ++historyLoadId;
+  try {
+    const response = await send({ type: "CLEAR_DETECTION_HISTORY" });
+    if (!response?.ok) throw new Error(response?.error || "The extension did not confirm the clear.");
     await loadHistory();
+  } catch (error) {
+    const el = $("history");
+    if (el) el.textContent = "Could not clear detection history. " + (error?.message || String(error));
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -1163,10 +1781,10 @@ function updateProviderWarningBanners(pubStatus) {
   const imgProviderLabels = {
     bitmind: "BitMind",
     zerotrue: "ZeroTrue",
-    custom: "Custom API",
+    custom: pubStatus.customProviderName || "Custom API",
     moodylens: "Moody Lens"
   };
-  const imgProviderName = imgProviderLabels[activeImgProvider] || activeImgProvider;
+  const imgProviderName = pubStatus.activeImageProfileName || imgProviderLabels[activeImgProvider] || activeImgProvider;
   const imgReadiness = pubStatus.imageReadiness || { state: pubStatus.imageProviderConfigured ? "unverified" : "not_configured" };
 
   if (imgWarnEl && imgWarnText) {
@@ -1183,7 +1801,7 @@ function updateProviderWarningBanners(pubStatus) {
 
   // 2. Video Provider Warning Banner & BitMind Platform Notice
   const activeVidProvider = $("spVideoProviderSelect")?.value || pubStatus.videoActiveProvider || "bitmind";
-  const vidProviderName = imgProviderLabels[activeVidProvider] || activeVidProvider;
+  const vidProviderName = pubStatus.activeVideoProfileName || imgProviderLabels[activeVidProvider] || activeVidProvider;
   const vidReadiness = pubStatus.videoReadiness || { state: pubStatus.videoProviderConfigured ? "unverified" : "not_configured" };
 
   const bitmindNotice = $("spBitmindVideoNotice");
@@ -1229,12 +1847,40 @@ async function initSettingsPane() {
         $("spZeroTrueState").textContent = pillInfo.text;
         $("spZeroTrueState").className = `pill ${pillInfo.cls}`;
       }
-      if ($("spImageProviderSelect") && pubStatus.activeProvider) {
-        $("spImageProviderSelect").value = pubStatus.activeProvider;
-        updateSpImageModelBadge(pubStatus.activeProvider);
+      if ($("spImageProviderSelect")) {
+        const activeImg = pubStatus.activeProvider || "bitmind";
+        populateSpSelectOptions(
+          $("spImageProviderSelect"),
+          [
+            ["bitmind", "BitMind Oracle"],
+            ["zerotrue", "ZeroTrue Cloud AI"],
+            ["moodylens", "Mad-Eye Moody Lens Server"],
+            ["custom", "Custom REST API"],
+          ],
+          pubStatus.imageProfiles,
+          activeImg,
+          "bitmind"
+        );
+        updateSpImageModelBadge(activeImg, pubStatus);
       }
-      if ($("spVideoProviderSelect") && pubStatus.videoActiveProvider) {
-        $("spVideoProviderSelect").value = pubStatus.videoActiveProvider;
+      const videoProvider = $("spVideoProviderSelect");
+      if (videoProvider) {
+        const prevVidVal = videoProvider.value;
+        const activeVid = pubStatus.videoActiveProvider || "bitmind";
+        populateSpSelectOptions(
+          videoProvider,
+          [
+            ["bitmind", "BitMind detect-video"],
+            ["zerotrue", "ZeroTrue Video AI"],
+            ["moodylens", "Moody Lens Server (Frame analysis)"],
+            ["custom", "Custom Video REST API"],
+          ],
+          pubStatus.videoProfiles,
+          activeVid,
+          "bitmind"
+        );
+        updateSpVideoModelBadge(activeVid, pubStatus);
+        if (prevVidVal && prevVidVal !== activeVid) resetVideoResult();
       }
       updateProviderWarningBanners(pubStatus);
 
@@ -1248,7 +1894,7 @@ async function initSettingsPane() {
         $("spToggleImageScan").className = pubStatus.scanEnabled ? "secondary full" : "primary full";
       }
 
-      const vidScanActive = pubStatus.videoScanEnabled !== false;
+      const vidScanActive = Boolean(pubStatus.videoScanEnabled);
       if ($("spVideoScanState")) {
         $("spVideoScanState").textContent = vidScanActive ? "On" : "Off";
         $("spVideoScanState").className = `pill ${vidScanActive ? "good" : "muted"}`;
@@ -1262,11 +1908,24 @@ async function initSettingsPane() {
     console.warn("Could not load public status:", err);
   }
 
-  // Load audio config for ZeroTrue
+  // Load audio config for ZeroTrue & custom audio profiles
   try {
     const res = await send({ type: "GET_AUDIO_CONFIG" });
     if (res?.ok) {
-      if ($("spAudioEngineSelect") && res.audioEngineMode) $("spAudioEngineSelect").value = res.audioEngineMode;
+      const audioMode = res.audioEngineMode || "auto";
+      const spAudioDetectorBuiltins = [
+        ["moodylens", "Mad-Eye Moody Lens Server"],
+        ["zerotrue", "ZeroTrue Cloud AI"],
+      ];
+      const audioBuiltins = [
+        ["auto", "Auto — Local + ZeroTrue fallback"],
+        ["zerotrue", "ZeroTrue Voice AI"],
+        ["local", "Local Model Only (127.0.0.1:8765)"],
+        ["moodylens", "Moody Lens Server"],
+      ];
+      populateSpSelectOptions($("spAudioProviderSelect"), spAudioDetectorBuiltins, [], audioMode, "moodylens");
+      populateSpSelectOptions($("spAudioEngineSelect"), audioBuiltins, res.audioProfiles, audioMode, "auto");
+      updateSpAudioModelBadge($("spAudioProviderSelect")?.value || "moodylens", res);
     }
   } catch {}
 }
@@ -1333,7 +1992,14 @@ $("spBtnTestBitmindKey")?.addEventListener("click", async () => {
   }
 });
 
-// ZeroTrue Actions
+// ZeroTrue / Audio Actions
+$("spAudioProviderSelect")?.addEventListener("change", async () => {
+  const mode = $("spAudioProviderSelect").value;
+  updateSpAudioModelBadge(mode);
+  await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
+  await initSettingsPane();
+});
+
 $("spAudioEngineSelect")?.addEventListener("change", async () => {
   const mode = $("spAudioEngineSelect").value;
   await send({ type: "SAVE_ZEROTRUE_CONFIG", engineMode: mode });
@@ -1448,7 +2114,7 @@ $("spToggleVideoScan")?.addEventListener("click", async () => {
   setInlineStatusMessage("spVideoScanMsg", "");
   try {
     const status = await send({ type: "GET_PUBLIC_STATUS" });
-    const isCurrentlyOn = status.videoScanEnabled !== false;
+    const isCurrentlyOn = Boolean(status.videoScanEnabled);
     if (isCurrentlyOn) {
       const res = await send({ type: "DISABLE_VIDEO_SCANNING" });
       if (!res?.ok) throw new Error(res?.error || "Could not disable video auto-scanning.");
@@ -1484,7 +2150,7 @@ async function checkPendingReviews() {
   }
   if (data.pendingReviewVideo) {
     switchTab("subPaneVideo");
-    if ($("spVideoUrlInput")) $("spVideoUrlInput").value = data.pendingReviewVideo;
+    selectVideoUrl(data.pendingReviewVideo);
     await chrome.storage.local.remove("pendingReviewVideo");
   }
 }
@@ -1497,8 +2163,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
     if (changes.pendingReviewVideo?.newValue) {
       switchTab("subPaneVideo");
-      if ($("spVideoUrlInput")) $("spVideoUrlInput").value = changes.pendingReviewVideo.newValue;
+      selectVideoUrl(changes.pendingReviewVideo.newValue);
       chrome.storage.local.remove("pendingReviewVideo");
+    }
+    if (changes.imageProfiles || changes.videoProfiles || changes.audioProfiles
+      || changes.activeProvider || changes.videoActiveProvider || changes.audioEngineMode) {
+      initSettingsPane().catch(() => {});
     }
   }
 });

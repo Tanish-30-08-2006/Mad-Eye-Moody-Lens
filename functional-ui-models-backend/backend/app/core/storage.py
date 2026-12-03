@@ -31,6 +31,11 @@ def explanation_prefix(analysis_id: str) -> str:
     return f"explanations/{analysis_id}/"
 
 
+def forensics_prefix(analysis_id: str) -> str:
+    """Forensic layers (A3): grids of block statistics, same 7-day expiry as the analysis."""
+    return f"forensics/{analysis_id}/"
+
+
 class Storage(ABC):
     @abstractmethod
     def put_file(self, key: str, path: str) -> None: ...

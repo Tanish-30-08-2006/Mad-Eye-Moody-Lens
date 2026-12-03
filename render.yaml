@@ -1,0 +1,173 @@
+# Render Blueprint: Mad-Eye Moody Lens backend (API, workers, Postgres, Redis)
+# and the optional Telegram bot. Step-by-step guide: docs/deployment/web-backend-render.md
+#
+# Fields marked `sync: false` are asked for once, when the Blueprint is first created.
+# Leave a field blank to keep the default. The web frontend is deployed separately on Vercel.
+#
+# Memory (CLAUDE.md rule 3): worker-fast loads image + face + audio (~2.5 GB) -> 4 GB plan;
+# worker-video loads face + audio (~1.75 GB) -> 2 GB plan. For a stub demo (no models),
+# set MML_DETECTOR_BACKEND=stub and drop both workers to 0.5c-512mb.
+
+services:
+  # ---------------------------------------------------------------- API (public)
+  - type: web
+    name: mml-api
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerContext: .
+    dockerfilePath: ./functional-ui-models-backend/backend/Dockerfile.render
+    preDeployCommand: alembic upgrade head
+    healthCheckPath: /api/v1/health
+    # ONE instance, as in docker-compose.prod.yml (CLAUDE.md rule 7).
+    numInstances: 1
+    envVars:
+      - fromGroup: mml-shared
+      - key: MML_DATABASE_URL
+        fromDatabase: { name: mml-postgres, property: connectionString }
+      - key: MML_REDIS_URL
+        fromService: { type: keyvalue, name: mml-redis, property: connectionString }
+      # Render only appends to X-Forwarded-For; rate limits key on Cloudflare's header instead.
+      - key: MML_CLIENT_IP_HEADER
+        value: true-client-ip
+      - key: MML_METRICS_ENABLED
+        value: "false"
+      # JSON list. Not needed when the Vercel frontend uses its /api rewrite (same origin).
+      # Cross-origin frontend only: e.g. ["https://mad-eye-moody-lens.vercel.app"]
+      - key: MML_CORS_ORIGINS
+        sync: false
+      # JSON list of API keys for trusted clients (the Telegram bot), e.g. ["<long random key>"]
+      - key: MML_API_KEYS
+        sync: false
+      - key: MML_S3_ENDPOINT_URL
+        sync: false
+      - key: MML_S3_BUCKET
+        sync: false
+      - key: MML_S3_ACCESS_KEY
+        sync: false
+      - key: MML_S3_SECRET_KEY
+        sync: false
+
+  # ------------------------------------------------- worker: image + audio (sync)
+  - type: worker
+    name: mml-worker-fast
+    runtime: docker
+    region: singapore
+    plan: 2c-4g
+    dockerContext: .
+    dockerfilePath: ./functional-ui-models-backend/backend/Dockerfile.render
+    dockerCommand: celery -A app.worker.celery_app worker -Q inference.fast --concurrency=1 --loglevel=INFO -n fast@%h
+    envVars:
+      - fromGroup: mml-shared
+      - key: MML_DATABASE_URL
+        fromDatabase: { name: mml-postgres, property: connectionString }
+      - key: MML_REDIS_URL
+        fromService: { type: keyvalue, name: mml-redis, property: connectionString }
+      - key: MML_WORKER_QUEUES
+        value: inference.fast
+      - key: MML_BAKE_MODELS          # build arg: download the weights into the image
+        value: "1"
+      - key: MML_IMAGE_MODEL_REVISION # pins printed by the first build log
+        sync: false
+      - key: MML_AUDIO_MODEL_REVISION
+        sync: false
+      - key: MML_FACE_MODEL_SHA256
+        sync: false
+      - key: MML_S3_ENDPOINT_URL
+        sync: false
+      - key: MML_S3_BUCKET
+        sync: false
+      - key: MML_S3_ACCESS_KEY
+        sync: false
+      - key: MML_S3_SECRET_KEY
+        sync: false
+
+  # ------------------------- worker: video (async) + maintenance + embedded beat
+  - type: worker
+    name: mml-worker-video
+    runtime: docker
+    region: singapore
+    plan: 1c-2g
+    dockerContext: .
+    dockerfilePath: ./functional-ui-models-backend/backend/Dockerfile.render
+    # -B runs the hourly retention schedule here (saves a service); keep this worker at ONE instance.
+    dockerCommand: celery -A app.worker.celery_app worker -Q inference.video,maintenance --concurrency=1 --loglevel=INFO -n video@%h -B -s /tmp/celerybeat-schedule
+    envVars:
+      - fromGroup: mml-shared
+      - key: MML_DATABASE_URL
+        fromDatabase: { name: mml-postgres, property: connectionString }
+      - key: MML_REDIS_URL
+        fromService: { type: keyvalue, name: mml-redis, property: connectionString }
+      - key: MML_WORKER_QUEUES
+        value: inference.video,maintenance
+      - key: MML_BAKE_MODELS
+        value: "1"
+      - key: MML_IMAGE_MODEL_REVISION
+        sync: false
+      - key: MML_AUDIO_MODEL_REVISION
+        sync: false
+      - key: MML_FACE_MODEL_SHA256
+        sync: false
+      - key: MML_S3_ENDPOINT_URL
+        sync: false
+      - key: MML_S3_BUCKET
+        sync: false
+      - key: MML_S3_ACCESS_KEY
+        sync: false
+      - key: MML_S3_SECRET_KEY
+        sync: false
+
+  # ------------------------------------------------ optional: Telegram bot
+  # Delete this block if you don't run the bot. It holds no database or storage secrets.
+  - type: worker
+    name: mml-telegram-bot
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerContext: ./telegram-bot
+    dockerfilePath: ./telegram-bot/Dockerfile
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      # https://<mml-api URL>/api/v1
+      - key: MML_API_BASE_URL
+        sync: false
+      # One of the keys in the API's MML_API_KEYS
+      - key: MML_API_KEY
+        sync: false
+      - key: BOT_ALLOWED_CHAT_IDS
+        sync: false
+
+  # ------------------------------------------- Redis-compatible broker + state
+  - type: keyvalue
+    name: mml-redis
+    region: singapore
+    plan: free
+    ipAllowList: []                 # internal connections only
+    maxmemoryPolicy: noeviction     # Celery broker: never drop queued tasks
+
+databases:
+  - name: mml-postgres
+    region: singapore
+    plan: free                      # free Render Postgres expires after a time limit; pick a paid plan to keep data
+    databaseName: mml
+    user: mml
+    ipAllowList: []                 # internal connections only
+
+envVarGroups:
+  - name: mml-shared
+    envVars:
+      - key: MML_ENV
+        value: production
+      - key: MML_DETECTOR_BACKEND   # "stub" = no models, fixed scores (demo only)
+        value: real
+      - key: MML_STORAGE_BACKEND    # Render services share no disk: uploads go through S3 / R2
+        value: s3
+      - key: MML_S3_REGION          # "auto" for Cloudflare R2
+        value: auto
+      - key: MML_CLIENT_HASH_SECRET # HMAC key for rate-limit ids; the same value in every service
+        generateValue: true
+      - key: MML_JWT_SECRET         # sign-in tokens; the API refuses to start in production without it
+        generateValue: true
+      - key: MML_LOG_LEVEL
+        value: INFO

@@ -1,7 +1,6 @@
-"""Host-side behaviour added for the integrated system (Reddit router, extensions, silent audio).
+"""Host-side behaviour added for the integrated system (router merging, extensions, silent audio).
 
-The Reddit extension's own suite (reddit_extension/backend/tests) covers its endpoints;
-these tests pin what the host itself promises, with or without that package on the path.
+These tests pin what the host itself promises for route uniqueness and client integrations.
 """
 
 from __future__ import annotations
@@ -13,38 +12,13 @@ import subprocess
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi import APIRouter
 
 from app.core.config import settings
-from app.main import _merge_routers
 from app.preprocessing.media import is_silent
 
 
-def test_merge_routers_first_source_owns_a_shared_operation():
-    first, second = APIRouter(prefix="/api/v1"), APIRouter(prefix="/api/v1")
-
-    @first.get("/jobs/{job_id}")
-    def ext_job(job_id: str) -> dict:
-        return {"owner": "extension"}
-
-    @second.get("/jobs/{job_id}")
-    def native_job(job_id: str) -> dict:
-        return {"owner": "native"}
-
-    @second.delete("/jobs/{job_id}")
-    def native_cancel(job_id: str) -> None:
-        return None
-
-    merged = _merge_routers([first, second])
-    ops = [(r.path, sorted(r.methods), r.endpoint.__name__) for r in merged.routes]
-    assert ops == [
-        ("/api/v1/jobs/{job_id}", ["GET"], "ext_job"),
-        ("/api/v1/jobs/{job_id}", ["DELETE"], "native_cancel"),
-    ]
-
-
 def test_each_operation_is_documented_once(client):
-    """With or without the Reddit router, OpenAPI never lists a path+method twice."""
+    """OpenAPI never lists a path+method twice."""
     app = client.app
     seen: set[tuple[str, str]] = set()
     for route in app.routes:
@@ -66,6 +40,15 @@ def test_extension_origin_gets_cors_but_websites_do_not(client):
 
     site = client.options("/api/v1/analyze/image", headers={"Origin": "https://evil.example", **pre})
     assert "access-control-allow-origin" not in site.headers
+
+
+def test_cross_origin_sign_in_may_send_a_bearer_token(client):
+    """A frontend on another origin (e.g. Vercel calling Render) sends Authorization on /auth/me and /logout."""
+    ext = "chrome-extension://" + "a" * 32
+    pre = {"Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "Authorization"}
+    ok = client.options("/api/v1/auth/me", headers={"Origin": ext, **pre})
+    assert ok.status_code == 200
+    assert "authorization" in ok.headers["access-control-allow-headers"].lower()
 
 
 def test_is_silent_threshold(tmp_path):

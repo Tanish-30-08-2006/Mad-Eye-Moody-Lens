@@ -30,9 +30,15 @@ import {
   callZeroTrueAudioApi,
 } from "./zerotrue-client.js";
 import * as MoodyLens from "../providers/moodylens-client.js";
+import "../providers/audio-provider-engine.js";
+import { isProfileSelection, resolveCustomProfile } from "../providers/profile-registry.js";
 
-// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, or the team's Mad-Eye Moody Lens server.
-export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens"];
+// Deep-analysis engines: local WebSocket model, ZeroTrue cloud, Mad-Eye Moody Lens server, or Custom REST API.
+export const AUDIO_ENGINE_MODES = ["auto", "local", "zerotrue", "moodylens", "custom"];
+
+export function isValidAudioEngineMode(mode) {
+  return AUDIO_ENGINE_MODES.includes(mode) || mode === "custom" || isProfileSelection(mode);
+}
 
 const WS_URL_DEFAULT = "ws://127.0.0.1:8765";
 const OFFSCREEN_URL  = "frontend/audio/offscreen.html";
@@ -50,9 +56,10 @@ let _session      = null;
 let _riskEngine   = null;
 let _reconnectTimer = null;
 let _reconnectAttempts = 0;
-const MAX_RECONNECT = 10;
 const _pendingDeepAnalysisResolvers = new Map();
+let _deepAnalysisCounter = 0;
 let _playbackCaptureRunning = false;
+let _playbackSourceUrl = "";
 let _modelMetadata = {
   modelName:    "SSL Anti-Spoofing (wav2vec 2.0 + AASIST)",
   modelVersion: "1.0",
@@ -63,20 +70,9 @@ let _modelMetadata = {
 // ---------------------------------------------------------------------------
 // Platform detection
 // ---------------------------------------------------------------------------
-const MEETING_PLATFORMS = {
-  "meet.google.com":    "Google Meet",
-  "zoom.us":            "Zoom Web",
-  "teams.microsoft.com":"Microsoft Teams",
-  "app.webex.com":      "Cisco Webex",
-  "whereby.com":        "Whereby",
-};
-
 function detectPlatform(url) {
   try {
-    const hostname = new URL(url).hostname.replace(/^www\./, "");
-    for (const [domain, name] of Object.entries(MEETING_PLATFORMS)) {
-      if (hostname.includes(domain)) return name;
-    }
+    return new URL(url).hostname;
   } catch {}
   return "Unknown";
 }
@@ -206,7 +202,7 @@ function handleServerMessage(msg) {
       break;
 
     case "deep_analysis_result":
-      handleDeepAnalysisResult(msg);
+      handleDeepAnalysisResult(msg).catch(error => console.error("[audio-manager] Could not save audio result:", error));
       break;
 
     case "buffering":
@@ -274,9 +270,22 @@ function handleInferenceResult(result) {
 // ---------------------------------------------------------------------------
 // Broadcast current status to any open extension UI
 // ---------------------------------------------------------------------------
+let _cachedConfigState = {
+  audioEngineMode: "auto",
+  zeroTrueConfigured: false,
+  moodyLensConfigured: false,
+  customAudioConfigured: false,
+  audioProfileName: null,
+  audioProfileModelId: null,
+  audioProfileProviderName: null,
+};
+
 function broadcastStatus(extra = {}) {
-  const status = buildStatusPayload(extra);
+  const status = buildStatusPayload({ ..._cachedConfigState, ...extra });
   chrome.runtime.sendMessage({ type: "AUDIO_STATUS_UPDATE", status }).catch(() => {});
+  getStatus(false).then(full => {
+    chrome.runtime.sendMessage({ type: "AUDIO_STATUS_UPDATE", status: { ...full, ...extra } }).catch(() => {});
+  }).catch(() => {});
 }
 
 function buildStatusPayload(extra = {}) {
@@ -313,28 +322,38 @@ export async function startMonitoring(tabId) {
   }
 
   if (!tab || !/^https?:/.test(tab.url || "")) {
-    throw new Error("Please open a Zoom, meeting, or media tab first.");
+    throw new Error("Please open an HTTP or HTTPS tab first.");
   }
   const platform = detectPlatform(tab.url);
 
   // Create offscreen document
   await ensureOffscreenDocument();
 
-  // Capture tab audio stream (Zoom screen share, meeting sound, media playback)
+  try {
+  // Capture tab audio stream (meeting sound or media playback)
   const streamId = await new Promise((resolve, reject) => {
     chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
-      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      if (chrome.runtime.lastError) {
+        const message = chrome.runtime.lastError.message || "Could not capture this tab.";
+        if (/not been invoked|activeTab permission/i.test(message)) {
+          reject(new Error("Open the page you want to record, click the Mad Eye Moody Lens toolbar icon on that tab, then start capture again."));
+        } else {
+          reject(new Error(message));
+        }
+      }
       else resolve(id);
     });
   });
 
   // Start audio processing in offscreen document
-  await chrome.runtime.sendMessage({
+  const { audioEngineMode = "auto" } = await chrome.storage.local.get("audioEngineMode");
+  const captureResponse = await chrome.runtime.sendMessage({
     target:        "offscreen-audio",
     type:          "AUDIO_START",
     streamId,
-    tabSampleRate: 48000,
+    streamLocalAudio: audioEngineMode === "auto" || audioEngineMode === "local",
   });
+  if (!captureResponse?.ok) throw new Error(captureResponse?.error || "Could not start audio capture.");
 
   // Initialise session and risk engine
   _session     = new AudioSession({ tabId: tabId || 0, platform, url: tab?.url || "" });
@@ -342,6 +361,14 @@ export async function startMonitoring(tabId) {
   _monitoringTab = { tabId, url: tab?.url || "", platform };
 
   await AudioStorage.saveSession(_session.toSummary());
+  } catch (error) {
+    await chrome.runtime.sendMessage({ target: "offscreen-audio", type: "AUDIO_STOP" }).catch(() => {});
+    await closeOffscreenDocument();
+    _session = null;
+    _riskEngine = null;
+    _monitoringTab = null;
+    throw error;
+  }
 
   // Connect WebSocket if local server is available (do not block for ZeroTrue online users)
   if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
@@ -388,7 +415,7 @@ export async function stopMonitoring() {
   // Finalise session
   if (_session) {
     _session.end();
-    await AudioStorage.updateSession(_session.toSummary());
+    await AudioStorage.finaliseSession(_session.toSummary());
   }
 
   _monitoringTab = null;
@@ -401,10 +428,11 @@ export async function stopMonitoring() {
   return { ok: true };
 }
 
-export async function getStatus() {
-  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey"]);
+export async function getStatus(allowConnect = true) {
+  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
+  const mode = cfg.audioEngineMode || "auto";
   // Proactively ensure WebSocket is connected to local model service if using auto or local
-  if (cfg.audioEngineMode !== "zerotrue") {
+  if (allowConnect && (mode === "auto" || mode === "local")) {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
     }
@@ -416,17 +444,40 @@ export async function getStatus() {
       }
     }
   }
-  return buildStatusPayload({
-    audioEngineMode: cfg.audioEngineMode || "auto",
+  const activeCustom = (isProfileSelection(mode) || mode === "custom")
+    ? resolveCustomProfile(cfg, "audio", mode)
+    : null;
+  let customAudioUsable = false;
+  if (activeCustom && activeCustom.enabled !== false) {
+    try {
+      const origin = `${new URL(activeCustom.endpoint).origin}/*`;
+      customAudioUsable = await chrome.permissions.contains({ origins: [origin] });
+    } catch {}
+  }
+  _cachedConfigState = {
+    audioEngineMode: mode,
     zeroTrueConfigured: Boolean(cfg.zeroTrueApiKey),
     moodyLensConfigured: await MoodyLens.serverIsUsable(await MoodyLens.getServerConfig()),
-  });
+    customAudioConfigured: Boolean(activeCustom && activeCustom.enabled !== false),
+    customAudioUsable,
+    audioProfileName: activeCustom ? (activeCustom.name || activeCustom.providerName) : null,
+    audioProfileModelId: activeCustom ? (activeCustom.modelId || null) : null,
+    audioProfileProviderName: activeCustom ? activeCustom.providerName : null,
+    customAudioName: activeCustom ? (activeCustom.name || activeCustom.providerName) : null,
+    customAudioProviderName: activeCustom ? activeCustom.providerName : null,
+  };
+  return buildStatusPayload(_cachedConfigState);
+}
+
+export function isMonitoringTab(tabId) {
+  return _monitoringTab?.tabId === tabId;
 }
 
 // ---------------------------------------------------------------------------
 // Timed Tab Playback Capture API (Play audio until finished or 30s cap)
 // ---------------------------------------------------------------------------
 export async function startTabPlaybackCapture(tabId, maxDurationSec = 30) {
+  if (_playbackCaptureRunning) throw new Error("An audio capture is already running.");
   if (!tabId) {
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = active?.id;
@@ -436,7 +487,15 @@ export async function startTabPlaybackCapture(tabId, maxDurationSec = 30) {
   // If tab audio monitoring is not active, initialize it
   if (!_monitoringTab) {
     await startMonitoring(tabId);
+  } else if (_monitoringTab.tabId !== tabId) {
+    if (_playbackCaptureRunning) throw new Error("A capture is already running on another tab.");
+    await stopMonitoring();
+    await startMonitoring(tabId);
   }
+
+  // Capture the page URL now, so later tab changes cannot change this scan's source.
+  const captureTab = await chrome.tabs.get(tabId);
+  _playbackSourceUrl = captureTab.url || "";
 
   // Inject ended/pause media listeners into the tab
   try {
@@ -503,7 +562,14 @@ export async function stopTabPlaybackCapture(reason = "user_stopped") {
   return { ok: true, playbackCaptureActive: false };
 }
 
+export function handlePlaybackCaptureCancelled() {
+  _playbackCaptureRunning = false;
+  broadcastStatus();
+}
+
 export async function handlePlaybackCaptureFinished(data) {
+  const sourceUrl = _playbackSourceUrl;
+  _playbackSourceUrl = "";
   _playbackCaptureRunning = false;
   broadcastStatus();
 
@@ -520,7 +586,15 @@ export async function handlePlaybackCaptureFinished(data) {
       pcm_b64: data.pcm_b64,
       sample_rate: data.sample_rate,
       duration_sec: data.duration_sec,
+      audioSource: "Tab capture",
+      sourceUrl,
     });
+    if (report?.status === "error" || report?.overall_verdict === "ANALYSIS_FAILED") {
+      chrome.runtime.sendMessage({
+        type: "AUDIO_DEEP_ANALYSIS_COMPLETE",
+        report,
+      }).catch(() => {});
+    }
     return { ok: true, report };
   } catch (err) {
     console.error("[audio-manager] Playback deep analysis failed:", err);
@@ -532,11 +606,115 @@ export async function handlePlaybackCaptureFinished(data) {
   }
 }
 
+async function blobToDataUri(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${blob.type || "audio/wav"};base64,${btoa(binary)}`;
+}
+
+export async function callCustomAudioProvider(wavBlob, rawProfile, durNum) {
+  const config = globalThis.AudioProviderEngine.validateCustomConfig(rawProfile);
+  const endpointUrl = new URL(config.endpoint);
+  const originPattern = `${endpointUrl.origin}/*`;
+  const granted = await chrome.permissions.contains({ origins: [originPattern] });
+  if (!granted) {
+    throw new Error(`API host permission is missing for ${endpointUrl.origin}. Save the audio model in Settings and grant access.`);
+  }
+
+  const headers = new Headers(JSON.parse(config.additionalHeaders || "{}"));
+  if (config.authType === "bearer" && config.apiKey?.trim()) {
+    headers.set("Authorization", `Bearer ${config.apiKey.trim()}`);
+  } else if (config.authType === "header" && config.apiKey?.trim()) {
+    headers.set(config.authHeaderName.trim(), config.apiKey.trim());
+  }
+
+  const modelId = String(config.modelId || "").trim();
+  let body;
+  if (config.audioTransport === "base64_json") {
+    const payload = { [config.audioField]: await blobToDataUri(wavBlob) };
+    if (modelId && config.modelField) payload[config.modelField] = modelId;
+    headers.set("Content-Type", "application/json");
+    body = JSON.stringify(payload);
+  } else if (config.audioTransport === "multipart") {
+    const form = new FormData();
+    form.append(config.audioField, wavBlob, "audio.wav");
+    if (modelId && config.modelField) form.append(config.modelField, modelId);
+    body = form;
+  } else if (config.audioTransport === "binary") {
+    headers.set("Content-Type", wavBlob.type || "audio/wav");
+    if (modelId && config.modelHeaderName) headers.set(config.modelHeaderName, modelId);
+    body = wavBlob;
+  } else {
+    throw new Error(`Unsupported audio transport '${config.audioTransport}' for captured/uploaded audio bytes.`);
+  }
+
+  const startedAt = Date.now();
+  let response;
+  try {
+    response = await fetch(config.endpoint, {
+      method: "POST",
+      headers,
+      body,
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch (err) {
+    const errName = err?.name || "";
+    const msg = err?.message || String(err);
+    if (errName === "TimeoutError" || errName === "AbortError" || /abort|timeout|timed out/i.test(msg)) {
+      throw new Error(`External audio model '${config.name}' timed out after 45 seconds.`);
+    }
+    throw new Error(`Could not reach '${config.name}' (${config.providerName}). Check endpoint availability or CORS settings.`);
+  }
+
+  const elapsedMs = Date.now() - startedAt;
+  const rawText = await response.text();
+  let rawJson = null;
+  try {
+    rawJson = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    if (!response.ok) {
+      throw new Error(`${config.name} returned HTTP ${response.status}.`);
+    }
+    throw new Error(`The external audio model '${config.name}' returned invalid JSON.`);
+  }
+
+  if (!response.ok) {
+    const errMsg = rawJson?.error?.message || rawJson?.error || rawJson?.message || rawJson?.detail || `HTTP ${response.status}`;
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`Authentication failed (${response.status}) with '${config.name}'. Check your API key.`);
+    }
+    if (response.status === 429) {
+      throw new Error(`Rate limit exceeded (${response.status}) on '${config.name}'. Try again shortly.`);
+    }
+    throw new Error(`${config.name} returned an error: ${String(errMsg).slice(0, 180)}`);
+  }
+
+  const normalized = globalThis.AudioProviderEngine.normalizeCustomResponse(rawJson, { ...config, id: rawProfile.id });
+  return globalThis.AudioProviderEngine.toAudioReport(normalized, durNum, elapsedMs, {
+    id: rawProfile.id,
+    name: config.name,
+    providerName: config.providerName,
+  });
+}
+
 // ---------------------------------------------------------------------------
-// Deep Forensic Analysis API (Local GPU Model or ZeroTrue Online Cloud API)
+// Deep Forensic Analysis API (Local GPU Model, ZeroTrue, Moody Lens, or Custom Audio Profile)
 // ---------------------------------------------------------------------------
 export async function triggerDeepAnalysis(params = 30) {
   let pcm_b64, sample_rate, duration_sec;
+  const historySource = {
+    fileName: typeof params?.fileName === "string" ? params.fileName.slice(0, 255) : "",
+    audioSource: params?.audioSource === "Tab capture" || typeof params !== "object" ? "Tab capture" : "",
+    sourceUrl: params?.audioSource === "Tab capture" ? params.sourceUrl :
+      typeof params !== "object" ? _monitoringTab?.url : "",
+  };
   if (typeof params === "object" && params?.pcm_b64) {
     // Direct audio file payload (from tab playback capture or file drop)
     pcm_b64 = params.pcm_b64;
@@ -559,19 +737,46 @@ export async function triggerDeepAnalysis(params = 30) {
     duration_sec = bufferResponse.duration_sec;
   }
 
-  // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens server)
-  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey"]);
-  const mode = cfg.audioEngineMode || "auto"; // "auto", "local", "zerotrue", "moodylens"
+  // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens vs Custom Audio Profile)
+  const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
+  const mode = (typeof params === "object" && params?.provider) ? params.provider : (cfg.audioEngineMode || "auto");
   const ztKey = String(cfg.zeroTrueApiKey || "").trim();
+
+  if (isProfileSelection(mode) || mode === "custom") {
+    const profile = resolveCustomProfile(cfg, "audio", mode);
+    if (!profile || profile.enabled === false) {
+      throw new Error("The selected custom audio model is missing or disabled. Configure it in Provider Settings.");
+    }
+    const float32Data = base64ToFloat32Array(pcm_b64);
+    const rate = sample_rate || 16000;
+    const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / rate).toFixed(2));
+    console.info(`[audio-manager] Dispatching ${durNum}s audio to custom audio model '${profile.name}'...`);
+    const wavBlob = pcmToWavBlob(float32Data, rate);
+    const report = await callCustomAudioProvider(wavBlob, profile, durNum);
+    if (profile.id) {
+      try {
+        const stored = await chrome.storage.local.get({ audioProfiles: [] });
+        const list = Array.isArray(stored.audioProfiles) ? [...stored.audioProfiles] : [];
+        const idx = list.findIndex(p => p.id === profile.id);
+        if (idx >= 0 && !list[idx].verified) {
+          list[idx] = { ...list[idx], verified: true, verifiedAt: Date.now() };
+          await chrome.storage.local.set({ audioProfiles: list });
+        }
+      } catch {}
+    }
+    await handleDeepAnalysisResult(report, historySource);
+    return report;
+  }
 
   const isLocalReady = Boolean(_ws && _ws.readyState === WebSocket.OPEN && _wsAuthOk);
   // auto: local model if connected, else ZeroTrue if a key is saved, else the team's server if configured.
   const serverCfg = await MoodyLens.getServerConfig();
+  const serverReady = await MoodyLens.serverIsUsable(serverCfg);
   const useServer = mode === "moodylens" ||
-    (mode === "auto" && !isLocalReady && !ztKey && await MoodyLens.serverIsUsable(serverCfg));
+    (mode === "auto" && !isLocalReady && !ztKey && serverReady);
 
   if (useServer) {
-    if (!(await MoodyLens.serverIsUsable(serverCfg))) {
+    if (!serverReady) {
       throw new Error("Set the Mad-Eye Moody Lens server address in settings and allow the extension to reach it.");
     }
     const float32Data = base64ToFloat32Array(pcm_b64);
@@ -580,7 +785,10 @@ export async function triggerDeepAnalysis(params = 30) {
     console.info(`[audio-manager] Dispatching ${durNum}s audio to the Mad-Eye Moody Lens server...`);
     const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg);
     const report = MoodyLens.toAudioReport(result, durNum);
-    handleDeepAnalysisResult(report);
+    try {
+      await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
+    } catch {}
+    await handleDeepAnalysisResult(report, historySource);
     return report;
   }
 
@@ -602,41 +810,72 @@ export async function triggerDeepAnalysis(params = 30) {
     const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / (sample_rate || 16000)).toFixed(2));
 
     const ztRes = await callZeroTrueAudioApi(wavBlob, ztKey);
+    const hasAiProb = typeof ztRes.ai_probability === "number" && Number.isFinite(ztRes.ai_probability);
+    const pBonafide = typeof ztRes.human_probability === "number" && Number.isFinite(ztRes.human_probability)
+      ? ztRes.human_probability
+      : (hasAiProb ? Number(Math.max(0, Math.min(1, 1.0 - ztRes.ai_probability)).toFixed(4)) : null);
+    const isFailed = ztRes.status === "error" || ztRes.overall_verdict === "ANALYSIS_FAILED";
+    const isNoSpeech = ztRes.overall_verdict === "NO_SPEECH" || ztRes.verdict === "no_speech";
+    const isSynthetic = ztRes.is_synthetic === true;
+    const isSpeechWindow = !isFailed && !isNoSpeech;
+
+    const timelineMeta = ztRes.overall_verdict === "SUSPICIOUS_AUDIO_DETECTED"
+      ? { category: "POSSIBLE_SYNTHETIC_SPEECH", verdict: "Synthetic Speech" }
+      : ztRes.overall_verdict === "CLEAN_SPEECH"
+        ? { category: "LIKELY_NATURAL", verdict: "Verified Genuine" }
+        : isNoSpeech
+          ? { category: "NO_SPEECH", verdict: "No Speech" }
+          : isFailed
+            ? { category: "ANALYSIS_FAILED", verdict: "Analysis Failed" }
+            : { category: "UNCERTAIN", verdict: "Inconclusive" };
+
+    const probSummary = hasAiProb
+      ? `${(ztRes.ai_probability * 100).toFixed(1)}% AI probability`
+      : (typeof ztRes.confidence === "number" && Number.isFinite(ztRes.confidence)
+          ? `${(ztRes.confidence * 100).toFixed(1)}% confidence`
+          : "probability not provided");
 
     const report = {
-      status:             "success",
-      source:             "ZeroTrue Cloud API (https://zerotrue.app)",
+      status:             ztRes.status || "success",
+      source:             ztRes.source || "ZeroTrue Cloud API (https://zerotrue.app)",
       duration_sec:       durNum,
       overall_verdict:    ztRes.overall_verdict,
-      incidents_count:    ztRes.is_synthetic ? 1 : 0,
-      analyzed_windows:   1,
-      total_windows:      1,
-      model_name:         "ZeroTrue Voice AI Detector (zerotrue.app)",
+      verdict:            ztRes.verdict,
+      verdict_label:      ztRes.verdict_label,
+      is_synthetic:       ztRes.is_synthetic,
+      ai_probability:     hasAiProb ? ztRes.ai_probability : null,
+      human_probability:  pBonafide,
+      confidence:         ztRes.confidence,
+      cm_score:           ztRes.cm_score,
+      incidents_count:    isSynthetic ? 1 : 0,
+      analyzed_windows:   isSpeechWindow ? 1 : 0,
+      total_windows:      isFailed ? 0 : 1,
+      model_name:         ztRes.model_name || "ZeroTrue Voice AI Detector (zerotrue.app)",
       engine:             "cloud_zerotrue",
       processing_time_ms: ztRes.processing_time_ms,
-      timeline: [
+      timeline: isFailed ? [] : [
         {
-          is_speech: true,
-          p_spoof:   ztRes.ai_probability,
-          p_bonafide: 1.0 - ztRes.ai_probability,
-          cm_score:  ztRes.cm_score,
-          category:  ztRes.is_synthetic ? "POSSIBLE_SYNTHETIC_SPEECH" : "LIKELY_NATURAL",
-          verdict:   ztRes.is_synthetic ? "Synthetic Speech" : "Verified Genuine",
+          is_speech:  isSpeechWindow,
+          p_spoof:    hasAiProb ? ztRes.ai_probability : null,
+          p_bonafide: pBonafide,
+          cm_score:   ztRes.cm_score,
+          category:   timelineMeta.category,
+          verdict:    timelineMeta.verdict,
         }
       ],
-      flagged_incidents: ztRes.is_synthetic ? [
+      flagged_incidents: isSynthetic ? [
         {
           timestamp_range: `00:00.0 - 00:${String(Math.round(durNum)).padStart(2, "0")}.0`,
           description:     ztRes.signals?.length > 0
-            ? ztRes.signals.map(s => s.description || s.category).join("; ")
-            : `ZeroTrue classified audio as AI-generated (${(ztRes.ai_probability * 100).toFixed(1)}% AI probability)`,
-          max_spoof:       ztRes.ai_probability,
+            ? ztRes.signals.map(s => s.description || s.category).filter(Boolean).join("; ") || `ZeroTrue classified audio as AI-generated (${probSummary})`
+            : `ZeroTrue classified audio as AI-generated (${probSummary})`,
+          max_spoof:       hasAiProb ? ztRes.ai_probability : null,
           min_cm:          ztRes.cm_score,
         }
       ] : [],
     };
 
-    handleDeepAnalysisResult(report);
+    await handleDeepAnalysisResult(report, historySource);
     return report;
   }
 
@@ -648,7 +887,7 @@ export async function triggerDeepAnalysis(params = 30) {
     );
   }
 
-  const requestId = `deep-scan-${Date.now()}`;
+  const requestId = `deep-scan-${Date.now()}-${++_deepAnalysisCounter}`;
 
   // Send deep_analysis request over WebSocket
   const promise = new Promise((resolve, reject) => {
@@ -657,7 +896,7 @@ export async function triggerDeepAnalysis(params = 30) {
       reject(new Error("Deep forensic analysis timed out after 90 seconds."));
     }, 90000);
 
-    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer });
+    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource });
   });
 
   _ws.send(JSON.stringify({
@@ -672,18 +911,27 @@ export async function triggerDeepAnalysis(params = 30) {
   return promise;
 }
 
-function handleDeepAnalysisResult(msg) {
+async function handleDeepAnalysisResult(msg, historySource = {}) {
   const reqId = msg.requestId;
-  if (reqId && _pendingDeepAnalysisResolvers.has(reqId)) {
-    const { resolve, reject, timer } = _pendingDeepAnalysisResolvers.get(reqId);
+  const pending = reqId && _pendingDeepAnalysisResolvers.get(reqId);
+  if (pending) {
+    const { reject, timer } = pending;
     clearTimeout(timer);
     _pendingDeepAnalysisResolvers.delete(reqId);
     if (msg.status === "error") {
       reject(new Error(msg.message || "Deep analysis failed on server"));
       return;
     }
-    resolve(msg);
   }
+
+  if (msg.status === "error") return;
+  try {
+    await AudioStorage.addDetection(msg, pending?.historySource || historySource);
+  } catch (error) {
+    if (pending) pending.reject(error);
+    throw error;
+  }
+  if (pending) pending.resolve(msg);
 
   // Store last report in storage for sidepanel forensic review
   chrome.storage.local.set({ lastAudioForensicReport: msg }).catch(() => {});

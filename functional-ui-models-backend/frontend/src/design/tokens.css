@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Mad-Eye Moody Lens — Design Tokens (Kwezy design language adaptation)
+   See DESIGN_NOTES.md for supplied estimates vs live measurement status.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Surface & ink */
+  --paper: #f4f4f1;
+  --paper-raised: #f4f4f1;
+  --paper-glass: rgba(244, 244, 241, 0.9);
+  --ink: #0d0d12;
+  --ink-soft: #6b6b6b;
+  --ink-faint: #9a9a96;
+  --hairline: #dcdcd6;
+  --on-ink: #f4f4f1;
+  --on-ink-soft: #b9b9c2;
+  --on-ink-hairline: rgba(244, 244, 241, 0.16);
+  --scrim: rgba(13, 13, 18, 0.55);
+
+  /* Brand & actions */
+  --blue: #0a33b5;
+  --blue-hover: #082a96;
+  --blue-soft: #8a9bd0;
+  --blue-tint: rgba(10, 51, 181, 0.08);
+  --blue-tint-strong: rgba(10, 51, 181, 0.14);
+
+  /* Inputs & soft cards */
+  --field-bg: #ffffff;
+  --field-border: #dcdcd6;
+
+  /* Semantic verdicts — muted solids with AA >= 4.5:1 foreground contrast.
+     Always render alongside shape + text (never colour alone). */
+  --real: #2f6b4f;
+  --real-bg: #e6efe9;
+  --uncertain: #7c5c12;
+  --uncertain-bg: #f3ecd9;
+  --fake: #a33a2a;
+  --fake-bg: #f3dfdb;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Layout & spacing */
+  --container-max: 1320px;
+  --gutter: clamp(20px, 4.5vw, 72px);
+  --section-py: clamp(64px, 7vw, 108px);
+  --header-height: 72px;
+
+  /* Radii */
+  --radius-sharp: 2px;
+  --radius-card: 24px;
+  --radius-input: 14px;
+  --radius-thumb: 4px;
+  --radius-pill: 9999px;
+
+  /* Elevation — flat hairlines by default; soft shadow only for floating modals/menus */
+  --shadow-float: 0 8px 30px rgba(13, 13, 18, 0.08);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 200ms;
+  --t-base: 400ms;
+  --t-slow: 800ms;
+}

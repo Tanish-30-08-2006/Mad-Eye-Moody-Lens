@@ -23,7 +23,9 @@ def _get_cascade():  # type: ignore[no-untyped-def]
     if _cascade is None:
         import cv2  # noqa: PLC0415 – worker-only dependency
 
-        cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        # cv2.data exists at run time in opencv-python-headless 4.x; its type stubs omit it.
+        cascades = cv2.data.haarcascades  # type: ignore[attr-defined]
+        cascade = cv2.CascadeClassifier(cascades + "haarcascade_frontalface_default.xml")
         if cascade.empty():
             raise RuntimeError("OpenCV Haar cascade not found; install opencv-python-headless<5.")
         _cascade = cascade

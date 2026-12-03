@@ -19,7 +19,6 @@ BACKEND="$ROOT/backend"
 FRONTEND="$ROOT/frontend"
 VENV_PY="$BACKEND/.venv/bin/python"
 # Sibling client integrations (repository root).
-REDDIT_EXT="$ROOT/../reddit_extension/backend"
 TELEGRAM_BOT="$ROOT/../telegram-bot"
 
 need_venv() {
@@ -56,6 +55,8 @@ case "${1:-}" in
     "$VENV_PY" -m pip install --upgrade pip
     "$VENV_PY" -m pip install torch torchvision
     "$VENV_PY" -m pip install -r "$BACKEND/requirements.txt"
+    # evidence libraries: --no-deps keeps opencv-python 5.x (no Haar cascades) out.
+    "$VENV_PY" -m pip install --no-deps -r "$BACKEND/requirements-evidence.txt"
     [ -f "$BACKEND/.env" ] || cp "$BACKEND/.env.dev.example" "$BACKEND/.env"
     (cd "$BACKEND" && "$VENV_PY" -m alembic upgrade head)
     (cd "$FRONTEND" && npm install)
@@ -78,11 +79,6 @@ case "${1:-}" in
     need_venv
     cd "$BACKEND"
     (cd "$BACKEND" && "$VENV_PY" -m alembic upgrade head >/dev/null)  # cheap; no-op when up to date
-    # The Reddit extension API (moody_lens_ext) is mounted into the same app when importable.
-    if [ -d "$REDDIT_EXT/moody_lens_ext" ]; then
-      export PYTHONPATH="$REDDIT_EXT${PYTHONPATH:+:$PYTHONPATH}"
-      export MML_EXT_DATA_DIR="${MML_EXT_DATA_DIR:-$BACKEND/data/reddit-extension}"
-    fi
     # --reload-dir app: watch only our code, not .venv or the uploads folder.
     exec "$VENV_PY" -m uvicorn app.main:app --reload --reload-dir app --port 8000
     ;;

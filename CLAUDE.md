@@ -48,10 +48,8 @@ docker-compose.prod.yml  proxy, api, migrate, worker-fast, worker-video, beat, p
 Client integrations (repository root, next to `functional-ui-models-backend/`). None of them loads a model; all use this API:
 
 ```
-reddit_extension/backend/  moody_lens_ext: Reddit extension API router, mounted into app.main when importable
-                           (Dockerfile COPY --from=reddit; dev.sh api adds it to PYTHONPATH)
 telegram-bot/              mml_bot: Telegram client of /api/v1 (image, audio, video), compose profile "telegram"
-browser-extension/backend/ unified MV3 service worker: image + audio (Chrome extension) + video engine;
+Browser_Extension/backend/ unified MV3 service worker: image + audio (Chrome extension) + video engine;
                            provider "moodylens" = this API. Tests: node --test tests/
 ```
 
@@ -69,8 +67,8 @@ browser-extension/backend/ unified MV3 service worker: image + audio (Chrome ext
 4. **`GET /models` and `GET /ready` come from worker heartbeats in Redis** (`worker:<id>`, TTL 30 s), because the API has no models to inspect.
 5. **The registry is built once per process** through a lock-guarded `get_registry()`. Don't replace it with `lru_cache`: a start-up race built two registries and broke readiness.
 6. **Video progress semantics:** 0→1 over the sampled frames only. It then holds at 1.0 through `stage = audio` and `stage = finalising` (Grad-CAM). The frontend's status text depends on this.
-7. **One API process.** The Reddit router keeps its `job-…` map in process memory, so Gunicorn runs `-w 1`. Don't raise it until that state moves to Redis or PostgreSQL.
-8. **One handler per route.** `app.main._merge_routers` mounts the Reddit router first. Its `GET /health` and `GET /jobs/{id}` replace the native ones and delegate native job ids to `routes.get_job`. The web contract is unchanged.
+7. **One API process.** The API runs with Gunicorn on Uvicorn workers (`-w 1`) for a lean single-process footprint on demo machines.
+8. **One handler per route.** The native API router is mounted directly into the FastAPI application, ensuring clean route definitions and OpenAPI schemas. The web contract is unchanged.
 9. **Silent soundtracks are not speech.** Video audio quieter than `MML_VIDEO_SILENCE_DBFS` (-60) is skipped, so `audio_checked` is absent, the same as no track.
 
 ## API contract invariants (breaking any of these needs `/api/v2`)

@@ -4,6 +4,8 @@
   ImageNet normalisation only if the benchmark chose it (``MML_FACE_MODEL_NORMALIZE``).
 * Output: softmax over 2 classes, index 1 = fake (per the model card).
 * Grad-CAM: computed on ``model.features[-1]`` for the fake class (design doc Section 5).
+  B1: Grad-CAM++, EigenCAM and Score-CAM on the same layer, each with a
+  faithfulness check (``app/explain``).
 
 The weights are a plain ``.pth`` state dict, loaded into torchvision's
 EfficientNet-B0 with a 2-way classifier. ``download_models.py`` caches the file in
@@ -60,6 +62,11 @@ class EfficientNetFaceDetector(Detector):
         self.tf: Any = None
 
     # ------------------------------------------------------------------ load
+    def release(self) -> None:
+        """D3: drop the weights; ``ensure_loaded`` reloads them from the local cache (offline)."""
+        self.model = None
+        self.tf = None
+
     def load(self) -> None:
         import torch  # noqa: PLC0415
         import torch.nn as nn  # noqa: PLC0415
@@ -97,16 +104,21 @@ class EfficientNetFaceDetector(Detector):
     # --------------------------------------------------------------- scoring
     def score_crops(self, crops: list[Any]) -> list[float]:
         """Batched P(fake) for PIL face crops (one forward pass for all faces)."""
-        import torch  # noqa: PLC0415
-
         self.ensure_loaded()
         if not crops:
             return []
         t0 = time.perf_counter()
-        with torch.inference_mode():
-            batch = torch.stack([self.tf(c.convert("RGB")) for c in crops]).to(self.device)
-            probs = torch.softmax(self.model(batch), dim=1)[:, FAKE_INDEX]
+        probs = self._score_batch([c.convert("RGB") for c in crops])
         MODEL_SECONDS.labels(self.name).observe(time.perf_counter() - t0)
+        return probs
+
+    def _score_batch(self, rgb_crops: list[Any]) -> list[float]:
+        """The runtime-specific step (D1: ``OnnxFaceDetector`` overrides only this)."""
+        import torch  # noqa: PLC0415
+
+        with torch.inference_mode():
+            batch = torch.stack([self.tf(c) for c in rgb_crops]).to(self.device)
+            probs = torch.softmax(self.model(batch), dim=1)[:, FAKE_INDEX]
         return [float(p) for p in probs.cpu().tolist()]
 
     def detect(self, img: Any) -> list[FaceScore]:
@@ -115,40 +127,36 @@ class EfficientNetFaceDetector(Detector):
         if not found:
             return []
         probs = self.score_crops([crop for _, crop in found])
-        return [FaceScore(box=box, fake_probability=p, crop=crop) for (box, crop), p in zip(found, probs, strict=True)]
+        return [FaceScore(box=box, fake_probability=p, crop=crop) for (box, crop), p in zip(found, probs)]
 
-    # -------------------------------------------------------------- Grad-CAM
-    def explain(self, faces: list[FaceScore]) -> list[Any]:
-        """Grad-CAM heatmaps (224x224 float arrays in [0, 1]) for the fake class.
+    # -------------------------------------------------------------- explanations
+    LAYER_NAME = "features[-1]"
 
-        Grad-CAM weights each channel of the last conv block by the mean gradient
-        of the fake logit, sums them and keeps the positive part. It needs
-        gradients, so it runs outside ``torch.inference_mode()``.
-        """
-        import torch  # noqa: PLC0415
-        import torch.nn.functional as F  # noqa: PLC0415
+    def cam_model(self) -> Any:
+        from app.explain.cam import CamModel  # noqa: PLC0415
 
         self.ensure_loaded()
+        return CamModel(forward=self.model, layer=self.model.features[-1], fake_indices=[FAKE_INDEX])
+
+    def explain_methods(
+        self, faces: list[FaceScore], methods: list[str], faithfulness: bool = True, scorecam_top_k: int = 32
+    ) -> Any:
+        """``ExplainResult`` for the face crops: 224 x 224 maps per method (+ deletion check)."""
+        import torch  # noqa: PLC0415
+
+        from app.explain.cam import ExplainResult, explain_batch  # noqa: PLC0415
+
+        if not faces:
+            return ExplainResult(maps={m: [] for m in methods}, faithfulness={m: [] for m in methods})
+        x = torch.stack([self.tf(f.crop.convert("RGB")) for f in faces]).to(self.device)
+        return explain_batch(self.cam_model(), x, methods, faithfulness, scorecam_top_k)
+
+    def explain(self, faces: list[FaceScore]) -> list[Any]:
+        """Grad-CAM heatmaps (224x224 float arrays in [0, 1]) for the fake class (original API).
+
+        Grad-CAM weights each channel of the last conv block by the mean gradient
+        of the fake logit, sums them and keeps the positive part.
+        """
         if not faces:
             return []
-        target_layer = self.model.features[-1]
-        captured: dict[str, Any] = {}
-        handle = target_layer.register_forward_hook(lambda _m, _i, out: captured.__setitem__("act", out))
-        try:
-            x = torch.stack([self.tf(f.crop.convert("RGB")) for f in faces]).to(self.device)
-            x.requires_grad_(False)
-            with torch.enable_grad():
-                logits = self.model(x)
-                acts = captured["act"]  # [N, C, h, w]
-                grads = torch.autograd.grad(logits[:, FAKE_INDEX].sum(), acts)[0]
-            weights = grads.mean(dim=(2, 3), keepdim=True)  # [N, C, 1, 1]
-            cam = F.relu((weights * acts).sum(dim=1, keepdim=True))  # [N, 1, h, w]
-            cam = F.interpolate(cam, size=(224, 224), mode="bilinear", align_corners=False)[:, 0]
-            # Normalise each map to [0, 1]; a flat map (no evidence) stays all zeros.
-            flat = cam.flatten(1)
-            lo, hi = flat.min(dim=1).values, flat.max(dim=1).values
-            span = (hi - lo).clamp_min(1e-8)
-            cam = (cam - lo[:, None, None]) / span[:, None, None]
-            return [m.detach().cpu().numpy() for m in cam]
-        finally:
-            handle.remove()
+        return self.explain_methods(faces, ["gradcam"], faithfulness=False).maps["gradcam"]

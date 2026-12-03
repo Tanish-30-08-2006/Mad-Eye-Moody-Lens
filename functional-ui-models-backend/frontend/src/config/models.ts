@@ -20,7 +20,7 @@ export interface ModelSpec {
   task: Task;
   checkName: string;
   architecture: string;
-  family: "CNN" | "Transformer";
+  family: "CNN" | "Transformer" | "Graph attention";
   input: string;
   trainedOn: string;
   licence: string;
@@ -69,6 +69,30 @@ export const MODELS: Record<RegistryKey, ModelSpec> = {
     weakness: "Music, heavy noise and clips under 0.5 s are unreliable or rejected; new voice-cloning systems may evade it.",
   },
 };
+
+/**
+ * Optional second models (A6), off unless the server enables them. They add a
+ * second score for the same task, so the result card looks them up by model id first.
+ * Not part of MODELS: the pipeline list, stats tiles and model cards cover the three fixed models.
+ */
+export const OPTIONAL_MODELS: Record<string, Omit<ModelSpec, "key">> = {
+  "clovaai/aasist": {
+    id: "clovaai/aasist",
+    task: "synthetic_speech",
+    checkName: "Synthetic speech check (second model)",
+    architecture: "AASIST graph attention",
+    family: "Graph attention",
+    input: "Raw 16 kHz waveform, 4.04-second windows",
+    trainedOn: "ASVspoof 2019 LA (clean read English speech, 2019-era TTS and voice conversion)",
+    licence: "MIT",
+    url: "https://github.com/clovaai/aasist",
+    weakness: "Trained on clean studio speech: noisy, broadcast or music-backed audio can score high even when real.",
+  },
+};
+
+export function specForScore(task: Task, model: string): Omit<ModelSpec, "key"> | undefined {
+  return OPTIONAL_MODELS[model] ?? (TASK_TO_MODEL[task] ? MODELS[TASK_TO_MODEL[task]] : undefined);
+}
 
 export const TASK_TO_MODEL: Record<Task, RegistryKey> = {
   ai_generated_image: "image",
@@ -139,8 +163,8 @@ const num = (v: string | undefined, d: number) => {
 };
 
 export const BANDS = {
-  low: num(import.meta.env.VITE_BAND_LOW, 0.35),
-  high: num(import.meta.env.VITE_BAND_HIGH, 0.65),
+  low: num(import.meta.env?.VITE_BAND_LOW, 0.35),
+  high: num(import.meta.env?.VITE_BAND_HIGH, 0.65),
 };
 
 export const VERDICT_TEXT: Record<Verdict, { title: string; short: string }> = {

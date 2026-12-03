@@ -43,6 +43,39 @@ test("install defaults keep the image and video engines apart", () => {
   assert.deepEqual(store.videoDetectionHistory, []);
   assert.equal(store.moodyLensServerUrl, "http://127.0.0.1:8080");
   assert.equal(store.audioEngineMode, "auto");
+  assert.equal(store.videoScanEnabled, false);
+});
+
+test("video auto-detection opt-in migration preserves explicit preferences and initializes legacy to disabled", async t => {
+  const saved = { ...store };
+  let registeredCount = 0;
+  const origRegister = chrome.scripting.registerContentScripts;
+  chrome.scripting.registerContentScripts = async args => { registeredCount++; return origRegister(args); };
+  t.after(() => { chrome.scripting.registerContentScripts = origRegister; });
+
+  // Case 1: Existing installation with videoScanEnabled: true and scanEnabled: false is preserved AND re-registers content script
+  store.apiKey = "configured-key";
+  store.videoScanEnabled = true;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, true);
+  assert.ok(registeredCount >= 1, "onInstalled should restore/register content script for video-only auto-scan users");
+
+  // Case 2: Existing installation with videoScanEnabled: false is preserved
+  store.videoScanEnabled = false;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, false);
+
+  // Case 3: Legacy installation with undefined videoScanEnabled initializes to false
+  delete store.videoScanEnabled;
+  store.scanEnabled = false;
+  for (const fn of runtime.onInstalled.fns) await fn({ reason: "update" });
+  assert.equal(store.videoScanEnabled, false);
+
+  // Restore store
+  Object.keys(store).forEach(k => delete store[k]);
+  Object.assign(store, saved);
 });
 
 test("a legacy video custom config migrates to the video engine", async () => {
@@ -137,6 +170,70 @@ test("image and video histories stay separate; old video message names still wor
   assert.equal(ping.data.status, "ready");
   const cleared = await send({ type: "CLEAR_HISTORY" });
   assert.deepEqual(cleared, { ok: true, data: { success: true } });
+  assert.deepEqual(store.videoDetectionHistory, []);
+});
+
+test("extension panels can clear saved image, audio and video history without changing other storage", async () => {
+  for (const page of ["popup.html", "sidepanel.html"]) {
+    store.recentDetections = [{ time: 1, verdict: "likely_ai" }];
+    store.videoDetectionHistory = [{ id: "video-scan", timestamp: 2 }];
+    store.audioDetectionHistory = [{ timestamp: 3, verdict: "Likely natural speech" }];
+    const expected = { ...structuredClone(store), recentDetections: [], videoDetectionHistory: [], audioDetectionHistory: [] };
+
+    const response = await send({ type: "CLEAR_DETECTION_HISTORY" }, { url: EXT_URL + "frontend/" + page });
+
+    assert.deepEqual(response, { ok: true });
+    assert.deepEqual(await send({ type: "GET_HISTORY" }), { items: [] });
+    assert.deepEqual((await send({ type: "VIDEO_GET_HISTORY" })).data, []);
+    assert.deepEqual((await send({ type: "AUDIO_GET_HISTORY" })).items, []);
+    assert.deepEqual(store, expected);
+  }
+});
+
+test("content scripts cannot clear saved history using the extension ID", async t => {
+  const id = new URL(EXT_URL).hostname;
+  const originalId = runtime.id;
+  runtime.id = id;
+  t.after(() => { runtime.id = originalId; });
+  store.recentDetections = [{ time: 1 }];
+  store.videoDetectionHistory = [{ id: "video-scan", timestamp: 2 }];
+  const before = structuredClone(store);
+
+  const response = await send({ type: "CLEAR_DETECTION_HISTORY" }, { ...CONTENT_SCRIPT, id });
+
+  assert.equal(response?.ok, false);
+  assert.deepEqual(store, before);
+});
+
+test("clearing history waits for an image history write already in progress", async t => {
+  store.activeProvider = "bitmind";
+  store.apiKey = "history-test-key";
+  store.apiKeyUpdatedAt = 1;
+  store.videoDetectionHistory = [{ id: "video-scan", timestamp: 2 }];
+  route("https://api.bitmind.ai/oracle/v1/34/detect-image", () => json({ isAI: true, confidence: 0.9 }));
+
+  let writeStarted;
+  let finishWrite;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const pending = new Promise(resolve => { finishWrite = resolve; });
+  const originalSet = chrome.storage.local.set;
+  chrome.storage.local.set = async values => {
+    if (values.recentDetections?.length) {
+      writeStarted();
+      await pending;
+    }
+    return originalSet(values);
+  };
+  t.after(() => { finishWrite(); chrome.storage.local.set = originalSet; });
+
+  const scan = send({ type: "ANALYZE_IMAGE", image: frame("clear-history"), source: "manual" });
+  await Promise.race([started, scan.then(result => assert.fail(result?.error || "Image write did not start"))]);
+  const clearing = send({ type: "CLEAR_DETECTION_HISTORY" });
+  finishWrite();
+
+  assert.equal((await scan).ok, true);
+  assert.deepEqual(await clearing, { ok: true });
+  assert.deepEqual(store.recentDetections, []);
   assert.deepEqual(store.videoDetectionHistory, []);
 });
 

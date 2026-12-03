@@ -75,7 +75,19 @@ def _build_registry() -> dict[str, Any]:
     from app.detectors.image import HFImageDetector  # noqa: PLC0415
     from app.detectors.video import VideoDetector  # noqa: PLC0415
 
-    face = EfficientNetFaceDetector(
+    image_cls: type[HFImageDetector] = HFImageDetector
+    face_cls: type[EfficientNetFaceDetector] = EfficientNetFaceDetector
+    audio_cls: type[HFAudioDetector] = HFAudioDetector
+    if settings.onnx_models:  # D1: per model, same interface, ONNX Runtime underneath
+        from app.detectors.onnx import OnnxAudioDetector, OnnxFaceDetector, OnnxImageDetector  # noqa: PLC0415
+
+        if "image" in settings.onnx_models:
+            image_cls = OnnxImageDetector
+        if "face" in settings.onnx_models:
+            face_cls = OnnxFaceDetector
+        if "audio" in settings.onnx_models:
+            audio_cls = OnnxAudioDetector
+    face = face_cls(
         settings.face_model_id,
         settings.face_model_url,
         sha256=settings.face_model_sha256,
@@ -84,10 +96,18 @@ def _build_registry() -> dict[str, Any]:
         margin=settings.face_margin,
         max_faces=settings.face_max,
     )
+    extras: dict[str, Any] = {}
+    if settings.aasist_enabled:  # A6: optional second audio model; never blocks readiness
+        from app.detectors.aasist import AasistDetector  # noqa: PLC0415
+
+        extras["aasist"] = AasistDetector(
+            f"{settings.weights_dir}/aasist/AASIST.pth", settings.aasist_sha256, settings.audio_window_s
+        )
     return {
-        "image": HFImageDetector(settings.image_model_id, settings.image_model_revision, settings.device),
+        **extras,
+        "image": image_cls(settings.image_model_id, settings.image_model_revision, settings.device),
         "face": face,
-        "audio": HFAudioDetector(
+        "audio": audio_cls(
             settings.audio_model_id, settings.audio_model_revision, settings.device, settings.audio_window_s
         ),
         "video": VideoDetector(face, settings.video_frames, settings.video_flag_threshold),
@@ -95,13 +115,29 @@ def _build_registry() -> dict[str, Any]:
 
 
 def load_for_queues(queues: list[str]) -> list[str]:
-    """Load every model the given queues need; returns the registry keys loaded."""
+    """Load every model the given queues need; returns the registry keys loaded.
+
+    D3: keys in ``MML_LAZY_MODELS`` are skipped (they load on first use), and so is ``video``
+    when ``face`` is lazy, because loading the composite would load the face model.
+    """
+    from app.services.memory import lazy_keys  # noqa: PLC0415
+
     reg = get_registry()
+    lazy = lazy_keys()
     keys: list[str] = []
     for q in queues:
         for k in QUEUE_MODELS.get(q, ()):
-            if k not in keys:
+            if k not in keys and k not in lazy:
                 keys.append(k)
     for k in keys:
         reg[k].ensure_loaded()
+    # Optional extras (A6): try to load, but a failure only disables them (heartbeat: failed).
+    if "aasist" in reg and "aasist" not in lazy and any(q.startswith("inference.") for q in queues):
+        try:
+            reg["aasist"].ensure_loaded()
+            keys.append("aasist")
+        except Exception:  # noqa: BLE001 - the primary audio model still serves alone
+            import logging  # noqa: PLC0415
+
+            logging.getLogger(__name__).exception("aasist_load_failed")
     return keys

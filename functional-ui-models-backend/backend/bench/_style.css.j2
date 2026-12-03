@@ -1,0 +1,28 @@
+  :root { --bg:#f7f6f2; --fg:#1c1c1c; --subtle:#6b6a66; --border:#e5e4de; --accent:#3d7068; --fake:#9b4434; --surface:#fff;
+          --mono:"Space Mono",ui-monospace,Menlo,monospace; --sans:"Space Grotesk",system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 var(--sans); }
+  main { max-width:72rem; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-weight:300; font-size:2rem; margin:0 0 4px; }
+  h2 { font-weight:400; font-size:1.1rem; margin:40px 0 12px; }
+  .label, td, th, .mono { font-family:var(--mono); font-size:12px; }
+  .label { text-transform:uppercase; letter-spacing:.2em; color:var(--subtle); font-size:10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); border:1px solid var(--border); background:var(--surface); }
+  .kpi { padding:16px; border-right:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .kpi b { display:block; font:400 1.6rem var(--mono); margin-top:4px; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  figure { margin:0; border:1px solid var(--border); background:var(--surface); padding:12px; }
+  figcaption { margin-top:8px; color:var(--subtle); font-size:13px; }
+  svg { width:100%; height:auto; display:block; }
+  svg .frame { fill:none; stroke:var(--border); } svg .diag { stroke:var(--subtle); stroke-dasharray:4 4; }
+  svg .curve { fill:none; stroke:var(--accent); stroke-width:2; } svg .bar { fill:var(--accent); opacity:.75; }
+  svg .axis, svg .tag { font:10px var(--mono); fill:var(--subtle); text-anchor:middle; } svg .tag { fill:var(--fg); text-anchor:start; }
+  .scroll { overflow-x:auto; border:1px solid var(--border); background:var(--surface); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:right; padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--subtle); font-weight:400; }
+  .note { color:var(--subtle); font-size:13px; max-width:60rem; }
+  /* C3: an AUC drop of >= 0.05 is drawn in the fake colour; the table also marks it "drop", so colour is never the only cue. */
+  svg .bar.bad { fill:var(--fake); opacity:.8; }
+  td.bad { color:var(--fake); }

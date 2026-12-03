@@ -12,6 +12,7 @@
 
 # --- local runtime data: SQLite DB, uploads, tmp media, heatmaps
 data/
+!backend/app/forensics/data/
 *.db
 *.sqlite
 *.sqlite3
@@ -54,3 +55,8 @@ npm-debug.log*
 .idea/
 .vscode/
 *.swp
+
+# --- Playwright (H1 e2e): generated fixtures and reports
+frontend/e2e/.fixtures/
+frontend/test-results/
+frontend/playwright-report/

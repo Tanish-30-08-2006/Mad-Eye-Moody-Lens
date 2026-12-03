@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -96,7 +97,13 @@ CancelFn = Callable[[], bool]
 
 
 class Detector(ABC):
-    """Base class: thread-safe lazy loading + identity for heartbeats and results."""
+    """Base class: thread-safe lazy loading + identity for heartbeats and results.
+
+    D3 (docs/features/04-performance.md): ``last_used`` (monotonic) is stamped by every
+    ``ensure_loaded`` call, which every prediction makes, so the memory manager can find
+    idle models; ``unload`` drops the weights under the same lock as ``load``; and
+    ``load_failed`` lets heartbeats tell "not loaded yet" from "cannot load".
+    """
 
     name: str = "unnamed"
     media_type: str = "unknown"
@@ -105,19 +112,51 @@ class Detector(ABC):
     def __init__(self) -> None:
         self._loaded = False
         self._lock = threading.Lock()
+        self.last_used = 0.0
+        self.load_failed = False
 
     @property
     def loaded(self) -> bool:
         return self._loaded
 
     def ensure_loaded(self) -> None:
+        self.last_used = time.monotonic()
         # Double-checked locking: concurrent first calls load the model once.
         if self._loaded:
             return
         with self._lock:
             if not self._loaded:
-                self.load()
+                try:
+                    self.load()
+                except Exception:
+                    self.load_failed = True  # heartbeats report it: /ready must not count on this model
+                    raise
                 self._loaded = True
+                self.load_failed = False
 
     @abstractmethod
     def load(self) -> None: ...
+
+    # ------------------------------------------------------------------ D3 unloading
+    def release(self) -> None:
+        """Drop every reference to the weights. Override in detectors that can be unloaded."""
+        raise NotImplementedError
+
+    @property
+    def unloadable(self) -> bool:
+        return type(self).release is not Detector.release
+
+    def unload(self) -> bool:
+        """Free the model; the next ``ensure_loaded`` reloads it. False if it wasn't loaded.
+
+        The caller (``app.services.memory``) guarantees no task is mid-prediction: unloading
+        under a running forward pass would pull the weights out from under it.
+        """
+        if not self.unloadable:
+            raise TypeError(f"{type(self).__name__} cannot be unloaded")
+        with self._lock:
+            if not self._loaded:
+                return False
+            self.release()
+            self._loaded = False
+            return True

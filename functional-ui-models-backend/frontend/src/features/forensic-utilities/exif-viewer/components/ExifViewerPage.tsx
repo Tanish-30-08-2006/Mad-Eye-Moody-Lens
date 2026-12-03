@@ -3,6 +3,7 @@
  */
 
 import { useState } from "react";
+import { Tabs } from "../../../../components/ui";
 import { useImageUpload } from "../hooks/useImageUpload";
 import { useExifMetadata } from "../hooks/useExifMetadata";
 import { ExifViewerHeader } from "./ExifViewerHeader";
@@ -113,27 +114,15 @@ export function ExifViewerPage({
             {/* Forensic Overview Metric Cards */}
             <MetadataOverview metadata={metadata} />
 
-            {/* View Mode Tab Switcher */}
-            <div className="exif-tabs-bar" role="tablist">
-              <button
-                type="button"
-                className={`exif-tab-pill ${activeTab === "sections" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("sections")}
-                role="tab"
-                aria-selected={activeTab === "sections"}
-              >
-                Forensic Analysis Sections
-              </button>
-              <button
-                type="button"
-                className={`exif-tab-pill ${activeTab === "raw" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("raw")}
-                role="tab"
-                aria-selected={activeTab === "raw"}
-              >
-                Raw Tag Inspection ({Object.keys(metadata.rawExif).length} tags)
-              </button>
-            </div>
+            <Tabs
+              ariaLabel="Metadata inspection view"
+              activeId={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: "sections", label: "Forensic sections" },
+                { id: "raw", label: "Raw tag dictionary", count: Object.keys(metadata.rawExif).length },
+              ]}
+            />
 
             {activeTab === "sections" ? (
               <div className="exif-sections-list">
@@ -194,15 +183,15 @@ export function ExifViewerPage({
             ) : (
               <div className="exif-raw-view-wrap">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                  <span style={{ fontSize: "0.875rem", color: "#6b7280" }}>
-                    Raw tag dictionary decoded directly from image chunks.
+                  <span style={{ fontSize: "0.875rem", color: "var(--ink-soft)" }}>
+                    Raw tag dictionary decoded from image chunks.
                   </span>
                   <button
                     type="button"
-                    className="bonsai-btn-secondary exif-btn-sm"
+                    className="mml-btn mml-btn--secondary mml-btn--sm"
                     onClick={handleCopyRaw}
                   >
-                    {rawCopied ? "✓ Raw JSON Copied" : "Copy Raw JSON"}
+                    {rawCopied ? "Raw JSON copied" : "Copy raw JSON"}
                   </button>
                 </div>
                 <pre className="exif-raw-view-card">

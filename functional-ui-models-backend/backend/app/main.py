@@ -7,24 +7,33 @@ Cross-cutting concerns live here:
 * security headers on every response;
 * error mapping: ``AnalysisError`` -> ``{"error": message}`` with its status code;
   anything unexpected -> 500 ``{"error": "Internal error during analysis."}``;
-* client integrations: the Reddit extension API (``moody_lens_ext``, reddit_extension/backend)
-  is mounted on the same ``/api/v1`` prefix when importable, and extension origins get CORS.
-  Its job map lives in process memory, so the API must run ONE Gunicorn worker (Dockerfile).
+* client integrations: extension origins get CORS on the ``/api/v1`` prefix.
 """
 
 from __future__ import annotations
 
+import datetime
 import time
-from contextlib import asynccontextmanager
+from collections.abc import Sequence
 
-from fastapi import APIRouter, FastAPI, File, Request, UploadFile
+if not hasattr(datetime, "UTC"):
+    datetime.UTC = datetime.timezone.utc  # type: ignore[attr-defined]
+
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app import __version__
+from app.api.auth_routes import auth_router
 from app.api.routes import router
+from app.core import tracing
+from app.core.auth import validate_jwt_secret_on_startup
 from app.core.config import settings
 from app.core.errors import INTERNAL_ERROR_MESSAGE, AnalysisError
 from app.core.logging import bind_context, clear_context, configure_logging, get_logger, new_request_id, request_id_var
@@ -43,6 +52,7 @@ SECURITY_HEADERS = {
 @asynccontextmanager
 async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     configure_logging(settings.log_level, json_logs=settings.is_production)
+    validate_jwt_secret_on_startup()
     log.info("api_start", version=__version__, env=settings.env, storage=settings.storage_backend)
     yield
     log.info("api_stop")
@@ -50,6 +60,7 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
 
 def create_app() -> FastAPI:
     prod = settings.is_production
+    tracing.init_tracing("mml-api")  # no-op unless MML_OTEL_ENDPOINT is set
     app = FastAPI(
         title="Mad-Eye Moody Lens API",
         version=__version__,
@@ -69,7 +80,7 @@ def create_app() -> FastAPI:
             allow_origins=settings.cors_origins,
             allow_origin_regex=settings.cors_origin_regex or None,
             allow_methods=["GET", "POST", "DELETE"],
-            allow_headers=["Content-Type", "X-Request-ID", "X-API-Key", "X-Client"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-API-Key", "X-Client", "X-ZeroTrue-Key"],
             expose_headers=["X-Request-ID", "Retry-After"],
         )
 
@@ -81,15 +92,18 @@ def create_app() -> FastAPI:
         bind_context(request_id=rid[:64])
         t0 = time.perf_counter()
         status = 500
-        try:
-            response = await call_next(request)
-            status = response.status_code
-        finally:
-            route = request.scope.get("route")
-            label = getattr(route, "path", "unmatched")
-            HTTP_REQUESTS.labels(label, str(status)).inc()
-            HTTP_SECONDS.labels(label).observe(time.perf_counter() - t0)
-            request_id_var.reset(token)
+        # E7: one span per request; the route TEMPLATE is attached after routing, never the path.
+        with tracing.span("http.request", **{"http.request.method": request.method}) as sp:
+            try:
+                response = await call_next(request)
+                status = response.status_code
+            finally:
+                route = request.scope.get("route")
+                label = getattr(route, "path", "unmatched")
+                sp.set(**{"http.route": label, "http.response.status_code": status})
+                HTTP_REQUESTS.labels(label, str(status)).inc()
+                HTTP_SECONDS.labels(label).observe(time.perf_counter() - t0)
+                request_id_var.reset(token)
         response.headers["X-Request-ID"] = rid[:64]
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
@@ -103,6 +117,12 @@ def create_app() -> FastAPI:
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         # Keep the documented shape for framework errors (404 route, 405 method).
         return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # The contract's {"error"} shape for bad query/body values too (JSON bodies, query strings).
+        # Only the field and the rule are named, never the submitted value.
+        return JSONResponse({"error": validation_message(exc.errors())}, status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected(_: Request, exc: Exception) -> JSONResponse:
@@ -118,46 +138,23 @@ def create_app() -> FastAPI:
         res = await run_in_threadpool(duplicate_detector.compare_batch, files)
         return JSONResponse(res.model_dump())
 
-    ext_router = _extension_router()
-    # The extension router goes FIRST: its GET /health and GET /jobs/{id} are supersets of
-    # ours (they answer the web app exactly as before and delegate native job ids to
-    # routes.get_job), so it must own those two operations.
-    sources = [ext_router, router] if ext_router is not None else [router]
-    app.include_router(_merge_routers(sources))
+    app.include_router(router)
+    app.include_router(auth_router)
+    from app.core.web_models import mount  # noqa: PLC0415
+
+    mount(app)  # F3: in-browser model files, only when an export is configured
     return app
 
 
-def _extension_router():  # type: ignore[no-untyped-def]
-    """The Reddit extension API (``moody_lens_ext``), when its package is on the path.
-
-    The Docker image always ships it (see Dockerfile); plain host-only development
-    without it on PYTHONPATH keeps working with the native routes alone.
-    """
-    try:
-        from moody_lens_ext.media import router as ext_router  # noqa: PLC0415
-    except ImportError:
-        log.info("extension_api_absent")
-        return None
-    return ext_router
-
-
-def _merge_routers(sources: list[APIRouter]) -> APIRouter:
-    """One router with a single handler per (path, method); the earliest source wins.
-
-    Starlette would route to the first match anyway, but OpenAPI would still list the
-    shadowed handler (and newer FastAPI keeps the *last* one there), so the duplicate is
-    dropped before mounting. Route paths already carry the ``/api/v1`` prefix.
-    """
-    merged = APIRouter()
-    seen: set[tuple[str, str]] = set()
-    for source in sources:
-        for route in source.routes:
-            keys = {(getattr(route, "path", ""), m) for m in getattr(route, "methods", None) or ()}
-            if keys and keys <= seen:
-                continue
-            seen |= keys
-            merged.routes.append(route)
-    return merged
+def validation_message(errors: Sequence[Any]) -> str:
+    """'Check <field>: <rule>.' for the first problem; plain enough to show verbatim."""
+    if not errors:
+        return "The request is not valid."
+    first = errors[0]
+    field = ".".join(str(p) for p in first.get("loc", ()) if p not in ("body", "query", "path"))
+    rule = str(first.get("msg", "invalid value")).rstrip(".")
+    rule = rule[0].lower() + rule[1:] if rule else "invalid value"
+    return f"Check {field}: {rule}." if field else f"The request body is not valid: {rule}."
 
 
 app = create_app()
