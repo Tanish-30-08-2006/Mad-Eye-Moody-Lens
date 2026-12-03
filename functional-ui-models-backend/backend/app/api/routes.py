@@ -27,6 +27,7 @@ from app.core.storage import get_storage
 from app.core.uploads import save_upload
 from app.db.session import db_healthy
 from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
+from app.preprocessing.media import probe
 from app.schemas import (
     AnalysisResult,
     DuplicateCompareResponse,
@@ -77,7 +78,7 @@ def ready() -> JSONResponse:
     return JSONResponse({"error": "The service is not ready yet.", "checks": checks}, status_code=503)
 
 
-@router.get("/models", response_model=list[ModelInfo], tags=["models"])
+@router.get("/models", response_model=list[ModelInfo], response_model_exclude_none=True, tags=["models"])
 def list_models() -> list[dict]:
     """Model names and load state, built from worker heartbeats."""
     return heartbeat.models_view()
@@ -96,7 +97,16 @@ async def _analyse_sync(request: Request, file: UploadFile, kind: str, *, ssl_au
     saved = await save_upload(file, kind)
     bind_context(media_type=kind)
     if ssl_audio:
-        return await run_in_threadpool(dispatch.run_fast, saved, ssl_audio=True)
+        try:
+            info = await run_in_threadpool(probe, saved.path)
+            if info is None or info.duration_s is None or not 0 < info.duration_s <= settings.ssl_audio_max_seconds:
+                raise AnalysisError(
+                    f"SSL audio requires a readable clip up to {settings.ssl_audio_max_seconds:g} seconds.", 422
+                )
+            return await run_in_threadpool(dispatch.run_fast, saved, ssl_audio=True)
+        finally:
+            if os.path.exists(saved.path):
+                os.remove(saved.path)
     return await run_in_threadpool(dispatch.run_fast, saved)
 
 

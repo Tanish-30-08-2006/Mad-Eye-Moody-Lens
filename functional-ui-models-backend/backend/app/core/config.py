@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     audio_model_revision: str | None = None
     ssl_audio_enabled: bool = False
     ssl_audio_model_path: Path = Path("/ssl-model/ssl-aasist.pt")
+    ssl_audio_sha256: str | None = None
+    ssl_audio_max_seconds: float = Field(default=8.0, gt=0, le=600)
 
     # No GPU is available for the demo or deployment (design doc Section 9).
     device: Literal["cpu", "cuda"] = "cpu"

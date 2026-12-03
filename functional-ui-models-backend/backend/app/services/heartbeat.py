@@ -84,7 +84,8 @@ def models_view() -> list[dict[str, Any]]:
             SSL_AUDIO_QUEUE in worker.get("queues", []) and worker.get("models", {}).get("audio_ssl", {}).get("loaded")
             for worker in workers
         )
-        view.append({"key": "audio_ssl", "name": SSL_AUDIO_NAME, "media_type": "audio", "loaded": loaded})
+        view.append({"key": "audio_ssl", "name": SSL_AUDIO_NAME, "media_type": "audio", "loaded": loaded,
+                     "max_duration_s": settings.ssl_audio_max_seconds})
     return view
 
 

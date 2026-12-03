@@ -19,7 +19,9 @@ SR = 16_000
 MIN_SAMPLES = SR // 2  # 0.5 s
 
 
-def score_audio(path: str, name: str, window_samples: int, score_window: Callable[[Any], float]) -> DetectionResult:
+def score_audio(
+    path: str, name: str, window_samples: int, score_window: Callable[[Any], float], *, duration_weighted: bool = False
+) -> DetectionResult:
     import librosa  # noqa: PLC0415
     import numpy as np  # noqa: PLC0415
 
@@ -40,7 +42,9 @@ def score_audio(path: str, name: str, window_samples: int, score_window: Callabl
         MODEL_SECONDS.labels(name).observe(time.perf_counter() - t0)
         segments.append(SegmentScore(start / SR, (start + len(chunk)) / SR, probability))
 
-    p = float(np.mean([s.fake_probability for s in segments]))
+    scores = [s.fake_probability for s in segments]
+    weights = [s.end - s.start for s in segments] if duration_weighted else None
+    p = float(np.average(scores, weights=weights))
     return DetectionResult(p, name, segments, extra={"duration_s": round(len(wav) / SR, 2)})
 
 
