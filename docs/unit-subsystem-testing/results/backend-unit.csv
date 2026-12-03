@@ -1,501 +1,501 @@
-subsystem,test,level,outcome,seconds
-S1,backend/tests/test_api.py::test_not_ready_without_workers,unit,passed,0.021
-S1,backend/tests/test_api.py::test_retention_default_is_seven_days,unit,passed,0.005
-S1,backend/tests/test_api_keys.py::test_a_configured_key_gets_its_own_bucket,unit,passed,0.005
-S1,backend/tests/test_api_keys.py::test_migrations_are_one_chain_and_match_the_models,unit,passed,0.737
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size0-False],unit,passed,0.006
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size1-False],unit,passed,0.007
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size2-False],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size3-True],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size4-True],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size5-True],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size6-True],unit,passed,0.006
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size7-False],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size8-True],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_api_keys_are_compared_in_constant_time,unit,passed,0.007
-S1,backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.m4a-codec0],unit,passed,0.131
-S1,backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.mp3-codec1],unit,passed,0.065
-S1,backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.ogg-codec2],unit,passed,0.064
-S1,backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.wav-codec3],unit,passed,0.048
-S1,backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[ela],unit,passed,0.006
-S1,backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[noise_residual],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[spectrum],unit,passed,0.005
-S1,backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[watermark_image],unit,passed,0.006
-S1,backend/tests/test_bugfixes.py::test_real_audio_detector_scores_m4a,unit,passed,0.221
-S1,backend/tests/test_bugfixes.py::test_undecodable_audio_raises_cleanly,unit,passed,0.051
-S1,backend/tests/test_bugfixes.py::test_unstarted_event_stream_does_not_leak_a_slot,unit,passed,0.303
-S1,backend/tests/test_bugfixes.py::test_very_short_m4a_says_too_short_not_undecodable,unit,passed,0.131
-S1,backend/tests/test_hosting.py::test_blank_settings_fall_back_to_defaults,unit,passed,0.029
-S1,backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgres://u:p@h:5432/db-postgresql+psycopg://u:p@h:5432/db],unit,passed,0.035
-S1,backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgresql+psycopg://u:p@h/db-postgresql+psycopg://u:p@h/db],unit,passed,0.031
-S1,backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgresql://u:p@h/db-postgresql+psycopg://u:p@h/db],unit,passed,0.033
-S1,backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[sqlite:///./data/mml.db-sqlite:///./data/mml.db],unit,passed,0.030
-S1,backend/tests/test_hosting.py::test_laptop_default_reads_nginx_forwarded_for,unit,passed,0.004
-S1,backend/tests/test_hosting.py::test_render_dockerfile_installs_the_same_stack,unit,passed,0.005
-S1,backend/tests/test_hosting.py::test_the_render_blueprint_sets_the_secret_production_needs,unit,passed,0.004
-S1,backend/tests/test_hosting.py::test_trusted_header_ignores_spoofed_forwarded_for,unit,passed,0.005
-S1,backend/tests/test_integration.py::test_is_silent_threshold,unit,passed,0.006
-S2,backend/tests/test_abuse.py::test_rate_parsing[-None],unit,passed,0.005
-S2,backend/tests/test_abuse.py::test_rate_parsing[0/0-None],unit,passed,0.005
-S2,backend/tests/test_abuse.py::test_rate_parsing[12-12.0],unit,passed,0.007
-S2,backend/tests/test_abuse.py::test_rate_parsing[25/1-25.0],unit,passed,0.007
-S2,backend/tests/test_abuse.py::test_rate_parsing[30000/1001-expected0],unit,passed,0.007
-S2,backend/tests/test_abuse.py::test_rate_parsing[x/y-None],unit,passed,0.006
-S2,backend/tests/test_auth.py::test_sovereign_government_domain_validator,unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_declared_size_over_the_cap_is_refused_before_reading,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_downloads_a_public_file_through_the_checked_address,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_http_errors_and_connection_failures_never_echo_the_url,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[file:///etc/passwd-Only https://],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[ftp://example.com/a.png-Only https://],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[http://example.com/a.png-Only https://],unit,passed,0.006
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https:///a.png-doesn't look like a web link],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:6379/-that port],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:8443/a.png-that port],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:99999/-doesn't look like a web link],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://user:pass@example.com/a.png-user name or password],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_links_refused_before_any_lookup[url8-too long],unit,passed,0.007
-S2,backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers0],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers1],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers2],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers3],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[0.0.0.0-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[10.0.0.7-False],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[100.64.0.1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[127.0.0.1-False],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[169.254.169.254-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[172.16.0.1-False],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[192.168.1.1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[224.0.0.1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[255.255.255.255-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[2606:4700:4700::1111-True],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[8.8.8.8-True],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[93.184.216.34-True],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::ffff:10.0.0.1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::ffff:127.0.0.1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[fc00::1-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[fe80::1%en0-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[not-an-ip-False],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_parse_keeps_path_and_query,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_redirect_loops_stop,unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_redirects_are_followed_and_each_hop_is_checked_again,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[http://cdn.example/a.png-dns1-Only https://],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[https://cdn.example:6379/-dns2-that port],unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[https://internal.example/admin-dns0-private or local network],unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_streamed_size_over_the_cap_is_refused_and_cleaned_up,unit,passed,0.007
-S2,backend/tests/test_fetch.py::test_the_overall_deadline_stops_slow_downloads,unit,passed,0.005
-S2,backend/tests/test_fetch.py::test_the_real_connection_connects_to_the_pinned_address_and_verifies_the_host_name,unit,passed,0.004
-S2,backend/tests/test_fetch.py::test_unknown_names_are_refused,unit,passed,0.004
-S2,backend/tests/test_security_hardening.py::test_every_ffmpeg_and_ffprobe_call_carries_the_caps,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_blacklist_ttl_matches_token_remaining_lifetime,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_google_id_token_audience_mismatch_rejected,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_google_id_token_expired_rejected,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_google_id_token_invalid_signature_rejected,unit,passed,0.041
-S2,backend/tests/test_security_remediation.py::test_google_id_token_unverified_email_rejected,unit,passed,0.007
-S2,backend/tests/test_security_remediation.py::test_google_id_token_valid,unit,passed,0.133
-S2,backend/tests/test_security_remediation.py::test_issued_tokens_contain_unique_jti_and_algorithm,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_jwt_startup_fails_in_production_with_short_secret,unit,passed,0.004
-S2,backend/tests/test_security_remediation.py::test_jwt_startup_fails_in_production_without_secret,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_jwt_startup_fails_with_known_compromised_secret,unit,passed,0.005
-S2,backend/tests/test_security_remediation.py::test_legacy_static_salt_backward_compatibility,unit,passed,0.037
-S2,backend/tests/test_security_remediation.py::test_password_hashing_generates_unique_random_salts,unit,passed,0.059
-S2,backend/tests/test_security_remediation.py::test_redis_unavailability_fail_closed_in_production,unit,passed,0.007
-S3,backend/tests/test_aasist.py::test_a_failed_aasist_never_blocks_readiness,unit,passed,0.004
-S3,backend/tests/test_aasist.py::test_cache_fingerprint_follows_runtime_and_extra_models,unit,passed,0.005
-S3,backend/tests/test_aasist.py::test_embedded_config_matches_upstream_conf,unit,passed,0.004
-S3,backend/tests/test_aasist.py::test_loads_scores_and_explains_in_log_odds,unit,passed,1.334
-S3,backend/tests/test_aasist.py::test_models_view_lists_aasist_only_when_reported,unit,passed,0.005
-S3,backend/tests/test_aasist.py::test_padding_follows_upstream_eval,unit,passed,0.004
-S3,backend/tests/test_aasist.py::test_real_pinned_weights_load,unit,passed,0.523
-S3,backend/tests/test_aasist.py::test_refuses_tampered_or_missing_weights,unit,passed,0.066
-S3,backend/tests/test_aasist.py::test_registry_and_loading_are_optional,unit,passed,0.005
-S3,backend/tests/test_aasist.py::test_windows_are_whole_and_end_aligned,unit,passed,0.005
-S3,backend/tests/test_memory.py::test_a_lazy_model_that_failed_to_load_is_not_servable,unit,passed,0.012
-S3,backend/tests/test_memory.py::test_a_task_waits_for_a_sweep_in_progress,unit,passed,0.213
-S3,backend/tests/test_memory.py::test_an_idle_lazy_model_keeps_the_service_ready,unit,passed,0.038
-S3,backend/tests/test_memory.py::test_background_thread_sweeps_and_survives_errors,unit,passed,0.032
-S3,backend/tests/test_memory.py::test_composites_cannot_be_unloaded_and_follow_the_face_model,unit,passed,0.006
-S3,backend/tests/test_memory.py::test_heartbeats_from_older_workers_still_work,unit,passed,0.005
-S3,backend/tests/test_memory.py::test_lazy_models_are_not_loaded_at_start,unit,passed,0.009
-S3,backend/tests/test_memory.py::test_load_failure_is_reported_then_cleared,unit,passed,0.004
-S3,backend/tests/test_memory.py::test_never_unloads_while_a_task_runs,unit,passed,0.004
-S3,backend/tests/test_memory.py::test_only_idle_lazy_models_are_unloaded_lru_first,unit,passed,0.006
-S3,backend/tests/test_memory.py::test_real_face_model_unloads_and_reloads_with_the_checksum,unit,passed,0.842
-S3,backend/tests/test_memory.py::test_rss_reader_and_trim_are_safe_here,unit,passed,0.258
-S3,backend/tests/test_memory.py::test_signal_hooks_and_install,unit,passed,0.014
-S3,backend/tests/test_memory.py::test_stops_once_under_the_soft_limit,unit,passed,0.004
-S3,backend/tests/test_memory.py::test_under_budget_or_unknown_rss_keeps_everything,unit,passed,0.004
-S3,backend/tests/test_memory.py::test_unknown_rss_warns_once,unit,passed,0.005
-S3,backend/tests/test_memory.py::test_unload_and_reload_on_next_use,unit,passed,0.004
-S3,backend/tests/test_onnx_runtime.py::test_audio_export_parity_including_the_weight_norm_model,unit,passed,0.361
-S3,backend/tests/test_onnx_runtime.py::test_browser_model_is_offered_only_for_the_served_model,unit,passed,0.005
-S3,backend/tests/test_onnx_runtime.py::test_face_export_parity_manifest_and_lazy_torch,unit,passed,2.175
-S3,backend/tests/test_onnx_runtime.py::test_face_refuses_other_weights_or_normalisation,unit,passed,0.801
-S3,backend/tests/test_onnx_runtime.py::test_files_are_served_with_a_cache_header_and_features_announce_them,unit,passed,0.111
-S3,backend/tests/test_onnx_runtime.py::test_image_export_parity_and_lazy_torch_for_maps,unit,passed,0.506
-S3,backend/tests/test_onnx_runtime.py::test_int8_image_model_loads_and_scores,unit,passed,0.267
-S3,backend/tests/test_onnx_runtime.py::test_label_map_is_self_checked,unit,passed,0.260
-S3,backend/tests/test_onnx_runtime.py::test_manifest_identity_and_integrity_checks,unit,passed,0.872
-S3,backend/tests/test_onnx_runtime.py::test_parity_report_exit_codes,unit,passed,0.319
-S3,backend/tests/test_onnx_runtime.py::test_registry_picks_onnx_per_model,unit,passed,0.005
-S3,backend/tests/test_onnx_runtime.py::test_web_export_is_browser_compatible_and_versioned,unit,passed,0.296
-S3,backend/tests/test_real_face_model.py::test_checksum_mismatch_refuses_to_load,unit,passed,0.188
-S3,backend/tests/test_real_face_model.py::test_load_score_and_gradcam,unit,passed,0.811
-S3,backend/tests/test_real_face_model.py::test_no_face_in_blank_image,unit,passed,0.246
-S3,backend/tests/test_real_face_model.py::test_video_without_faces_raises,unit,passed,0.418
-S3,backend/tests/test_units.py::test_aggregate_max_and_weighted,unit,passed,0.004
-S3,backend/tests/test_units.py::test_bands_match_frontend[0.0-likely_real],unit,passed,0.004
-S3,backend/tests/test_units.py::test_bands_match_frontend[0.35-likely_real],unit,passed,0.004
-S3,backend/tests/test_units.py::test_bands_match_frontend[0.5-uncertain],unit,passed,0.004
-S3,backend/tests/test_units.py::test_bands_match_frontend[0.65-likely_fake],unit,passed,0.004
-S3,backend/tests/test_units.py::test_bands_match_frontend[1.0-likely_fake],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_labels[AI-generated],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_labels[FAKE],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_labels[artificial],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_labels[deepfake],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_labels[spoof],unit,passed,0.004
-S3,backend/tests/test_units.py::test_fake_prob_sums_fake_classes,unit,passed,0.004
-S3,backend/tests/test_units.py::test_heatmap_png_is_greyscale_attention_only,unit,passed,0.010
-S3,backend/tests/test_units.py::test_label_map_self_check,unit,passed,0.004
-S3,backend/tests/test_units.py::test_real_labels[Real],unit,passed,0.004
-S3,backend/tests/test_units.py::test_real_labels[authentic],unit,passed,0.004
-S3,backend/tests/test_units.py::test_real_labels[bonafide],unit,passed,0.004
-S3,backend/tests/test_units.py::test_real_labels[human],unit,passed,0.004
-S3,backend/tests/test_units.py::test_registry_is_built_once_under_concurrent_first_calls,unit,passed,0.005
-S3,backend/tests/test_units.py::test_unknown_label_raises,unit,passed,0.004
-S3,backend/tests/test_zerotrue_audio.py::ZeroTrueAudioTests::test_provider_errors_do_not_expose_key,unit,passed,0.006
-S3,backend/tests/test_zerotrue_audio.py::ZeroTrueAudioTests::test_sends_audio_to_fixed_endpoint_without_following_redirects,unit,passed,0.005
-S3,backend/tests/test_zerotrue_audio.py::ZeroTrueRouteTests::test_temporary_audio_is_removed_even_when_provider_fails,unit,passed,0.014
-S4,backend/tests/test_c2pa.py::test_capture_claim_is_real_and_weak_when_untrusted,unit,passed,0.025
-S4,backend/tests/test_c2pa.py::test_decision_table[store0-Valid-expected0],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store1-Trusted-expected1],unit,passed,0.005
-S4,backend/tests/test_c2pa.py::test_decision_table[store2-Valid-expected2],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store3-Trusted-expected3],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store4-Valid-expected4],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store5-Trusted-expected5],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store6-Invalid-expected6],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_decision_table[store7-Valid-expected7],unit,passed,0.004
-S4,backend/tests/test_c2pa.py::test_flipped_byte_is_detected_as_tampering,unit,passed,0.024
-S4,backend/tests/test_c2pa.py::test_stripped_copy_has_no_manifest,unit,passed,0.024
-S4,backend/tests/test_c2pa.py::test_trust_anchor_marks_issuer_trusted,unit,passed,0.026
-S4,backend/tests/test_c2pa.py::test_unsupported_type_yields_nothing,unit,passed,0.005
-S4,backend/tests/test_c2pa.py::test_valid_ai_claim_is_strong_fake,unit,passed,0.121
-S4,backend/tests/test_evidence_api.py::test_the_evidence_migration_upgrades_an_older_database,unit,passed,0.074
-S4,backend/tests/test_forensics.py::test_camera_exif_is_weak_real_and_values_are_not_kept,unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_capture_after_modify_is_flagged,unit,passed,0.013
-S4,backend/tests/test_forensics.py::test_comfyui_workflow_chunk,unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_container_flags_ffmpeg_reencode,unit,passed,0.091
-S4,backend/tests/test_forensics.py::test_container_tts_sample_rate,unit,passed,0.060
-S4,backend/tests/test_forensics.py::test_double_compression_separates_single_from_double,unit,passed,0.050
-S4,backend/tests/test_forensics.py::test_ela_flags_splice_and_localises_it,unit,passed,0.069
-S4,backend/tests/test_forensics.py::test_ela_flat_image_is_inconclusive,unit,passed,0.023
-S4,backend/tests/test_forensics.py::test_exif_thumbnail_parser_is_bounds_checked,unit,passed,0.004
-S4,backend/tests/test_forensics.py::test_grids_are_finite_shaped_and_deterministic,unit,passed,0.098
-S4,backend/tests/test_forensics.py::test_ijg_tables_round_trip,unit,passed,0.010
-S4,backend/tests/test_forensics.py::test_image_layers_are_numbers_in_unit_range,unit,passed,0.786
-S4,backend/tests/test_forensics.py::test_jpeg_extractor_ignores_png,unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[10],unit,passed,0.007
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[30],unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[45],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[49],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[50],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[70],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[95],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_no_metadata_is_neutral,unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_noise_residual_flags_inconsistent_region,unit,passed,0.116
-S4,backend/tests/test_forensics.py::test_registry_isolates_failures_and_missing_libraries,unit,passed,0.017
-S4,backend/tests/test_forensics.py::test_registry_respects_enabled_list,unit,passed,0.004
-S4,backend/tests/test_forensics.py::test_registry_time_budget,unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_sd_webui_parameters_are_strong_and_prompt_is_never_kept,unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_software_tag_categories[Adobe Photoshop 25.1-expected0],unit,passed,0.006
-S4,backend/tests/test_forensics.py::test_software_tag_categories[Midjourney v6-expected1],unit,passed,0.005
-S4,backend/tests/test_forensics.py::test_spectrum_clean_and_tiny_images,unit,passed,0.247
-S4,backend/tests/test_forensics.py::test_spectrum_finds_periodic_trace_at_expected_frequency[4],unit,passed,0.250
-S4,backend/tests/test_forensics.py::test_spectrum_finds_periodic_trace_at_expected_frequency[8],unit,passed,0.248
-S4,backend/tests/test_forensics.py::test_thumbnail_mismatch_detects_a_different_picture,unit,passed,0.010
-S4,backend/tests/test_forensics.py::test_xmp_ai_source_type_and_creator_tool,unit,passed,0.011
-S4,backend/tests/test_known_fakes.py::test_extractor_image,unit,passed,0.028
-S4,backend/tests/test_known_fakes.py::test_extractor_video_needs_several_matching_frames,unit,passed,0.230
-S4,backend/tests/test_known_fakes.py::test_flat_media_has_too_little_detail,unit,passed,0.004
-S4,backend/tests/test_known_fakes.py::test_hamming_counts_differing_bits,unit,passed,0.005
-S4,backend/tests/test_known_fakes.py::test_hex_format_round_trips_in_metas_word_order,unit,passed,0.007
-S4,backend/tests/test_known_fakes.py::test_index_reloads_after_the_refresh_interval,unit,passed,0.008
-S4,backend/tests/test_known_fakes.py::test_pdq_survives_resharing_and_tells_different_media_apart,unit,passed,0.013
-S4,backend/tests/test_lip_sync.py::test_face_crop_follows_upstream_geometry,unit,passed,0.005
-S4,backend/tests/test_lip_sync.py::test_full_extractor_on_the_demo_clip,unit,passed,2.605
-S4,backend/tests/test_lip_sync.py::test_gates_explain_why_a_video_is_skipped,unit,passed,0.733
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[-7-6.0-weak-fake],unit,passed,0.005
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[0-2.9-none-neutral],unit,passed,0.004
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[0-6.0-weak-real],unit,passed,0.006
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[12-9.0-weak-fake],unit,passed,0.004
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[14-0.5-none-neutral],unit,passed,0.005
-S4,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[6-6.0-weak-real],unit,passed,0.008
-S4,backend/tests/test_lip_sync.py::test_mfcc_matches_upstreams_shape,unit,passed,0.018
-S4,backend/tests/test_lip_sync.py::test_off_unless_enabled,unit,passed,0.006
-S4,backend/tests/test_lip_sync.py::test_real_controls_shifted_and_mismatched_audio,unit,passed,10.487
-S4,backend/tests/test_lip_sync.py::test_reproduces_upstreams_published_demo_result,unit,passed,8.361
-S4,backend/tests/test_lip_sync.py::test_sync_offset_runs_and_rejects_too_short,unit,passed,1.421
-S4,backend/tests/test_lip_sync.py::test_weights_are_pinned,unit,passed,0.509
-S4,backend/tests/test_rppg.py::test_bandpass_removes_drift_and_keeps_the_pulse,unit,passed,0.036
-S4,backend/tests/test_rppg.py::test_coherent_pulse_is_weak_evidence_of_a_real_face,unit,passed,0.042
-S4,backend/tests/test_rppg.py::test_never_strong_and_never_a_probability,unit,passed,0.117
-S4,backend/tests/test_rppg.py::test_no_face_or_a_moving_face_is_skipped,unit,passed,0.995
-S4,backend/tests/test_rppg.py::test_no_signal_is_inconclusive_never_fake,unit,passed,0.042
-S4,backend/tests/test_rppg.py::test_noise_alone_has_no_clear_pulse,unit,passed,0.014
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[110-chrom],unit,passed,0.004
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[110-pos],unit,passed,0.013
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[55-chrom],unit,passed,0.010
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[55-pos],unit,passed,0.016
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[72-chrom],unit,passed,0.005
-S4,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[72-pos],unit,passed,0.014
-S4,backend/tests/test_rppg.py::test_regions_that_disagree_are_weak_evidence_of_manipulation,unit,passed,0.043
-S4,backend/tests/test_rppg.py::test_runs_through_the_registry_last_and_never_fails_the_analysis,unit,passed,0.229
-S4,backend/tests/test_rppg.py::test_video_whose_cheeks_disagree,unit,passed,1.157
-S4,backend/tests/test_rppg.py::test_video_with_a_pulse,unit,passed,0.913
-S4,backend/tests/test_rppg.py::test_videos_that_dont_qualify_are_skipped_with_the_reason[12-10.0-at least 15 frames per second],unit,passed,0.229
-S4,backend/tests/test_rppg.py::test_videos_that_dont_qualify_are_skipped_with_the_reason[6-30.0-at least 10 seconds],unit,passed,0.340
-S4,backend/tests/test_temporal.py::test_a_face_that_jumps_far_starts_a_new_track,unit,passed,0.004
-S4,backend/tests/test_temporal.py::test_a_missed_detection_keeps_the_track_open,unit,passed,0.004
-S4,backend/tests/test_temporal.py::test_closest_overlap_wins_when_faces_are_near,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_describe_needs_change_to_measure,unit,passed,0.006
-S4,backend/tests/test_temporal.py::test_iou[a0-b0-1.0],unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_iou[a1-b1-0.3333333333333333],unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_iou[a2-b2-0.0],unit,passed,0.004
-S4,backend/tests/test_temporal.py::test_iou[a3-b3-0.0],unit,passed,0.004
-S4,backend/tests/test_temporal.py::test_no_faces_in_frames,unit,passed,0.004
-S4,backend/tests/test_temporal.py::test_on_off_swap_flickers,unit,passed,0.008
-S4,backend/tests/test_temporal.py::test_one_face_far_above_the_others,unit,passed,0.006
-S4,backend/tests/test_temporal.py::test_selection_drops_singletons_caps_and_numbers_by_first_appearance,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env0],unit,passed,0.031
-S4,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env1],unit,passed,0.030
-S4,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env2],unit,passed,0.031
-S4,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env3],unit,passed,0.032
-S4,backend/tests/test_temporal.py::test_short_tracks_are_listed_but_not_judged,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_smooth_trend_is_steady_not_reassuring,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_statistics_of_a_track,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_summary_lines_are_short_plain_and_templated,unit,passed,0.005
-S4,backend/tests/test_temporal.py::test_two_moving_faces_give_two_tracks,unit,passed,0.005
-S4,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[clean-expected0],unit,passed,1.283
-S4,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[marked-expected1],unit,passed,0.474
-S4,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[tail-expected2],unit,passed,0.462
-S4,backend/tests/test_watermark.py::test_missing_weights_skip_instead_of_downloading,unit,passed,0.004
-S4,backend/tests/test_watermark.py::test_sdxl_message_is_pinned,unit,passed,0.004
-S4,backend/tests/test_watermark.py::test_sdxl_watermark_matches_and_is_fragile,unit,passed,0.096
-S4,backend/tests/test_watermark.py::test_sha256_mismatch_refuses_to_load,unit,passed,0.005
-S4,backend/tests/test_watermark.py::test_small_images_are_not_checked,unit,passed,0.006
-S4,backend/tests/test_watermark.py::test_spans_merge_and_drop_blips,unit,passed,0.004
-S5,backend/tests/test_audio_explain.py::test_band_hints[0-audio.low_band],unit,passed,0.015
-S5,backend/tests/test_audio_explain.py::test_band_hints[2-audio.voice_band],unit,passed,0.013
-S5,backend/tests/test_audio_explain.py::test_band_hints[5-audio.high_band],unit,passed,0.009
-S5,backend/tests/test_audio_explain.py::test_budget_stops_early,unit,passed,0.034
-S5,backend/tests/test_audio_explain.py::test_explain_audio_picks_the_most_suspicious_window,unit,passed,0.330
-S5,backend/tests/test_audio_explain.py::test_flat_scorer_gives_a_blank_map_and_says_so,unit,passed,0.038
-S5,backend/tests/test_audio_explain.py::test_low_band_hint_does_not_claim_it_is_outside_the_voice,unit,passed,0.006
-S5,backend/tests/test_audio_explain.py::test_masking_keeps_length_and_leaves_other_patches_intact,unit,passed,0.057
-S5,backend/tests/test_audio_explain.py::test_moment_hint_uses_decimals_for_short_windows,unit,passed,0.008
-S5,backend/tests/test_audio_explain.py::test_occlusion_finds_the_band_and_the_second,unit,passed,0.276
-S5,backend/tests/test_audio_explain.py::test_score_waveforms_is_log_odds,unit,passed,2.527
-S5,backend/tests/test_explain.py::test_efficientnet_methods_and_faithfulness,unit,passed,2.384
-S5,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[eigencam],unit,passed,0.030
-S5,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[gradcam],unit,passed,0.057
-S5,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[gradcampp],unit,passed,0.011
-S5,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[scorecam],unit,passed,0.010
-S5,backend/tests/test_explain.py::test_faithfulness_is_not_judged_when_the_model_leans_real,unit,passed,0.016
-S5,backend/tests/test_explain.py::test_faithfulness_separates_a_true_map_from_a_random_one,unit,passed,0.021
-S5,backend/tests/test_explain.py::test_flat_map_stays_zero_and_results_are_deterministic,unit,passed,0.008
-S5,backend/tests/test_explain.py::test_image_detector_explain_methods_uses_the_processor,unit,passed,0.028
-S5,backend/tests/test_explain.py::test_swin_layer_lookup_reshape_and_maps,unit,passed,0.096
-S5,backend/tests/test_explain.py::test_swin_refuses_an_unmappable_label_map,unit,passed,0.010
-S5,backend/tests/test_explain.py::test_unknown_method_and_bad_token_grid,unit,passed,0.009
-S5,backend/tests/test_summary.py::test_absences_dropped_when_no_room,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_duplicate_template_ids_collapse,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_kind_in_the_contract_has_a_template_or_fallback,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-fake],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-real],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-none-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-strong-fake],unit,passed,0.006
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-weak-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-moderate-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-real],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[ela-weak-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[jpeg-weak-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[jpeg-weak-real],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-moderate-fake],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-strong-fake0],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-strong-fake1],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake0],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake1],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake2],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-real],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[noise_residual-weak-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[spectrum-weak-fake],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-moderate-fake],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-none-neutral],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-strong-fake0],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-strong-fake1],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_order_is_strongest_first_and_absences_last,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_override_line_comes_first,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_display_never_overrides,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding0-True],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding1-True],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding2-True],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding3-False],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding4-False],unit,passed,0.004
-S5,backend/tests/test_summary.py::test_policy_provenance_override[finding5-False],unit,passed,0.005
-S5,backend/tests/test_summary.py::test_scores_and_disagreement,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_uninformative_findings_are_left_out,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_unknown_kind_falls_back_to_short_summary,unit,passed,0.004
-S5,backend/tests/test_summary.py::test_video_uses_frame_wording,unit,passed,0.004
-S6,backend/tests/test_aggregate.py::test_benchmark_comparison_counts_false_alarms_on_real_photos_with_faces,unit,passed,0.007
-S6,backend/tests/test_aggregate.py::test_benchmark_flag_needs_the_pipeline_target,unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_config_refuses_unknown_strategies,unit,passed,0.047
-S6,backend/tests/test_aggregate.py::test_errors,unit,passed,0.037
-S6,backend/tests/test_aggregate.py::test_every_strategy_stays_between_the_extremes_whatever_the_order,unit,passed,0.227
-S6,backend/tests/test_aggregate.py::test_mean_logit_lets_the_confident_check_count_more,unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_models_agree[ps0-None],unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_models_agree[ps1-True],unit,passed,0.005
-S6,backend/tests/test_aggregate.py::test_models_agree[ps2-True],unit,passed,0.005
-S6,backend/tests/test_aggregate.py::test_models_agree[ps3-False],unit,passed,0.007
-S6,backend/tests/test_aggregate.py::test_saturated_scores_stay_finite,unit,passed,0.007
-S6,backend/tests/test_aggregate.py::test_strategy_table[max-ps0-0.7-likely_fake],unit,passed,0.009
-S6,backend/tests/test_aggregate.py::test_strategy_table[max-ps3-0.9-likely_fake],unit,passed,0.005
-S6,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps2-0.3374-likely_real],unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps5-0.9-likely_fake],unit,passed,0.005
-S6,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps6-0.42-uncertain],unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_strategy_table[weighted-ps1-0.4-uncertain],unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_strategy_table[weighted-ps4-0.9-likely_fake],unit,passed,0.006
-S6,backend/tests/test_aggregate.py::test_verdict_aggregate_reports_zero_weights_as_a_model_output_error,unit,passed,0.005
-S6,backend/tests/test_aggregate.py::test_weights_apply_to_both_averages,unit,passed,0.005
-S7,backend/tests/test_events.py::test_format_event_names,unit,passed,0.012
-S7,backend/tests/test_webhooks.py::test_dns_is_rechecked_at_delivery,unit,passed,0.006
-S7,backend/tests/test_webhooks.py::test_expired_job_is_skipped,unit,passed,0.006
-S7,backend/tests/test_webhooks.py::test_post_reads_a_bounded_reply_and_maps_errors,unit,passed,0.005
-S7,backend/tests/test_webhooks.py::test_prepare_rules,unit,passed,0.005
-S7,backend/tests/test_webhooks.py::test_secrets_are_per_key_and_separate_from_other_keys,unit,passed,0.004
-S7,backend/tests/test_webhooks.py::test_sign_and_verify,unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_daily_rows_order_window_and_retention,unit,passed,0.020
-S8,backend/tests/test_analytics.py::test_latency_buckets[0-0],unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_latency_buckets[250-0],unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_latency_buckets[251-1],unit,passed,0.019
-S8,backend/tests/test_analytics.py::test_latency_buckets[60000-7],unit,passed,0.004
-S8,backend/tests/test_analytics.py::test_latency_buckets[60001-8],unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_latency_buckets[999-2],unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_latency_buckets[None-0],unit,passed,0.005
-S8,backend/tests/test_analytics.py::test_percentiles_are_bucket_edges,unit,passed,0.004
-S8,backend/tests/test_analytics.py::test_the_table_can_only_hold_counts,unit,passed,0.008
-S8,backend/tests/test_monitoring.py::test_benchmark_reference_wins_over_trailing,unit,passed,0.012
-S8,backend/tests/test_monitoring.py::test_bins[-0.1-0],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_bins[0.0-0],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_bins[0.0499-0],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_bins[0.05-1],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_bins[0.5-10],unit,passed,0.005
-S8,backend/tests/test_monitoring.py::test_bins[0.999-19],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_bins[1.0-19],unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_disabled_or_broken_redis_never_fails,unit,passed,0.006
-S8,backend/tests/test_monitoring.py::test_psi,unit,passed,0.004
-S8,backend/tests/test_monitoring.py::test_reference_command_merges_series_and_keeps_names_only,unit,passed,0.009
-S8,backend/tests/test_monitoring.py::test_report_command,unit,passed,0.036
-S8,backend/tests/test_monitoring.py::test_series_outside_retention_are_not_reported,unit,passed,0.012
-S8,backend/tests/test_monitoring.py::test_stable_week_is_quiet_and_small_samples_are_nan,unit,passed,0.036
-S8,backend/tests/test_monitoring.py::test_trailing_reference_detects_a_shift,unit,passed,0.035
-S8,backend/tests/test_monitoring.py::test_window_sums_days_and_checks,unit,passed,0.006
-S8,backend/tests/test_receipts.py::test_a_browser_rewriting_1_0_as_1_still_verifies,unit,passed,0.004
-S8,backend/tests/test_receipts.py::test_receipt_key_is_separate_from_the_rate_limit_secret,unit,passed,0.004
-S8,backend/tests/test_tracing.py::test_attribute_allow_list,unit,passed,0.004
-S8,backend/tests/test_tracing.py::test_off_by_default_costs_nothing,unit,passed,0.005
-S8,backend/tests/test_tracing.py::test_the_carrier_alone_continues_the_trace_in_another_thread,unit,passed,0.006
-S9,backend/tests/test_duplicate_detector.py::test_alias_endpoint,unit,passed,0.010
-S9,backend/tests/test_duplicate_detector.py::test_hamming_and_similarity_math,unit,passed,0.005
-S9,backend/tests/test_duplicate_detector.py::test_sanitize_filename,unit,passed,0.005
-S9,backend/tests/test_duplicate_detector.py::test_set_a_exact_duplicates,unit,passed,0.016
-S9,backend/tests/test_duplicate_detector.py::test_set_b_resized_recompressed,unit,passed,0.015
-S9,backend/tests/test_duplicate_detector.py::test_set_c_slight_brightness_modified,unit,passed,0.011
-S9,backend/tests/test_duplicate_detector.py::test_set_d_unrelated_images,unit,passed,0.013
-S9,backend/tests/test_duplicate_detector.py::test_set_e_invalid_and_corrupt_files,unit,passed,0.103
-S9,backend/tests/test_duplicate_detector.py::test_set_f_mixed_extensions,unit,passed,0.016
-S9,backend/tests/test_duplicate_detector.py::test_set_g_boundary_limits,unit,passed,0.040
-S9,backend/tests/test_duplicate_detector.py::test_set_h_duplicate_groups_and_consistency,unit,passed,0.016
-S10,backend/tests/bench/test_adversarial.py::test_attack_crops_rows_budgets_and_weights_untouched,unit,passed,7.312
-S10,backend/tests/bench/test_adversarial.py::test_attack_crops_validation,unit,passed,0.388
-S10,backend/tests/bench/test_adversarial.py::test_attacks_clip_to_valid_pixels,unit,passed,0.004
-S10,backend/tests/bench/test_adversarial.py::test_fgsm_is_the_exact_optimal_linf_step,unit,passed,0.144
-S10,backend/tests/bench/test_adversarial.py::test_model_input_matches_the_served_scores,unit,passed,1.505
-S10,backend/tests/bench/test_adversarial.py::test_pgd_stays_in_the_ball_and_beats_the_clean_score,unit,passed,0.012
-S10,backend/tests/bench/test_adversarial.py::test_run_collects_face_crops_and_skips_images_without_faces,unit,passed,2.217
-S10,backend/tests/bench/test_harness.py::test_asvspoof_protocol,unit,passed,0.004
-S10,backend/tests/bench/test_harness.py::test_detector_target_with_bands_and_baseline_gate,unit,passed,0.651
-S10,backend/tests/bench/test_harness.py::test_folder_adapter_labels_groups_and_limit,unit,passed,0.531
-S10,backend/tests/bench/test_harness.py::test_indicator_target_separates_splices,unit,passed,1.160
-S10,backend/tests/bench/test_harness.py::test_manifest_and_label_parsing,unit,passed,0.006
-S10,backend/tests/bench/test_harness.py::test_ordinal_for_provenance_extractors,unit,passed,0.005
-S10,backend/tests/bench/test_harness.py::test_peak_rss_works_without_the_unix_resource_module,unit,passed,0.004
-S10,backend/tests/bench/test_harness.py::test_runner_counts_skips_without_failing,unit,passed,0.004
-S10,backend/tests/bench/test_harness.py::test_texture_fixture_is_jpeg_compatible,unit,passed,0.004
-S10,backend/tests/bench/test_harness.py::test_unknown_target_is_a_clear_error,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_auc_extremes,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_auc_hand_computed_with_tie,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_auc_matches_sklearn,unit,passed,1.558
-S10,backend/tests/bench/test_metrics.py::test_bands_and_uncertain_rate,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_eer_hand_computed,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_metric_invariants,unit,passed,0.046
-S10,backend/tests/bench/test_metrics.py::test_rejects_bad_input,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_reliability_perfectly_calibrated_bins,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_roc_curve_points,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_summarise_has_every_headline_metric,unit,passed,0.004
-S10,backend/tests/bench/test_metrics.py::test_tpr_at_fpr_is_not_interpolated,unit,passed,0.004
-S10,backend/tests/bench/test_robustness.py::test_auc_chart_escapes_and_flags_drops,unit,passed,0.004
-S10,backend/tests/bench/test_robustness.py::test_audio_noise_hits_the_target_snr_and_rejects_silence,unit,passed,0.078
-S10,backend/tests/bench/test_robustness.py::test_catalogue_selection_and_errors,unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_clean_failures_skip_the_sample_and_perturbation_failures_are_lost,unit,passed,0.012
-S10,backend/tests/bench/test_robustness.py::test_cli_banded_target_shows_band_columns_and_gates_on_clean_auc,unit,passed,0.066
-S10,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv0-needs --target face],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv1-unknown perturbation],unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv2---eps],unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv3-combined],unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv4-required],unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_cli_writes_robustness_and_c1_reports,unit,passed,1.455
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[mp3-64k],unit,passed,0.304
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[noise-snr10],unit,passed,0.049
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[noise-snr20],unit,passed,0.054
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[opus-24k],unit,passed,0.109
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[phone-band],unit,passed,0.078
-S10,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[resample8k],unit,passed,0.094
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[blur1],unit,passed,0.010
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[blur2],unit,passed,0.009
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[crop0.8],unit,passed,0.009
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg50],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg75],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg95],unit,passed,0.009
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[noise10],unit,passed,0.009
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[noise5],unit,passed,0.010
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[resize0.25],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[resize0.5],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[screenshot],unit,passed,0.009
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[telegram-like],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[whatsapp-like],unit,passed,0.008
-S10,backend/tests/bench/test_robustness.py::test_image_perturbations_do_what_they_say,unit,passed,0.013
-S10,backend/tests/bench/test_robustness.py::test_list_perturbations,unit,passed,0.005
-S10,backend/tests/bench/test_robustness.py::test_lost_samples_are_counted_with_their_reason,unit,passed,0.029
-S10,backend/tests/bench/test_robustness.py::test_modality_and_seed_are_name_based,unit,passed,0.004
-S10,backend/tests/bench/test_robustness.py::test_noise_is_deterministic_and_has_the_requested_sigma,unit,passed,0.017
-S10,backend/tests/bench/test_robustness.py::test_perturbation_row_hand_computed,unit,passed,0.004
-S10,backend/tests/bench/test_robustness.py::test_phone_band_removes_high_frequencies,unit,passed,0.075
-S10,backend/tests/bench/test_robustness.py::test_platform_profile_caps_the_long_side_without_upscaling,unit,passed,0.339
-S10,backend/tests/bench/test_robustness.py::test_runner_pairs_clean_and_perturbed_scores_and_cleans_up,unit,passed,0.041
-S10,backend/tests/bench/test_robustness.py::test_the_product_never_imports_the_benchmark_package,unit,passed,0.028
-S10,backend/tests/bench/test_robustness.py::test_video_perturbations,unit,passed,0.361
-S10,backend/tests/test_model_cards.py::test_cards_from_a_real_bench_run_are_deterministic_and_path_free,unit,passed,0.069
-S10,backend/tests/test_model_cards.py::test_check_mode_flags_stale_files_then_passes_after_writing,unit,passed,0.011
-S10,backend/tests/test_model_cards.py::test_check_parity_fails_on_a_stale_generated_file,unit,passed,0.142
-S10,backend/tests/test_model_cards.py::test_check_parity_fails_when_a_served_model_has_no_card,unit,passed,0.033
-S10,backend/tests/test_model_cards.py::test_dataset_terms_come_from_the_adapter_docstrings,unit,passed,0.005
-S10,backend/tests/test_model_cards.py::test_latest_run_is_per_model_and_target,unit,passed,0.007
-S10,backend/tests/test_model_cards.py::test_measured_weaknesses_from_robustness_and_attacks,unit,passed,0.004
-S10,backend/tests/test_model_cards.py::test_measured_weaknesses_thresholds,unit,passed,0.004
-S10,backend/tests/test_model_cards.py::test_models_ts_parse_errors,unit,passed,0.005
-S10,backend/tests/test_model_cards.py::test_parses_the_real_models_ts_and_matches_the_backend,unit,passed,0.036
-S10,backend/tests/test_model_cards.py::test_repository_cards_are_current,unit,passed,0.007
+subsystem,component,test,outcome,seconds
+Backend,"API, contract and errors",backend/tests/test_api.py::test_not_ready_without_workers,passed,0.021
+Backend,"API, contract and errors",backend/tests/test_api_keys.py::test_a_configured_key_gets_its_own_bucket,passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size0-False],passed,0.006
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size1-False],passed,0.007
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size2-False],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size3-True],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size4-True],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size5-True],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size6-True],passed,0.006
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size7-False],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_4k_in_either_orientation[size8-True],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_api_keys_are_compared_in_constant_time,passed,0.007
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.m4a-codec0],passed,0.131
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.mp3-codec1],passed,0.065
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.ogg-codec2],passed,0.064
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_every_advertised_audio_format_decodes[voice.wav-codec3],passed,0.048
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[ela],passed,0.006
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[noise_residual],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[spectrum],passed,0.005
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_image_extractors_skip_without_an_image[watermark_image],passed,0.006
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_real_audio_detector_scores_m4a,passed,0.221
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_undecodable_audio_raises_cleanly,passed,0.051
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_unstarted_event_stream_does_not_leak_a_slot,passed,0.303
+Backend,"API, contract and errors",backend/tests/test_bugfixes.py::test_very_short_m4a_says_too_short_not_undecodable,passed,0.131
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_blank_settings_fall_back_to_defaults,passed,0.029
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgres://u:p@h:5432/db-postgresql+psycopg://u:p@h:5432/db],passed,0.035
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgresql+psycopg://u:p@h/db-postgresql+psycopg://u:p@h/db],passed,0.031
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[postgresql://u:p@h/db-postgresql+psycopg://u:p@h/db],passed,0.033
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_hosted_postgres_urls_use_psycopg3[sqlite:///./data/mml.db-sqlite:///./data/mml.db],passed,0.030
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_laptop_default_reads_nginx_forwarded_for,passed,0.004
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_render_dockerfile_installs_the_same_stack,passed,0.005
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_the_render_blueprint_sets_the_secret_production_needs,passed,0.004
+Backend,"API, contract and errors",backend/tests/test_hosting.py::test_trusted_header_ignores_spoofed_forwarded_for,passed,0.005
+Backend,"API, contract and errors",backend/tests/test_integration.py::test_is_silent_threshold,passed,0.006
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[0-0],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[250-0],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[251-1],passed,0.019
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[60000-7],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[60001-8],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[999-2],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_latency_buckets[None-0],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_percentiles_are_bucket_edges,passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_analytics.py::test_the_table_can_only_hold_counts,passed,0.008
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_benchmark_reference_wins_over_trailing,passed,0.012
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[-0.1-0],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[0.0-0],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[0.0499-0],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[0.05-1],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[0.5-10],passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[0.999-19],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_bins[1.0-19],passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_disabled_or_broken_redis_never_fails,passed,0.006
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_psi,passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_reference_command_merges_series_and_keeps_names_only,passed,0.009
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_report_command,passed,0.036
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_stable_week_is_quiet_and_small_samples_are_nan,passed,0.036
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_trailing_reference_detects_a_shift,passed,0.035
+Backend,"Receipts, monitoring and analytics",backend/tests/test_monitoring.py::test_window_sums_days_and_checks,passed,0.006
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_a_browser_rewriting_1_0_as_1_still_verifies,passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_receipts.py::test_receipt_key_is_separate_from_the_rate_limit_secret,passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_attribute_allow_list,passed,0.004
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_off_by_default_costs_nothing,passed,0.005
+Backend,"Receipts, monitoring and analytics",backend/tests/test_tracing.py::test_the_carrier_alone_continues_the_trace_in_another_thread,passed,0.006
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[-None],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[0/0-None],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[12-12.0],passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[25/1-25.0],passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[30000/1001-expected0],passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_abuse.py::test_rate_parsing[x/y-None],passed,0.006
+Backend,"Upload validation, security and access",backend/tests/test_auth.py::test_sovereign_government_domain_validator,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_declared_size_over_the_cap_is_refused_before_reading,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_downloads_a_public_file_through_the_checked_address,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_http_errors_and_connection_failures_never_echo_the_url,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[file:///etc/passwd-Only https://],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[ftp://example.com/a.png-Only https://],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[http://example.com/a.png-Only https://],passed,0.006
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https:///a.png-doesn't look like a web link],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:6379/-that port],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:8443/a.png-that port],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://example.com:99999/-doesn't look like a web link],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[https://user:pass@example.com/a.png-user name or password],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_links_refused_before_any_lookup[url8-too long],passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers0],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers1],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers2],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_names_resolving_to_private_addresses_are_refused[answers3],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[0.0.0.0-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[10.0.0.7-False],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[100.64.0.1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[127.0.0.1-False],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[169.254.169.254-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[172.16.0.1-False],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[192.168.1.1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[224.0.0.1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[255.255.255.255-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[2606:4700:4700::1111-True],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[8.8.8.8-True],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[93.184.216.34-True],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::ffff:10.0.0.1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[::ffff:127.0.0.1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[fc00::1-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[fe80::1%en0-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_only_globally_routable_addresses_are_public[not-an-ip-False],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_parse_keeps_path_and_query,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_redirect_loops_stop,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_redirects_are_followed_and_each_hop_is_checked_again,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[http://cdn.example/a.png-dns1-Only https://],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[https://cdn.example:6379/-dns2-that port],passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_redirects_into_the_network_are_refused[https://internal.example/admin-dns0-private or local network],passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_streamed_size_over_the_cap_is_refused_and_cleaned_up,passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_the_overall_deadline_stops_slow_downloads,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_the_real_connection_connects_to_the_pinned_address_and_verifies_the_host_name,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_fetch.py::test_unknown_names_are_refused,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_security_hardening.py::test_every_ffmpeg_and_ffprobe_call_carries_the_caps,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_blacklist_ttl_matches_token_remaining_lifetime,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_google_id_token_audience_mismatch_rejected,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_google_id_token_expired_rejected,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_google_id_token_invalid_signature_rejected,passed,0.041
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_google_id_token_unverified_email_rejected,passed,0.007
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_google_id_token_valid,passed,0.133
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_issued_tokens_contain_unique_jti_and_algorithm,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_jwt_startup_fails_in_production_with_short_secret,passed,0.004
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_jwt_startup_fails_in_production_without_secret,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_jwt_startup_fails_with_known_compromised_secret,passed,0.005
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_legacy_static_salt_backward_compatibility,passed,0.037
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_password_hashing_generates_unique_random_salts,passed,0.059
+Backend,"Upload validation, security and access",backend/tests/test_security_remediation.py::test_redis_unavailability_fail_closed_in_production,passed,0.007
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_a_failed_aasist_never_blocks_readiness,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_cache_fingerprint_follows_runtime_and_extra_models,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_embedded_config_matches_upstream_conf,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_loads_scores_and_explains_in_log_odds,passed,1.334
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_models_view_lists_aasist_only_when_reported,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_padding_follows_upstream_eval,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_real_pinned_weights_load,passed,0.523
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_refuses_tampered_or_missing_weights,passed,0.066
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_registry_and_loading_are_optional,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_aasist.py::test_windows_are_whole_and_end_aligned,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_a_lazy_model_that_failed_to_load_is_not_servable,passed,0.012
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_a_task_waits_for_a_sweep_in_progress,passed,0.213
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_an_idle_lazy_model_keeps_the_service_ready,passed,0.038
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_background_thread_sweeps_and_survives_errors,passed,0.032
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_composites_cannot_be_unloaded_and_follow_the_face_model,passed,0.006
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_heartbeats_from_older_workers_still_work,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_lazy_models_are_not_loaded_at_start,passed,0.009
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_load_failure_is_reported_then_cleared,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_never_unloads_while_a_task_runs,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_only_idle_lazy_models_are_unloaded_lru_first,passed,0.006
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_real_face_model_unloads_and_reloads_with_the_checksum,passed,0.842
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_rss_reader_and_trim_are_safe_here,passed,0.258
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_signal_hooks_and_install,passed,0.014
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_stops_once_under_the_soft_limit,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_under_budget_or_unknown_rss_keeps_everything,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_unknown_rss_warns_once,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_memory.py::test_unload_and_reload_on_next_use,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_audio_export_parity_including_the_weight_norm_model,passed,0.361
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_browser_model_is_offered_only_for_the_served_model,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_face_export_parity_manifest_and_lazy_torch,passed,2.175
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_face_refuses_other_weights_or_normalisation,passed,0.801
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_files_are_served_with_a_cache_header_and_features_announce_them,passed,0.111
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_image_export_parity_and_lazy_torch_for_maps,passed,0.506
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_int8_image_model_loads_and_scores,passed,0.267
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_label_map_is_self_checked,passed,0.260
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_manifest_identity_and_integrity_checks,passed,0.872
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_parity_report_exit_codes,passed,0.319
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_registry_picks_onnx_per_model,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_onnx_runtime.py::test_web_export_is_browser_compatible_and_versioned,passed,0.296
+Media Analysis,Detectors (model wrappers),backend/tests/test_real_face_model.py::test_checksum_mismatch_refuses_to_load,passed,0.188
+Media Analysis,Detectors (model wrappers),backend/tests/test_real_face_model.py::test_load_score_and_gradcam,passed,0.811
+Media Analysis,Detectors (model wrappers),backend/tests/test_real_face_model.py::test_no_face_in_blank_image,passed,0.246
+Media Analysis,Detectors (model wrappers),backend/tests/test_real_face_model.py::test_video_without_faces_raises,passed,0.418
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_aggregate_max_and_weighted,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_bands_match_frontend[0.0-likely_real],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_bands_match_frontend[0.35-likely_real],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_bands_match_frontend[0.5-uncertain],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_bands_match_frontend[0.65-likely_fake],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_bands_match_frontend[1.0-likely_fake],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_labels[AI-generated],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_labels[FAKE],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_labels[artificial],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_labels[deepfake],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_labels[spoof],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_fake_prob_sums_fake_classes,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_heatmap_png_is_greyscale_attention_only,passed,0.010
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_label_map_self_check,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_real_labels[Real],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_real_labels[authentic],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_real_labels[bonafide],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_real_labels[human],passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_registry_is_built_once_under_concurrent_first_calls,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_units.py::test_unknown_label_raises,passed,0.004
+Media Analysis,Detectors (model wrappers),backend/tests/test_zerotrue_audio.py::ZeroTrueAudioTests::test_provider_errors_do_not_expose_key,passed,0.006
+Media Analysis,Detectors (model wrappers),backend/tests/test_zerotrue_audio.py::ZeroTrueAudioTests::test_sends_audio_to_fixed_endpoint_without_following_redirects,passed,0.005
+Media Analysis,Detectors (model wrappers),backend/tests/test_zerotrue_audio.py::ZeroTrueRouteTests::test_temporary_audio_is_removed_even_when_provider_fails,passed,0.014
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_capture_claim_is_real_and_weak_when_untrusted,passed,0.025
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store0-Valid-expected0],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store1-Trusted-expected1],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store2-Valid-expected2],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store3-Trusted-expected3],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store4-Valid-expected4],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store5-Trusted-expected5],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store6-Invalid-expected6],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_decision_table[store7-Valid-expected7],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_flipped_byte_is_detected_as_tampering,passed,0.024
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_stripped_copy_has_no_manifest,passed,0.024
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_trust_anchor_marks_issuer_trusted,passed,0.026
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_unsupported_type_yields_nothing,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_c2pa.py::test_valid_ai_claim_is_strong_fake,passed,0.121
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_camera_exif_is_weak_real_and_values_are_not_kept,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_capture_after_modify_is_flagged,passed,0.013
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_comfyui_workflow_chunk,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_container_flags_ffmpeg_reencode,passed,0.091
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_container_tts_sample_rate,passed,0.060
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_double_compression_separates_single_from_double,passed,0.050
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_ela_flags_splice_and_localises_it,passed,0.069
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_ela_flat_image_is_inconclusive,passed,0.023
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_exif_thumbnail_parser_is_bounds_checked,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_grids_are_finite_shaped_and_deterministic,passed,0.098
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_ijg_tables_round_trip,passed,0.010
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_image_layers_are_numbers_in_unit_range,passed,0.786
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_jpeg_extractor_ignores_png,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[10],passed,0.007
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[30],passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[45],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[49],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[50],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[70],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_libjpeg_files_read_as_standard_tables[95],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_no_metadata_is_neutral,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_noise_residual_flags_inconsistent_region,passed,0.116
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_registry_isolates_failures_and_missing_libraries,passed,0.017
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_registry_respects_enabled_list,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_registry_time_budget,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_sd_webui_parameters_are_strong_and_prompt_is_never_kept,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_software_tag_categories[Adobe Photoshop 25.1-expected0],passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_software_tag_categories[Midjourney v6-expected1],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_spectrum_clean_and_tiny_images,passed,0.247
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_spectrum_finds_periodic_trace_at_expected_frequency[4],passed,0.250
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_spectrum_finds_periodic_trace_at_expected_frequency[8],passed,0.248
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_thumbnail_mismatch_detects_a_different_picture,passed,0.010
+Media Analysis,Evidence checks,backend/tests/test_forensics.py::test_xmp_ai_source_type_and_creator_tool,passed,0.011
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_extractor_image,passed,0.028
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_extractor_video_needs_several_matching_frames,passed,0.230
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_flat_media_has_too_little_detail,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_hamming_counts_differing_bits,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_hex_format_round_trips_in_metas_word_order,passed,0.007
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_index_reloads_after_the_refresh_interval,passed,0.008
+Media Analysis,Evidence checks,backend/tests/test_known_fakes.py::test_pdq_survives_resharing_and_tells_different_media_apart,passed,0.013
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_face_crop_follows_upstream_geometry,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_full_extractor_on_the_demo_clip,passed,2.605
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_gates_explain_why_a_video_is_skipped,passed,0.733
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[-7-6.0-weak-fake],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[0-2.9-none-neutral],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[0-6.0-weak-real],passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[12-9.0-weak-fake],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[14-0.5-none-neutral],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_judgements_are_never_strong[6-6.0-weak-real],passed,0.008
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_mfcc_matches_upstreams_shape,passed,0.018
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_off_unless_enabled,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_real_controls_shifted_and_mismatched_audio,passed,10.487
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_reproduces_upstreams_published_demo_result,passed,8.361
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_sync_offset_runs_and_rejects_too_short,passed,1.421
+Media Analysis,Evidence checks,backend/tests/test_lip_sync.py::test_weights_are_pinned,passed,0.509
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_bandpass_removes_drift_and_keeps_the_pulse,passed,0.036
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_coherent_pulse_is_weak_evidence_of_a_real_face,passed,0.042
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_never_strong_and_never_a_probability,passed,0.117
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_no_face_or_a_moving_face_is_skipped,passed,0.995
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_no_signal_is_inconclusive_never_fake,passed,0.042
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_noise_alone_has_no_clear_pulse,passed,0.014
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[110-chrom],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[110-pos],passed,0.013
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[55-chrom],passed,0.010
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[55-pos],passed,0.016
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[72-chrom],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_pos_and_chrom_recover_the_pulse[72-pos],passed,0.014
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_regions_that_disagree_are_weak_evidence_of_manipulation,passed,0.043
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_runs_through_the_registry_last_and_never_fails_the_analysis,passed,0.229
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_video_whose_cheeks_disagree,passed,1.157
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_video_with_a_pulse,passed,0.913
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_videos_that_dont_qualify_are_skipped_with_the_reason[12-10.0-at least 15 frames per second],passed,0.229
+Media Analysis,Evidence checks,backend/tests/test_rppg.py::test_videos_that_dont_qualify_are_skipped_with_the_reason[6-30.0-at least 10 seconds],passed,0.340
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_a_face_that_jumps_far_starts_a_new_track,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_a_missed_detection_keeps_the_track_open,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_closest_overlap_wins_when_faces_are_near,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_describe_needs_change_to_measure,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_iou[a0-b0-1.0],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_iou[a1-b1-0.3333333333333333],passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_iou[a2-b2-0.0],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_iou[a3-b3-0.0],passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_no_faces_in_frames,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_on_off_swap_flickers,passed,0.008
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_one_face_far_above_the_others,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_selection_drops_singletons_caps_and_numbers_by_first_appearance,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env0],passed,0.031
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env1],passed,0.030
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env2],passed,0.031
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_settings_refuse_meaningless_thresholds[env3],passed,0.032
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_short_tracks_are_listed_but_not_judged,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_smooth_trend_is_steady_not_reassuring,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_statistics_of_a_track,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_summary_lines_are_short_plain_and_templated,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_temporal.py::test_two_moving_faces_give_two_tracks,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[clean-expected0],passed,1.283
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[marked-expected1],passed,0.474
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_audioseal_detects_and_localises[tail-expected2],passed,0.462
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_missing_weights_skip_instead_of_downloading,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_sdxl_message_is_pinned,passed,0.004
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_sdxl_watermark_matches_and_is_fragile,passed,0.096
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_sha256_mismatch_refuses_to_load,passed,0.005
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_small_images_are_not_checked,passed,0.006
+Media Analysis,Evidence checks,backend/tests/test_watermark.py::test_spans_merge_and_drop_blips,passed,0.004
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_band_hints[0-audio.low_band],passed,0.015
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_band_hints[2-audio.voice_band],passed,0.013
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_band_hints[5-audio.high_band],passed,0.009
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_budget_stops_early,passed,0.034
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_explain_audio_picks_the_most_suspicious_window,passed,0.330
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_flat_scorer_gives_a_blank_map_and_says_so,passed,0.038
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_low_band_hint_does_not_claim_it_is_outside_the_voice,passed,0.006
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_masking_keeps_length_and_leaves_other_patches_intact,passed,0.057
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_moment_hint_uses_decimals_for_short_windows,passed,0.008
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_occlusion_finds_the_band_and_the_second,passed,0.276
+Media Analysis,Explanations,backend/tests/test_audio_explain.py::test_score_waveforms_is_log_odds,passed,2.527
+Media Analysis,Explanations,backend/tests/test_explain.py::test_efficientnet_methods_and_faithfulness,passed,2.384
+Media Analysis,Explanations,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[eigencam],passed,0.030
+Media Analysis,Explanations,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[gradcam],passed,0.057
+Media Analysis,Explanations,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[gradcampp],passed,0.011
+Media Analysis,Explanations,backend/tests/test_explain.py::test_every_method_points_at_the_evidence[scorecam],passed,0.010
+Media Analysis,Explanations,backend/tests/test_explain.py::test_faithfulness_is_not_judged_when_the_model_leans_real,passed,0.016
+Media Analysis,Explanations,backend/tests/test_explain.py::test_faithfulness_separates_a_true_map_from_a_random_one,passed,0.021
+Media Analysis,Explanations,backend/tests/test_explain.py::test_flat_map_stays_zero_and_results_are_deterministic,passed,0.008
+Media Analysis,Explanations,backend/tests/test_explain.py::test_image_detector_explain_methods_uses_the_processor,passed,0.028
+Media Analysis,Explanations,backend/tests/test_explain.py::test_swin_layer_lookup_reshape_and_maps,passed,0.096
+Media Analysis,Explanations,backend/tests/test_explain.py::test_swin_refuses_an_unmappable_label_map,passed,0.010
+Media Analysis,Explanations,backend/tests/test_explain.py::test_unknown_method_and_bad_token_grid,passed,0.009
+Media Analysis,Explanations,backend/tests/test_summary.py::test_absences_dropped_when_no_room,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_duplicate_template_ids_collapse,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_kind_in_the_contract_has_a_template_or_fallback,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-fake],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-moderate-real],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-none-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-strong-fake],passed,0.006
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[c2pa-weak-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-moderate-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[container-weak-real],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[ela-weak-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[jpeg-weak-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[jpeg-weak-real],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-moderate-fake],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-strong-fake0],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-strong-fake1],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake0],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake1],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-fake2],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[metadata-weak-real],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[noise_residual-weak-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[spectrum-weak-fake],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-moderate-fake],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-none-neutral],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-strong-fake0],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_every_template_obeys_the_ui_rules[watermark-strong-fake1],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_order_is_strongest_first_and_absences_last,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_override_line_comes_first,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_display_never_overrides,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding0-True],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding1-True],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding2-True],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding3-False],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding4-False],passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_policy_provenance_override[finding5-False],passed,0.005
+Media Analysis,Explanations,backend/tests/test_summary.py::test_scores_and_disagreement,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_uninformative_findings_are_left_out,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_unknown_kind_falls_back_to_short_summary,passed,0.004
+Media Analysis,Explanations,backend/tests/test_summary.py::test_video_uses_frame_wording,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_attack_crops_rows_budgets_and_weights_untouched,passed,7.312
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_attack_crops_validation,passed,0.388
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_attacks_clip_to_valid_pixels,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_fgsm_is_the_exact_optimal_linf_step,passed,0.144
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_model_input_matches_the_served_scores,passed,1.505
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_pgd_stays_in_the_ball_and_beats_the_clean_score,passed,0.012
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_adversarial.py::test_run_collects_face_crops_and_skips_images_without_faces,passed,2.217
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_asvspoof_protocol,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_detector_target_with_bands_and_baseline_gate,passed,0.651
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_folder_adapter_labels_groups_and_limit,passed,0.531
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_indicator_target_separates_splices,passed,1.160
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_manifest_and_label_parsing,passed,0.006
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_ordinal_for_provenance_extractors,passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_peak_rss_works_without_the_unix_resource_module,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_runner_counts_skips_without_failing,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_texture_fixture_is_jpeg_compatible,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_harness.py::test_unknown_target_is_a_clear_error,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_auc_extremes,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_auc_hand_computed_with_tie,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_auc_matches_sklearn,passed,1.558
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_bands_and_uncertain_rate,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_eer_hand_computed,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_metric_invariants,passed,0.046
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_rejects_bad_input,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_reliability_perfectly_calibrated_bins,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_roc_curve_points,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_summarise_has_every_headline_metric,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_metrics.py::test_tpr_at_fpr_is_not_interpolated,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_auc_chart_escapes_and_flags_drops,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_audio_noise_hits_the_target_snr_and_rejects_silence,passed,0.078
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_catalogue_selection_and_errors,passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_clean_failures_skip_the_sample_and_perturbation_failures_are_lost,passed,0.012
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_banded_target_shows_band_columns_and_gates_on_clean_auc,passed,0.066
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv0-needs --target face],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv1-unknown perturbation],passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv2---eps],passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv3-combined],passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_rejects_bad_combinations[argv4-required],passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_cli_writes_robustness_and_c1_reports,passed,1.455
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[mp3-64k],passed,0.304
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[noise-snr10],passed,0.049
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[noise-snr20],passed,0.054
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[opus-24k],passed,0.109
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[phone-band],passed,0.078
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_audio_perturbation_ends_as_16k_mono_wav[resample8k],passed,0.094
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[blur1],passed,0.010
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[blur2],passed,0.009
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[crop0.8],passed,0.009
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg50],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg75],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[jpeg95],passed,0.009
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[noise10],passed,0.009
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[noise5],passed,0.010
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[resize0.25],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[resize0.5],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[screenshot],passed,0.009
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[telegram-like],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_every_image_perturbation_decodes_and_leaves_the_source_alone[whatsapp-like],passed,0.008
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_image_perturbations_do_what_they_say,passed,0.013
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_list_perturbations,passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_lost_samples_are_counted_with_their_reason,passed,0.029
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_modality_and_seed_are_name_based,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_noise_is_deterministic_and_has_the_requested_sigma,passed,0.017
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_perturbation_row_hand_computed,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_phone_band_removes_high_frequencies,passed,0.075
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_platform_profile_caps_the_long_side_without_upscaling,passed,0.339
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_runner_pairs_clean_and_perturbed_scores_and_cleans_up,passed,0.041
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_the_product_never_imports_the_benchmark_package,passed,0.028
+Media Analysis,Model evaluation tooling,backend/tests/bench/test_robustness.py::test_video_perturbations,passed,0.361
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_cards_from_a_real_bench_run_are_deterministic_and_path_free,passed,0.069
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_check_mode_flags_stale_files_then_passes_after_writing,passed,0.011
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_check_parity_fails_on_a_stale_generated_file,passed,0.142
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_check_parity_fails_when_a_served_model_has_no_card,passed,0.033
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_dataset_terms_come_from_the_adapter_docstrings,passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_latest_run_is_per_model_and_target,passed,0.007
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_measured_weaknesses_from_robustness_and_attacks,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_measured_weaknesses_thresholds,passed,0.004
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_models_ts_parse_errors,passed,0.005
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_parses_the_real_models_ts_and_matches_the_backend,passed,0.036
+Media Analysis,Model evaluation tooling,backend/tests/test_model_cards.py::test_repository_cards_are_current,passed,0.007
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_benchmark_comparison_counts_false_alarms_on_real_photos_with_faces,passed,0.007
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_benchmark_flag_needs_the_pipeline_target,passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_config_refuses_unknown_strategies,passed,0.047
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_errors,passed,0.037
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_every_strategy_stays_between_the_extremes_whatever_the_order,passed,0.227
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_mean_logit_lets_the_confident_check_count_more,passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_models_agree[ps0-None],passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_models_agree[ps1-True],passed,0.005
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_models_agree[ps2-True],passed,0.005
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_models_agree[ps3-False],passed,0.007
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_saturated_scores_stay_finite,passed,0.007
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[max-ps0-0.7-likely_fake],passed,0.009
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[max-ps3-0.9-likely_fake],passed,0.005
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps2-0.3374-likely_real],passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps5-0.9-likely_fake],passed,0.005
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[mean_logit-ps6-0.42-uncertain],passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[weighted-ps1-0.4-uncertain],passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_strategy_table[weighted-ps4-0.9-likely_fake],passed,0.006
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_verdict_aggregate_reports_zero_weights_as_a_model_output_error,passed,0.005
+Media Analysis,Verdict and score aggregation,backend/tests/test_aggregate.py::test_weights_apply_to_both_averages,passed,0.005
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_events.py::test_format_event_names,passed,0.012
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_dns_is_rechecked_at_delivery,passed,0.006
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_expired_job_is_skipped,passed,0.006
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_post_reads_a_bounded_reply_and_maps_errors,passed,0.005
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_prepare_rules,passed,0.005
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_secrets_are_per_key_and_separate_from_other_keys,passed,0.004
+Task Management,"Jobs, queues, events, batches and webhooks",backend/tests/test_webhooks.py::test_sign_and_verify,passed,0.005
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_alias_endpoint,passed,0.010
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_hamming_and_similarity_math,passed,0.005
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_sanitize_filename,passed,0.005
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_a_exact_duplicates,passed,0.016
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_b_resized_recompressed,passed,0.015
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_c_slight_brightness_modified,passed,0.011
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_d_unrelated_images,passed,0.013
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_e_invalid_and_corrupt_files,passed,0.103
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_f_mixed_extensions,passed,0.016
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_g_boundary_limits,passed,0.040
+Forensic Utilities,Duplicate image detector (backend comparison),backend/tests/test_duplicate_detector.py::test_set_h_duplicate_groups_and_consistency,passed,0.016
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_analytics.py::test_daily_rows_order_window_and_retention,passed,0.020
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_api.py::test_retention_default_is_seven_days,passed,0.005
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_api_keys.py::test_migrations_are_one_chain_and_match_the_models,passed,0.737
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_evidence_api.py::test_the_evidence_migration_upgrades_an_older_database,passed,0.074
+Database and Storage,"Persistence, retention and migrations",backend/tests/test_monitoring.py::test_series_outside_retention_are_not_reported,passed,0.012

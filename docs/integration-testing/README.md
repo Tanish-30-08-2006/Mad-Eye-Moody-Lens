@@ -5,7 +5,7 @@
 **Run date:** 3 December 2026
 **Environments:** a CPU-only developer laptop (8 GB RAM class; Python 3.12, Node.js 26) for every local run; GitHub Actions Ubuntu and Windows runners for CI.
 
-This report covers **integration testing**: the joins between sub-systems, between processes and between the clients and the backend, from in-process API tests up to a real multi-process stack running the real models, plus a system run with real media. Each sub-system tested on its own is reported in [Unit and Sub-system Testing](../unit-subsystem-testing/README.md).
+This report covers **integration testing**: the interfaces between the seven sub-systems of the [System Design Document](../system-design/system-design-document.md#5-subsystem-responsibilities) (User Interfaces, Backend, Media Analysis, Task Management, Forensic Utilities, Database and Storage, Client Integrations), between processes, and between the clients and the backend, from in-process API tests up to a real multi-process stack running the real models, plus a system run with real media. Each sub-system tested on its own is reported in [Unit and Sub-system Testing](../unit-subsystem-testing/README.md).
 
 ---
 
@@ -71,6 +71,23 @@ flowchart LR
 - **Cross-process** tests need the parts as separate processes. `scripts/stub_stack.py` starts a private Redis, one Celery worker on every queue and the API; the suite in [`integration-tests/`](integration-tests/) calls it over HTTP. This is the level that proves the joins in the second diagram as they run in production.
 - **Real models:** the same suites were run against a stack with the real detectors (the three main models plus the optional AASIST and SyncNet), Redis, the API and the web app's dev server.
 
+### 2.1 Sub-system interfaces under test
+
+Every interface between sub-systems in the System Design Document's workflow (section 3.1) is covered by at least one test below.
+
+| Interface (System Design Document) | What crosses it | Covered by |
+|---|---|---|
+| User Interfaces ↔ Backend | API contract; requests through the web app's proxy | CT-1, web app ↔ API check (4.3), browser checks |
+| Client Integrations ↔ Backend | the extension's and the bot's API clients | CT-3, E2E-1 … E2E-5 |
+| Backend ↔ Task Management | enqueueing, job status, worker heartbeats, live events, batches | IT-02, IT-03, IT-08, IT-09, IT-11; in-process Task Management tests |
+| Task Management ↔ Media Analysis | the worker runs the image, audio and video pipelines | IT-05, IT-07, IT-08, IT-11; system run (section 5) |
+| Media Analysis ↔ Database and Storage | results, evidence and explanations saved, then read back | IT-05, IT-06, IT-10, IT-16; in-process Media Analysis tests |
+| Backend ↔ Database and Storage | result look-ups, the result cache, users and token revocation | IT-06, IT-14, IT-15; in-process Database and Storage tests |
+| Backend ↔ Forensic Utilities | the duplicate detector's in-memory comparison (no queue) | IT-12 |
+| Media Analysis ↔ model evaluation | benchmark results ↔ model cards ↔ web app | CT-2 |
+
+The browser-only Forensic Utilities (SHA-256, EXIF, file signature, hex viewer) do not call the backend, so they have no interface to integrate; they are covered by the unit and sub-system report and the EQA documents.
+
 ---
 
 ## 3. Contract integration
@@ -89,17 +106,15 @@ flowchart LR
 
 201 backend tests drive the full HTTP API in one process. All passed.
 
-| Sub-system | Integration tests | Joins covered (examples) |
+| Sub-system (System Design Document) | Integration tests | Joins covered (examples) |
 |---|---:|---|
-| S1 API, contract and errors | 33 | upload → validation → task → pipeline → database → response; health, readiness and model list |
-| S2 Upload validation, security and access | 37 | rate limits and load shedding across API and queue; sign-in, roles and token revocation |
-| S3 Detectors | 2 | the second audio model's score in an API result |
-| S4 Evidence and forensics | 17 | evidence in results; nothing identifying stored; known-fake matching driving the verdict |
-| S5 Explainability | 15 | heatmaps and audio saliency stored by the worker and served by the API |
-| S6 Verdict, aggregation and cache | 17 | identical uploads served from the cache; configuration changes invalidating it |
-| S7 Jobs, events, batches and webhooks | 51 | video jobs, progress and cancellation; live event streams; batches; signed webhooks |
-| S8 Receipts, monitoring and analytics | 29 | receipts signed and verified; traces from request to worker; daily statistics |
+| Backend | 95 | upload → validation → task → pipeline → database → response; health, readiness and model list; rate limits and load shedding across API and queue; sign-in, roles and token revocation; receipts signed and verified; traces from request to worker; daily statistics |
+| Media Analysis | 32 | evidence and "why this verdict" in results; known-fake matching driving the verdict; heatmaps and audio saliency stored by the worker and served by the API; the second audio model's score in a result; aggregation in a result |
+| Task Management | 50 | video jobs, progress and cancellation; live event streams; batches; signed webhooks and their delivery |
+| Database and Storage | 24 | identical uploads served from the result cache, and configuration changes invalidating it; retention sweeps and purges; user records and constraints; nothing identifying stored |
 | **Total** | **201** | |
+
+User Interfaces, Forensic Utilities and Client Integrations have no in-process backend tests; their integration with the backend is covered by CT-1, CT-3, IT-12 and the client tests in section 4.3.
 
 Per-test results: [`results/backend-in-process-integration.csv`](results/backend-in-process-integration.csv).
 
