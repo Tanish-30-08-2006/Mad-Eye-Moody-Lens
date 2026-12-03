@@ -1,0 +1,48 @@
+---
+title: Chrome extension - "Check this page" / automatic image scan with the Mad-Eye Moody Lens provider
+---
+sequenceDiagram
+    autonumber
+    actor User
+    participant Popup as popup.js
+    participant SW as background.js<br/>(service worker)
+    participant CS as content.js<br/>(web page)
+    participant Store as chrome.storage.local
+    participant ML as moodylens-client.js
+    participant API as MML API /api/v1
+
+    User->>Popup: click "Check this page"
+    Popup->>SW: SCAN_CURRENT_TAB {tabId}
+    SW->>Store: getStored() settings
+    SW->>SW: providerIsUsable(settings)?<br/>(valid URL + host permission granted)
+    alt provider not usable / site access missing / non-http page
+        SW-->>Popup: {ok: false, error}
+    end
+    SW->>Store: scanEnabled = true
+    SW->>SW: registerScanner() + injectAndPing(tabId)
+    SW->>CS: DS_SCAN_NOW
+    CS->>CS: scanRoot(document): size threshold preset,<br/>IntersectionObserver on visible candidates
+    loop queue, at most 2 images in flight
+        CS->>SW: ANALYZE_IMAGE {image: URL, source}
+        SW->>SW: makeCacheKey (SHA-256, no raw URL)
+        alt memory or persistent cache hit (24 h)
+            SW-->>CS: cached result
+        else same image already in flight
+            SW-->>CS: shared promise result
+        else new image
+            SW->>SW: withApiConcurrencyLimit (max 3)
+            SW->>SW: loadImageBlob(url): public HTTP(S) only,<br/>private hosts blocked, size bounded
+            SW->>ML: analyzeBlob("image", blob, cfg)
+            ML->>ML: checkSize (10 MB) before upload
+            ML->>API: POST /analyze/image (file name "upload.image",<br/>credentials omit, redirect error, 45 s timeout)
+            API-->>ML: 200 AnalysisResult | {"error"}
+            ML-->>SW: toImageResponse(result)
+            SW->>Store: markRuntimeVerification -> "verified"
+            SW->>Store: cache + recentDetections (newest 30, sanitised source URL)
+            SW-->>CS: {ok, response, durationMs, provider}
+        end
+        CS->>CS: overlay badge on the image
+    end
+    CS-->>SW: stats (candidates, rejected, scanned)
+    SW-->>Popup: {ok: true, ping: stats}
+    Popup-->>User: "Scanner: active" diagnostics

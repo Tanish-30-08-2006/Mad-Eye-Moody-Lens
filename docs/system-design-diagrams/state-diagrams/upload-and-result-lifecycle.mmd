@@ -1,0 +1,30 @@
+---
+title: State - privacy lifecycle of an upload and of a stored result (uploads.py, tasks.py, results.py)
+---
+stateDiagram-v2
+    [*] --> Streaming : multipart upload begins
+
+    state "Upload bytes" as Upload {
+        Streaming --> TempFile : written to MML_TMP_DIR/{random hex}
+        TempFile --> Rejected : 413 / 415 / 422
+        Rejected --> Deleted : temp file removed at once
+        TempFile --> Stored : storage.put_file(uploads/{uuid})
+        Stored --> WorkCopy : worker copies to work-{uuid}
+        WorkCopy --> Stored : retryable error, (stored upload kept for the retry)
+        WorkCopy --> Deleted : task final (success, user error,, timeout, final failure)
+        Stored --> Deleted : API sync timeout (504), or hourly sweep of uploads older than 1 h
+    }
+    Deleted --> [*]
+
+    state "Analysis result" as Result {
+        [*] --> Saved : save_output(), heatmaps first, then analyses row
+        Saved --> Saved : GET /analyses/{id}, /explanation
+        Saved --> Expired : expires_at = created + 7 days
+        Expired --> Purged : hourly purge_expired:, row + explanations/{id}/ removed
+        Purged --> [*]
+    }
+
+    note right of Upload
+        Never stored anywhere: original file name,
+        EXIF, client IP, face crops, frames
+    end note

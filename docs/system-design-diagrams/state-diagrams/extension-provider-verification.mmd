@@ -1,0 +1,25 @@
+---
+title: State - provider verification in the Chrome extension (background.js getProviderVerificationState)
+---
+stateDiagram-v2
+    [*] --> not_configured
+
+    not_configured --> unverified : API key saved (BitMind / ZeroTrue), or valid server URL saved (moodylens), or custom profile complete
+    unverified --> verified : Test succeeds, (TEST_API_KEY / TEST_MOODYLENS_SERVER ready)
+    unverified --> verified : first successful real analysis, (markRuntimeVerification)
+    unverified --> invalid : Test fails, (bad key, server not ready or unreachable)
+    invalid --> verified : Test succeeds later
+    invalid --> unverified : key or server URL changed and saved
+    verified --> unverified : key or server URL changed and saved
+    verified --> invalid : a later Test fails
+    unverified --> not_configured : key cleared / profile disabled
+    verified --> not_configured : key cleared / profile disabled
+    invalid --> not_configured : key cleared / profile disabled
+
+    note right of verified
+        Labels in the UI:
+        not_configured "Not configured"
+        unverified "Configured, not verified"
+        verified "Verified"
+        invalid "Invalid credentials"
+    end note

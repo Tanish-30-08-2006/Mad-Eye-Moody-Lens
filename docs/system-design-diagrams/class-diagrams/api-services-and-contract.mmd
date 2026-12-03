@@ -1,0 +1,195 @@
+---
+title: API, services and the /api/v1 contract (functional-ui-models-backend/backend/app)
+---
+classDiagram
+    direction LR
+
+    class routes {
+        <<module: app/api/routes.py>>
+        +health() dict
+        +ready() JSONResponse
+        +list_models() list~ModelInfo~
+        +analyze_image(request, file) AnalysisResult
+        +analyze_audio(request, file) AnalysisResult
+        +analyze_audio_zerotrue(request, file, x_zerotrue_key) dict
+        +analyze_video(request, file) JobStatus
+        +get_job(job_id) JobStatus
+        +cancel_job(job_id) None
+        +get_analysis(analysis_id) AnalysisResult
+        +get_explanation(analysis_id) Explanation
+        +compare_duplicates(files) DuplicateCompareResponse
+    }
+
+    class dispatch {
+        <<module: app/services/dispatch.py>>
+        +queue_depth(queue) int
+        +ensure_capacity(queue) None
+        +run_fast(saved) AnalysisResult
+        +start_video(saved) JobStatus
+        +cancel_video(job_id) None
+    }
+
+    class jobs {
+        <<module: app/services/jobs.py>>
+        +create_job() tuple~str,str~
+        +attach_task(job_id, task_id) None
+        +mark_running(job_id) None
+        +mark_done(job_id) None
+        +mark_failed(job_id, message) None
+        +request_cancel(job_id) str | None
+        +get_job(job_id) JobStatus
+        +purge_expired() int
+    }
+
+    class ProgressReporter {
+        +job_id: str
+        +min_interval_s: float = 0.25
+        +progress(value) None
+        +stage(name) None
+        +cancelled() bool
+    }
+
+    class pipelines {
+        <<module: app/services/pipelines.py>>
+        +RUNNERS: dict~str, Callable~
+        +run_image(path, analysis_id) PipelineOutput
+        +run_audio(path, analysis_id) PipelineOutput
+        +run_video(path, analysis_id, progress, stage, cancelled) PipelineOutput
+        +heatmap_to_png(cam) bytes
+    }
+
+    class PipelineOutput {
+        <<dataclass>>
+        +result: AnalysisResult
+        +heatmaps: list~HeatmapItem~
+    }
+    class HeatmapItem {
+        <<dataclass>>
+        +source: "image" | "frame"
+        +time_s: float | None
+        +face_index: int
+        +box: tuple
+        +fake_probability: float
+        +png: bytes
+    }
+
+    class verdict {
+        <<module: app/services/verdict.py>>
+        +verdict_for(p) Verdict
+        +aggregate(scores) float
+    }
+
+    class results {
+        <<module: app/services/results.py>>
+        +save_output(out) AnalysisResult
+        +get_result(analysis_id) AnalysisResult
+        +get_explanation(analysis_id, model) Explanation
+        +purge_expired() int
+    }
+
+    class heartbeat {
+        <<module: app/services/heartbeat.py>>
+        +publish(wid, queues, models) None
+        +start_heartbeat_thread(wid, queues, snapshot) Thread
+        +live_workers() list~dict~
+        +models_view() list~dict~
+        +ready_queues() dict~str,int~
+    }
+
+    class tasks {
+        <<module: app/worker/tasks.py (Celery)>>
+        +analyze_fast(media_type, upload_key, analysis_id, request_id) dict
+        +analyze_video(job_id, upload_key, analysis_id, request_id) None
+        +purge_expired() dict
+    }
+
+    class duplicate_detector {
+        <<module: app/services/duplicate_detector.py>>
+        +compare_batch(files) DuplicateCompareResponse
+        +calculate_hamming_distance(h1, h2) int
+        +classify_similarity(distance) str
+    }
+
+    class AnalysisResult {
+        <<pydantic>>
+        +analysis_id: str
+        +media_type: image | audio | video
+        +verdict: likely_real | uncertain | likely_fake
+        +fake_probability: float
+        +scores: list~ModelScore~
+        +segments: list~Segment~
+        +details: dict
+        +processing_ms: int
+        +disclaimer: str
+        +model_versions: dict
+        +explanation_available: bool
+        +api_version: str
+    }
+    class ModelScore {
+        <<pydantic>>
+        +model: str
+        +task: ai_generated_image | face_manipulation | synthetic_speech
+        +fake_probability: float
+    }
+    class Segment {
+        <<pydantic>>
+        +start: float
+        +end: float
+        +fake_probability: float
+    }
+    class JobStatus {
+        <<pydantic>>
+        +job_id: str
+        +status: queued | running | done | failed
+        +progress: float
+        +result: AnalysisResult | None
+        +error: str | None
+        +stage: queued | frames | audio | finalising | None
+    }
+    class Explanation {
+        <<pydantic>>
+        +analysis_id: str
+        +model: str
+        +method = "grad-cam"
+        +target_class = "fake"
+        +items: list~FaceHeatmap~
+    }
+    class FaceHeatmap {
+        <<pydantic>>
+        +source: image | frame
+        +time_s: float | None
+        +face_index: int
+        +box: tuple
+        +fake_probability: float
+        +heatmap_png: base64 str
+    }
+    class ModelInfo {
+        <<pydantic>>
+        +key: image | face | audio | video
+        +name: str
+        +media_type: str
+        +loaded: bool
+    }
+
+    routes ..> dispatch : image / audio / video
+    routes ..> jobs : GET/DELETE /jobs
+    routes ..> results : /analyses
+    routes ..> heartbeat : /models, /ready
+    routes ..> duplicate_detector : /duplicate-detection/compare
+    dispatch ..> tasks : apply_async (Redis broker)
+    dispatch ..> jobs : create_job / request_cancel
+    dispatch ..> heartbeat : ready_queues
+    tasks ..> pipelines : RUNNERS[media_type]
+    tasks ..> results : save_output
+    tasks ..> jobs : mark_running / done / failed
+    tasks ..> ProgressReporter : video progress + cancel flag
+    pipelines ..> verdict : aggregate + verdict_for
+    pipelines ..> PipelineOutput : returns
+    PipelineOutput *-- "1" AnalysisResult
+    PipelineOutput *-- "0..*" HeatmapItem
+    AnalysisResult *-- "1..3" ModelScore
+    AnalysisResult *-- "0..*" Segment
+    JobStatus o-- "0..1" AnalysisResult
+    Explanation *-- "1..*" FaceHeatmap
+    results ..> Explanation : builds from meta.json + PNGs
+    heartbeat ..> ModelInfo : models_view()

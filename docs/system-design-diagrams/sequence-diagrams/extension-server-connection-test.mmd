@@ -1,0 +1,49 @@
+---
+title: Chrome extension - connect to the local Mad-Eye Moody Lens server and test it (settings page)
+---
+sequenceDiagram
+    autonumber
+    actor User
+    participant Page as options.js<br/>(settings page)
+    participant Chrome as chrome.permissions
+    participant SW as background.js
+    participant Store as chrome.storage.local
+    participant ML as moodylens-client.js
+    participant API as MML API /api/v1
+
+    User->>Page: enter server URL (e.g. http://127.0.0.1:8000) + optional API key, Save
+    Page->>Chrome: permissions.request({origins: ["http://127.0.0.1:8000/*"]}) (user gesture)
+    Chrome-->>User: permission prompt
+    User-->>Chrome: Allow
+    Page->>SW: SAVE_MOODYLENS_SERVER_CONFIG {url, apiKey}
+    SW->>SW: isExtensionPage(sender)? (web pages are refused)
+    SW->>ML: validateServerUrl(url)<br/>(HTTPS, or HTTP on loopback only, no credentials/query/fragment)
+    SW->>Chrome: permissions.contains(origin)
+    alt permission missing
+        SW-->>Page: {ok: false, "Server access permission is missing..."}
+    end
+    SW->>Store: moodyLensServerUrl, moodyLensApiKey,<br/>moodyLensVerificationState = "unverified"
+    SW->>SW: broadcastScannerSettings() to open tabs
+    SW-->>Page: {ok: true, url}
+
+    User->>Page: Test connection
+    Page->>SW: TEST_MOODYLENS_SERVER
+    SW->>ML: serverIsUsable(cfg)
+    SW->>ML: checkServer(cfg)
+    par readiness
+        ML->>API: GET /ready
+        API-->>ML: 200 ready {database, storage, redis, workers} | 503
+    and model catalogue
+        ML->>API: GET /models
+        API-->>ML: [{key, name, loaded}] from worker heartbeats
+    end
+    ML-->>SW: {ready, models, error?}
+    alt ready
+        SW->>Store: moodyLensVerificationState = "verified"
+        SW-->>Page: {ok: true, ready: true, models, state: "verified"}
+        Page-->>User: Connected + discovered models (image, face, audio, video)
+    else not ready / unreachable
+        SW->>Store: moodyLensVerificationState = "invalid", error message
+        SW-->>Page: {ok: false, error, state: "invalid"}
+        Page-->>User: plain-language error (e.g. "Cannot reach ... Is it running?")
+    end

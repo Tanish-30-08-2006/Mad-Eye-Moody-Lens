@@ -1,0 +1,33 @@
+---
+title: State - video Job (jobs table + Redis hash job:{id}, app/services/jobs.py)
+---
+stateDiagram-v2
+    [*] --> queued : POST /analyze/video, create_job() (expires_at = now + 24 h)
+
+    queued --> failed : DELETE /jobs/{id} while queued, error = "Cancelled."
+    queued --> running : worker picks task, mark_running()
+
+    state running {
+        [*] --> frames
+        frames --> frames : frame scored, progress = k / 24
+        frames --> audio : all frames done, progress held at 1.0
+        frames --> finalising : video_check_audio disabled
+        audio --> finalising : soundtrack scored, silent or absent
+        finalising --> [*] : Grad-CAM on top 3 frames
+    }
+
+    running --> done : results.save_output() then mark_done()
+    running --> failed : cancel flag seen between frames ("Cancelled.")
+    running --> failed : AnalysisError, e.g. no face in any frame
+    running --> failed : soft time limit 240 s ("took too long")
+    running --> failed : infrastructure error after 2 retries, or unexpected error ("Internal error during analysis.")
+    running --> running : Redis/DB blip -> Celery retry (5 s, 20 s)
+
+    done --> expired : now >= expires_at (24 h), GET /jobs/{id} -> 404
+    failed --> expired : now >= expires_at
+    expired --> [*] : hourly purge_expired deletes the row
+
+    note right of done
+        GET /jobs/{id} returns status, progress
+        and the AnalysisResult (kept 7 days)
+    end note
