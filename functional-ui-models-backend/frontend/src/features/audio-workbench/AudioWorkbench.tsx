@@ -10,10 +10,11 @@ import { FineScanPanel } from "./FineScanPanel";
 import { bindAudioPlots } from "./plots";
 import "./audio-workbench.css";
 
-export function AudioWorkbench({ review, player, serverAvailable }: {
+export function AudioWorkbench({ review, player, serverAvailable, useSsl }: {
   review: AudioReview;
   player: RefObject<HTMLAudioElement>;
   serverAvailable: boolean;
+  useSsl: boolean;
 }) {
   const { file, report } = review;
   const [pcm, setPcm] = useState<Float32Array | null>(null);
@@ -294,7 +295,7 @@ export function AudioWorkbench({ review, player, serverAvailable }: {
                 </li>)}</ul>
               </Disclosure>}
             </div>
-            <FineScanPanel pcm={pcm} report={report} selected={selected} blocked={blocked} onInspect={inspect} />
+            <FineScanPanel pcm={pcm} report={report} selected={selected} blocked={blocked} onInspect={inspect} useSsl={useSsl} />
           </>
         )}
         <div className="audio-workbench__part audio-workbench__actions">

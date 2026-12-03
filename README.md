@@ -1,4 +1,4 @@
-# Mad-Eye Moody Lens
+# <img src="functional-ui-models-backend/frontend/public/android-chrome-512x512.png" alt="Mad-Eye Moody Lens logo" width="60" height="60" align="absmiddle" /> Mad-Eye Moody Lens
 
 **Multi-Modal Media Verification & Deepfake Detection Engine**
 
@@ -9,8 +9,11 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5+-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#12-license)
+[![Demo Video](https://img.shields.io/badge/Demo%20Video-YouTube-FF0000.svg?logo=youtube&logoColor=white)](https://youtu.be/wa5iFNga7JM)
 
 Mad-Eye Moody Lens is a multi-modal deepfake detection and digital forensics web application for images, audio, and video. It runs neural network inference on CPU workers via Celery and handles lightweight forensic utilities directly in the browser.
+
+**Demonstration Video:** [Watch the walkthrough on YouTube](https://youtu.be/wa5iFNga7JM)
 
 ---
 

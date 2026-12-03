@@ -449,6 +449,18 @@ def refresh_token_endpoint(req: RefreshTokenRequest) -> TokenResponse:
     return _build_token_response(user_record)
 
 
+def _revoke_logout_token(token: str, token_kind: str) -> tuple[bool, HTTPException | None]:
+    """Revokes a single access or refresh token independently while preserving 5xx fail-closed errors."""
+    try:
+        revoke_token(token)
+        return True, None
+    except HTTPException as exc:
+        if exc.status_code >= 500:
+            return False, exc
+        log.warning("logout_invalid_token_ignored", token_kind=token_kind, status_code=exc.status_code)
+        return False, None
+
+
 @auth_router.post(
     "/logout",
     status_code=status.HTTP_200_OK,
@@ -458,33 +470,39 @@ def logout(
     req: LogoutRequest | None = Body(default=None),
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> dict[str, Any]:
-    """Logs out user and invalidates access/refresh tokens via Redis revocation blacklist."""
-    revoked_any = False
+    """Logs out user and independently invalidates access/refresh tokens via Redis blacklist."""
+    tokens_to_revoke: list[tuple[str, str]] = []
     if credentials and credentials.credentials:
-        revoke_token(credentials.credentials)
-        revoked_any = True
-
+        tokens_to_revoke.append(("access", credentials.credentials))
     if req and req.refresh_token:
-        try:
-            revoke_token(req.refresh_token)
-            revoked_any = True
-        except HTTPException as exc:
-            # Expired or malformed refresh token should not block access-token logout,
-            # unless revocation persistence itself is unavailable (503).
-            if exc.status_code >= 500:
-                raise
+        tokens_to_revoke.append(("refresh", req.refresh_token))
 
-    if revoked_any:
+    if not tokens_to_revoke:
         return {
             "status": "logged_out",
-            "message": "User session token has been revoked successfully.",
-            "was_anonymous": False,
+            "message": "No active session token provided to revoke.",
+            "was_anonymous": True,
         }
+
+    revoked_any = False
+    server_error: HTTPException | None = None
+    for token_kind, tok in tokens_to_revoke:
+        revoked, err = _revoke_logout_token(tok, token_kind)
+        revoked_any = revoked_any or revoked
+        if err is not None and server_error is None:
+            server_error = err
+
+    if server_error is not None:
+        raise server_error
 
     return {
         "status": "logged_out",
-        "message": "No active session token provided to revoke.",
-        "was_anonymous": True,
+        "message": (
+            "User session token has been revoked successfully."
+            if revoked_any
+            else "Session logout processed."
+        ),
+        "was_anonymous": False,
     }
 
 

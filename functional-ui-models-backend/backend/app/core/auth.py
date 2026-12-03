@@ -341,7 +341,11 @@ def get_user_record_strict(email: str) -> UserRecord | None:
 # -----------------------------------------------------------------------------
 
 def revoke_token(token: str) -> None:
-    """Blacklists a JWT until its natural expiration time via Redis."""
+    """Blacklists a JWT until its natural expiration time via Redis.
+
+    Cryptographically validates signature, issuer, audience, and required claims
+    ('exp', 'jti'). Already-expired signed tokens (ttl <= 0) return cleanly.
+    """
     secret = get_jwt_secret()
     try:
         payload = jwt.decode(
@@ -350,7 +354,7 @@ def revoke_token(token: str) -> None:
             algorithms=[JWT_ALGORITHM],
             issuer=JWT_ISSUER,
             audience=JWT_AUDIENCE,
-            options={"require": ["exp", "jti"]},
+            options={"require": ["exp", "jti"], "verify_exp": False},
         )
     except Exception as exc:
         raise HTTPException(
@@ -360,14 +364,14 @@ def revoke_token(token: str) -> None:
 
     jti = payload.get("jti")
     exp = payload.get("exp")
-    if not jti or not exp:
+    if not isinstance(jti, str) or not jti or not isinstance(exp, int | float) or isinstance(exp, bool):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Token lacks required 'jti' or 'exp' claims for revocation.",
         )
 
     now_ts = int(datetime.now(UTC).timestamp())
-    ttl = exp - now_ts
+    ttl = int(exp) - now_ts
     if ttl <= 0:
         return
 
@@ -375,7 +379,7 @@ def revoke_token(token: str) -> None:
         _IN_MEMORY_REVOKED_JTIS.add(jti)
     try:
         r = get_redis()
-        r.setex(f"jwt:revoked:{jti}", ttl, "revoked")
+        r.set(f"jwt:revoked:{jti}", "revoked", ex=ttl)
     except Exception as exc:
         log.error("Redis token revocation failed: %s", exc)
         if settings.is_production:

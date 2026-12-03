@@ -421,8 +421,115 @@ def test_logout_revokes_both_access_and_refresh_tokens(client: TestClient):
         json={"refresh_token": ref},
     )
     assert res.status_code == 200
+    assert res.json()["was_anonymous"] is False
     assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {acc}"}).status_code == 401
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": ref}).status_code == 401
+
+
+def test_logout_revokes_valid_refresh_when_access_is_expired(client: TestClient):
+    """An expired access token must not prevent a valid refresh token from being revoked."""
+    email = "logout.exp.acc@news.org"
+    h, s = hash_password("Pass123!")
+    db_user = create_user(email=email, password_hash=h, password_salt=s, role="public", subscription_tier="community")
+    rec = UserRecord(
+        user_id=str(db_user.id),
+        email=email,
+        password_hash=h,
+        password_salt=s,
+        role=UserRole.PUBLIC,
+        token_version=db_user.token_version,
+    )
+    expired_access = create_access_token(rec, expires_delta=timedelta(seconds=-30))
+    valid_refresh = create_refresh_token(rec)
+
+    res = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {expired_access}"},
+        json={"refresh_token": valid_refresh},
+    )
+    assert res.status_code == 200
+    assert res.json()["was_anonymous"] is False
+    # Valid refresh token MUST be revoked even though the access token was already expired.
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": valid_refresh}).status_code == 401
+
+
+def test_logout_revokes_valid_access_when_refresh_is_expired(client: TestClient):
+    """An expired refresh token must not prevent a valid access token from being revoked."""
+    email = "logout.exp.ref@news.org"
+    h, s = hash_password("Pass123!")
+    db_user = create_user(email=email, password_hash=h, password_salt=s, role="public", subscription_tier="community")
+    rec = UserRecord(
+        user_id=str(db_user.id),
+        email=email,
+        password_hash=h,
+        password_salt=s,
+        role=UserRole.PUBLIC,
+        token_version=db_user.token_version,
+    )
+    valid_access = create_access_token(rec)
+    expired_refresh = create_refresh_token(rec, expires_delta=timedelta(seconds=-30))
+
+    res = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {valid_access}"},
+        json={"refresh_token": expired_refresh},
+    )
+    assert res.status_code == 200
+    assert res.json()["was_anonymous"] is False
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {valid_access}"}).status_code == 401
+
+
+def test_logout_handles_malformed_token_without_skipping_other_token(client: TestClient):
+    """Malformed access or refresh tokens must be safely ignored so the valid sibling token still revokes."""
+    email = "logout.malformed@news.org"
+    reg = client.post("/api/v1/auth/register", json={"email": email, "password": "Pass123!", "role": "public"})
+    assert reg.status_code == 201
+    acc = reg.json()["access_token"]
+    ref = reg.json()["refresh_token"]
+
+    # 1. Malformed access token + valid refresh token -> refresh must still revoke
+    res1 = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer not.a.valid.jwt"},
+        json={"refresh_token": ref},
+    )
+    assert res1.status_code == 200
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": ref}).status_code == 401
+
+    # 2. Valid access token + malformed refresh token -> access must still revoke
+    res2 = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {acc}"},
+        json={"refresh_token": "malformed-refresh-token"},
+    )
+    assert res2.status_code == 200
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {acc}"}).status_code == 401
+
+
+def test_logout_fails_closed_503_when_redis_unavailable(client: TestClient, monkeypatch):
+    """In production, Redis failure during logout revocation fails closed with HTTP 503."""
+    monkeypatch.setenv("MML_JWT_SECRET", "prod-test-secret-key-at-least-32-characters-long!")
+    monkeypatch.setattr(settings, "env", "production")
+
+    rec = UserRecord(
+        user_id="usr-logout-redis",
+        email="logout.redis@news.org",
+        password_hash="h",
+        password_salt="s",
+        role=UserRole.PUBLIC,
+        token_version=1,
+    )
+    expired_access = create_access_token(rec, expires_delta=timedelta(seconds=-30))
+    valid_refresh = create_refresh_token(rec)
+
+    with patch("app.core.auth.get_redis", side_effect=RuntimeError("Redis connection refused")):
+        res = client.post(
+            "/api/v1/auth/logout",
+            headers={"Authorization": f"Bearer {expired_access}"},
+            json={"refresh_token": valid_refresh},
+        )
+    assert res.status_code == 503
+    assert "unable to persist token revocation" in res.json()["error"].lower()
 
 
 def test_expired_jwt_and_db_failure_fail_closed(client: TestClient):
