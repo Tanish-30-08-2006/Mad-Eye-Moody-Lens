@@ -781,7 +781,8 @@ export async function triggerDeepAnalysis(params = 30) {
   // auto: local model if connected, else ZeroTrue if a key is saved, else the team's server if configured.
   const serverCfg = await MoodyLens.getServerConfig();
   const serverReady = await MoodyLens.serverIsUsable(serverCfg);
-  const useServer = mode === "moodylens" ||
+  const useSslAudio = mode === "moodylens";
+  const useServer = useSslAudio ||
     (mode === "auto" && !isLocalReady && !ztKey && serverReady);
 
   if (useServer) {
@@ -792,7 +793,9 @@ export async function triggerDeepAnalysis(params = 30) {
     const rate = sample_rate || 16000;
     const durNum = typeof duration_sec === "number" ? duration_sec : Number((float32Data.length / rate).toFixed(2));
     console.info(`[audio-manager] Dispatching ${durNum}s audio to the Mad-Eye Moody Lens server...`);
-    const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg);
+    const result = await MoodyLens.analyzeBlob("audio", pcmToWavBlob(float32Data, rate), serverCfg, {
+      sslAudio: useSslAudio,
+    });
     const report = MoodyLens.toAudioReport(result, durNum);
     try {
       await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
