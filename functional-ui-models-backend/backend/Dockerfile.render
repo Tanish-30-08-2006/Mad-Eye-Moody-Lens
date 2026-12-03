@@ -1,0 +1,67 @@
+# Render build of the backend image (docs/deployment/). Same stack as ./Dockerfile, but built from the
+# REPOSITORY ROOT (Render has no named build contexts), so every COPY names its full path.
+# Keep the apt/pip lines identical to ./Dockerfile: tests/test_hosting.py checks it.
+#
+# Render passes service env vars as build args. Workers set MML_BAKE_MODELS=1 to download the
+# pretrained weights into the image at build time (they run offline; Render has no shared volume).
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg libglib2.0-0 libgomp1 \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+COPY functional-ui-models-backend/backend/requirements.txt functional-ui-models-backend/backend/requirements-evidence.txt functional-ui-models-backend/backend/requirements-onnx.txt ./
+RUN pip install -r requirements.txt
+# D1: ONNX Runtime (MML_ONNX_MODELS) and the exporter. Resolves without moving torch/transformers.
+RUN pip install -r requirements-onnx.txt
+# evidence extractors; --no-deps keeps opencv-python 5.x out (see backend/Dockerfile).
+# pdqhash has no Linux wheel: g++ compiles it and is removed in the same layer.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends g++ \
+ && pip install --no-deps -r requirements-evidence.txt \
+ && apt-get purge -y --auto-remove g++ \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -c "import cv2; assert hasattr(cv2, 'CascadeClassifier'), 'opencv-python replaced the headless build'"
+
+COPY functional-ui-models-backend/backend/app ./app
+COPY functional-ui-models-backend/backend/migrations ./migrations
+COPY functional-ui-models-backend/backend/alembic.ini .
+COPY functional-ui-models-backend/backend/scripts ./scripts
+
+ENV HF_HOME=/models/hf \
+    TORCH_HOME=/models/torch \
+    AUDIOSEAL_CACHE_DIR=/models \
+    NO_TORCH_COMPILE=1 \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    MML_TMP_DIR=/tmp/mml \
+    MML_STORAGE_ROOT=/data/uploads \
+    NUMBA_CACHE_DIR=/tmp/numba \
+    XDG_CACHE_HOME=/tmp/.cache \
+    MPLCONFIGDIR=/tmp/mpl \
+    PORT=8000
+
+RUN useradd --create-home --uid 10001 mml \
+ && mkdir -p /models /data/uploads /tmp/mml \
+ && chown -R mml:mml /models /data /tmp/mml
+USER mml
+
+# Declared without defaults: an unset pin stays unset (not ""), so the download takes the latest
+# revision and prints the pins to copy into the Render env for the next build.
+ARG MML_BAKE_MODELS
+ARG MML_IMAGE_MODEL_REVISION
+ARG MML_AUDIO_MODEL_REVISION
+ARG MML_FACE_MODEL_SHA256
+RUN if [ "$MML_BAKE_MODELS" = "1" ]; then python -m scripts.download_models; fi
+
+EXPOSE 8000
+# ONE worker, as in docker-compose.prod.yml (CLAUDE.md rule 7).
+CMD ["sh", "-c", "exec gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 1 -b 0.0.0.0:${PORT} --timeout 90 --graceful-timeout 30 --access-logfile -"]

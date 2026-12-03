@@ -1,5 +1,9 @@
-import type { AnalysisResult, Task } from "../api/client";
-import { BANDS, MEDIA, MODELS, TASK_TO_MODEL, VERDICT_TEXT, VIDEO_FRAMES, verdictFor } from "../config/models";
+import { useState } from "react";
+import { type AnalysisResult, type Task, getReceipt } from "../api/client";
+import { BANDS, MEDIA, VERDICT_TEXT, VIDEO_FRAMES, specForScore, verdictFor } from "../config/models";
+import { aggregationText } from "../lib/aggregation";
+import { AudioSaliencyPanel } from "./AudioSaliencyPanel";
+import { EvidencePanel } from "./EvidencePanel";
 import { HeatmapPanel } from "./HeatmapPanel";
 import { SegmentChart } from "./SegmentChart";
 import { Disclosure, Tag, VerdictBadge } from "./ui";
@@ -31,6 +35,7 @@ function detailRows(r: AnalysisResult): [string, string][] {
           : "No audio track found",
     ]);
   }
+  if (d.cached) rows.push(["Result", "Reused: identical file, same models"]);
   rows.push(["Analysis ID", r.analysis_id.slice(0, 12)]);
   return rows;
 }
@@ -48,21 +53,63 @@ function notes(r: AnalysisResult): string[] {
       );
     }
   }
+  if (d.models_agree === false) {
+    out.push("The checks disagree by more than 30 points, so the overall score rests on one of them. Compare the individual checks below.");
+  }
+  if (d.verdict_override) {
+    out.push(`The verdict was set by the ${String(d.verdict_override).replace("_", " ")} evidence, not by the model scores.`);
+  }
   if (r.verdict === "uncertain") {
     out.push("The score sits in the uncertain band. Look for visual or audio artefacts yourself before drawing a conclusion.");
   }
   return out;
 }
 
+/** B4: the server-signed receipt as a JSON file; POST it to /api/v1/receipts/verify to check it. */
+function ReceiptButton({ analysisId }: { analysisId: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const download = async () => {
+    setState("busy");
+    try {
+      const receipt = await getReceipt(analysisId);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mad-eye-receipt-${analysisId.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setState("idle");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      setState("error");
+    }
+  };
+  return (
+    <>
+      <button type="button" className="mml-btn mml-btn--ghost mml-btn--sm" onClick={download} disabled={state === "busy"}>
+        {state === "busy" ? "Preparing…" : "Download signed receipt"}
+      </button>
+      {state === "error" && (
+        <span className="note" role="alert">
+          {message}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function ResultCard({
   result,
   fileName,
   file = null,
+  showSegmentChart = true,
 }: {
   result: AnalysisResult;
   fileName?: string;
   /** Original file, if still in this tab: lets the heatmaps sit over the real face. */
   file?: File | null;
+  showSegmentChart?: boolean;
 }) {
   const v = VERDICT_TEXT[result.verdict];
   const rows = detailRows(result);
@@ -125,12 +172,11 @@ export function ResultCard({
       </div>
 
       <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
-        <span className="label">Individual checks · overall = highest score</span>
+        <span className="label">Individual checks · {aggregationText(result.details?.aggregation).short}</span>
       </div>
       <ul className="checks">
         {result.scores.map((s) => {
-          const key = TASK_TO_MODEL[s.task as Task];
-          const spec = key ? MODELS[key] : undefined;
+          const spec = specForScore(s.task as Task, s.model);
           const sv = verdictFor(s.fake_probability);
           return (
             <li className="check" key={`${s.task}-${s.model}`}>
@@ -153,7 +199,7 @@ export function ResultCard({
         })}
       </ul>
 
-      {result.segments.length > 1 && (
+      {showSegmentChart && result.segments.length > 1 && (
         <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
           <span className="label">
             Over time · {result.media_type === "audio" ? "4 s windows" : "sampled frames with a face"}
@@ -162,7 +208,14 @@ export function ResultCard({
         </div>
       )}
 
-      {result.explanation_available && <HeatmapPanel result={result} file={file} />}
+      <EvidencePanel result={result} />
+
+      {result.explanation_available && result.media_type !== "audio" && (
+        <HeatmapPanel key={result.analysis_id} result={result} file={file} />
+      )}
+      {result.explanation_available && result.media_type === "audio" && result.details?.provider !== "ZeroTrue" && (
+        <AudioSaliencyPanel analysisId={result.analysis_id} />
+      )}
 
       <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)", paddingBlock: 14 }}>
         <Disclosure summary="Technical run details" meta={`ID ${result.analysis_id.slice(0, 8)}`}>
@@ -184,6 +237,7 @@ export function ResultCard({
 
       <footer className="result__foot">
         <span className="label">Scores are model confidence, not calibrated probability</span>
+        {result.details?.provider !== "ZeroTrue" && <ReceiptButton analysisId={result.analysis_id} />}
         <a className="mml-btn mml-btn--ghost mml-btn--sm" href="#limitations">
           Known limitations
         </a>

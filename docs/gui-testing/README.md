@@ -12,7 +12,7 @@ The scope is the React website in `functional-ui-models-backend/frontend/`: imag
 
 Use the existing EQA sheets for representative inputs and validation limits. This document checks how those inputs are handled on screen. It does not repeat the equivalence classes, backend test cases or general regression-testing guidance.
 
-The existing input guides are under `docs/eqa-analysis/`, and the regression overview is under `docs/regression_testing/`. [UI/UX documentation](../07-ui-ux/README.md) supplies wireframes, screenshot evidence and user workflows. Keep case execution records with this plan and link each record to its screenshot and workflow ID.
+The existing input guides are under `docs/eqa-analysis/`, and the regression overview is under `docs/regression-testing/`. [UI/UX documentation](../07-ui-ux/README.md) supplies wireframes, screenshot evidence and user workflows. Keep case execution records with this plan and link each record to its screenshot and workflow ID.
 
 ## Before Testing
 
@@ -150,6 +150,6 @@ These references point to the documents currently published in the repository. U
 - [File Signature Analyzer](../eqa-analysis/file-signature-analyzer-eqa-test-guide.md)
 - [Hex Viewer](../eqa-analysis/hex-viewer-eqa-test-guide.md)
 - [UI/UX workflows and traceability](../07-ui-ux/user-workflows/README.md)
-- [Regression testing](../regression_testing/main_regression_testing_report.md)
-- [Separate OAuth/RBAC testing](../regression_testing/OAuth_RBAC/readme.md)
+- [Regression testing](../regression-testing/main_regression_testing_report.md)
+- [Separate OAuth/RBAC testing](../regression-testing/OAuth_RBAC/readme.md)
 - [Frontend source](../../functional-ui-models-backend/frontend/)
