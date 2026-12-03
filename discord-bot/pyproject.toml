@@ -1,0 +1,22 @@
+[project]
+name = "mad-eye-moody-lens-discord-bot"
+version = "1.0.0"
+requires-python = ">=3.11"
+
+# Same lint rules as the host backend and the Telegram bot.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mml_discord", "mml_bot"]
+
+[tool.pytest.ini_options]
+# mml_bot (client, limiter, formatting) comes from the Telegram bot: one client for both bots.
+pythonpath = [".", "../telegram-bot"]
+testpaths = ["tests"]
+addopts = "-q"

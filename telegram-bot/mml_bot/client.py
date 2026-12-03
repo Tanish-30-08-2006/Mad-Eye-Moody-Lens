@@ -149,6 +149,30 @@ class MoodyLensClient:
                 raise ApiError("The video analysis took too long and was cancelled. Try a shorter clip.", 504)
             await asyncio.sleep(poll_s)
 
+    # --------------------------------------------------- albums (E4 batch API)
+    async def start_batch(self, items: list[tuple[str, bytes]]) -> dict[str, Any]:
+        """One request for a whole album; the API sniffs each file's kind. Generic names only."""
+        files = [("file", (f"upload-{i}", data, "application/octet-stream")) for i, (_, data) in enumerate(items)]
+        response = await self._request("POST", "/analyze/batch", files=files)
+        if response.status_code != 202:
+            raise _error_from(response)
+        return response.json()
+
+    async def batch(self, batch_id: str) -> dict[str, Any]:
+        response = await self._request("GET", f"/batches/{batch_id}")
+        if response.status_code != 200:
+            raise _error_from(response)
+        return response.json()
+
+    async def wait_for_batch(self, batch_id: str, *, timeout_s: float, poll_s: float = 2.0) -> dict[str, Any]:
+        """Poll until every item is done or failed; on timeout return what is finished so far."""
+        deadline = time.monotonic() + timeout_s
+        while True:
+            status = await self.batch(batch_id)
+            if status["status"] == "done" or time.monotonic() >= deadline:
+                return status
+            await asyncio.sleep(poll_s)
+
     # ------------------------------------------------------------------ ops
     async def ready(self) -> tuple[bool, dict[str, Any]]:
         response = await self._request("GET", "/ready")

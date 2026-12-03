@@ -596,3 +596,55 @@ test("BitMind videos above 10 MB use the documented presigned S3 workflow", asyn
   assert.ok(calls.some(call => call.url.endsWith("/get-video-upload-url")));
   assert.ok(calls.some(call => call.url === "https://s3.example.com/presigned-upload"));
 });
+
+// ---- Sprint 3 H2: who may send which message ----------------------------------------------
+const EXTENSION_PAGE = { url: EXT_URL + "sidepanel.html" };
+
+test("every handled message type is classified in MESSAGE_ACCESS", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { MESSAGE_ACCESS } = await import("../background.js");
+  const src = await readFile(new URL("../background.js", import.meta.url), "utf8");
+  const handled = new Set([
+    ...[...src.matchAll(/message\.type === "([A-Z_]+)"/g)].map(m => m[1]),
+    ...[...src.matchAll(/^ {2}async (VIDEO_[A-Z_]+)\(/gm)].map(m => m[1]),
+  ]);
+  const missing = [...handled].filter(t => !Object.hasOwn(MESSAGE_ACCESS, t));
+  assert.deepEqual(missing, [], "classify new messages as 'page' or 'extension'");
+  assert.ok(handled.size >= 40);
+});
+
+test("content scripts can't change settings, start capture or read history", async () => {
+  const { MESSAGE_ACCESS } = await import("../background.js");
+  const extensionOnly = Object.keys(MESSAGE_ACCESS).filter(t => MESSAGE_ACCESS[t] === "extension");
+  for (const type of extensionOnly) {
+    const res = await send({ type, tabId: 99, value: "xlarge" }, CONTENT_SCRIPT);
+    assert.equal(res?.ok, false, type);
+    assert.equal(res.error, "This action is available only inside the extension.", type);
+  }
+  // Old alias names are checked under their canonical name too.
+  assert.equal((await send({ type: "CLEAR_HISTORY" }, CONTENT_SCRIPT)).ok, false);
+});
+
+test("a denied request has no side effect; the extension page still works", async () => {
+  store.videoDetectionHistory = [{ id: "h1", sourceUrl: "https://news.example/clip" }];
+  store.scanThreshold = "standard";
+  await send({ type: "VIDEO_CLEAR_HISTORY" }, CONTENT_SCRIPT);
+  await send({ type: "SET_SCAN_THRESHOLD", value: "xlarge" }, CONTENT_SCRIPT);
+  assert.equal(store.videoDetectionHistory.length, 1);
+  assert.equal(store.scanThreshold, "standard");
+
+  const fromPage = await send({ type: "GET_HISTORY" }, CONTENT_SCRIPT);
+  assert.deepEqual(fromPage.items, []); // callers read `items`: same shape, nothing leaked
+
+  const fromPanel = await send({ type: "VIDEO_GET_HISTORY" }, EXTENSION_PAGE);
+  assert.equal(fromPanel.ok, true);
+  assert.equal(fromPanel.data[0].sourceUrl, "https://news.example/clip");
+});
+
+test("web-page contexts keep the messages they need", async () => {
+  const ping = await send({ type: "VIDEO_PING" }, CONTENT_SCRIPT);
+  assert.equal(ping.ok, true);
+  const settings = await send({ type: "GET_SCANNER_SETTINGS" }, CONTENT_SCRIPT);
+  assert.equal(settings.error, undefined);
+  assert.notEqual(settings.ok, false);
+});

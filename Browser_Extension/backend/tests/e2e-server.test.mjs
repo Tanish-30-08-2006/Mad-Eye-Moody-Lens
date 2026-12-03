@@ -37,7 +37,7 @@ test("image through the service worker (ANALYZE_IMAGE, provider moodylens)", { s
   const png = process.env.MML_E2E_IMAGE ? await readFile(process.env.MML_E2E_IMAGE) : null;
   const tiny = png
     ? `data:image/png;base64,${png.toString("base64")}`
-    : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR4nGP8z8DwnwEJMDGQCEY1DFUNAP7QAh8B4u8wAAAAAElFTkSuQmCC";
+    : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAHUlEQVR42mNkYGgQYGAgHrEwCDCQBEY1jGoYOhoAHgoCnoxpJwYAAAAASUVORK5CYII=";
   const res = await send({ type: "ANALYZE_IMAGE", image: tiny, source: "manual" });
   assert.equal(res.ok, true, res.error);
   assert.ok(["likely_ai", "likely_not_ai", "uncertain"].includes(res.response.verdict));
