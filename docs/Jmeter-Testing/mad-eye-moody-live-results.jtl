@@ -1,0 +1,36 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796215870539,648,GET homepage,200,OK,Site checks 1-1,text,true,,1774,131,1,1,https://mad-eye-moody-lens.vercel.app/,648,0,382
+1796216258324,500,Frontend | Homepage title and HSTS,200,OK,Frontend HTTP checks 1-1,text,true,,1774,131,1,1,https://mad-eye-moody-lens.vercel.app/,497,0,414
+1796216258833,68,Caching | Homepage If-None-Match,304,Not Modified,Frontend HTTP checks 1-1,,true,,249,182,1,1,https://mad-eye-moody-lens.vercel.app/,0,0,0
+1796216258902,134,Transport | HTTP redirects to HTTPS,308,Permanent Redirect,Frontend HTTP checks 1-1,text,true,,295,131,1,1,http://mad-eye-moody-lens.vercel.app/,133,0,3
+1796216259037,392,Errors | Missing asset returns 404,200,OK,Frontend HTTP checks 1-1,text,false,Expected HTTP 404,1795,166,1,1,https://mad-eye-moody-lens.vercel.app/assets/jmeter-test-missing-asset.js,392,0,0
+1796216259430,73,Direct URL | Duplicate Image Detector,200,OK,Frontend HTTP checks 1-1,text,true,,1794,150,1,1,https://mad-eye-moody-lens.vercel.app/duplicate-detection,73,0,0
+1796216259504,74,Direct URL | SHA-256,200,OK,Frontend HTTP checks 1-1,text,true,,1794,147,1,1,https://mad-eye-moody-lens.vercel.app/sha256-generator,74,0,0
+1796216259579,72,Direct URL | EXIF Viewer,200,OK,Frontend HTTP checks 1-1,text,true,,1794,142,1,1,https://mad-eye-moody-lens.vercel.app/exif-viewer,72,0,0
+1796216259652,76,Direct URL | File Signature Analyzer,200,OK,Frontend HTTP checks 1-1,text,true,,1794,154,1,1,https://mad-eye-moody-lens.vercel.app/file-signature-analyzer,76,0,0
+1796216259728,72,Direct URL | Hex Viewer,200,OK,Frontend HTTP checks 1-1,text,true,,1794,141,1,1,https://mad-eye-moody-lens.vercel.app/hex-viewer,72,0,0
+1796216259801,666,Asset | JavaScript bundle,200,OK,Frontend HTTP checks 1-1,text,true,,1356006,155,1,1,https://mad-eye-moody-lens.vercel.app/assets/index-DQ5TD0vc.js,94,0,0
+1796216260468,96,Asset | Stylesheet,200,OK,Frontend HTTP checks 1-1,text,true,,83394,156,1,1,https://mad-eye-moody-lens.vercel.app/assets/index-CnTKs27D.css,75,0,0
+1796216260565,84,Asset | Inter font,200,OK,Frontend HTTP checks 1-1,text,true,,24193,152,1,1,https://mad-eye-moody-lens.vercel.app/fonts/inter-400.woff2,71,0,0
+1796216260650,73,Asset | Plus Jakarta Sans font,200,OK,Frontend HTTP checks 1-1,text,true,,12785,164,1,1,https://mad-eye-moody-lens.vercel.app/fonts/plus-jakarta-sans-700.woff2,69,0,0
+1796216260724,71,Asset | SVG favicon,200,OK,Frontend HTTP checks 1-1,text,true,,5768,142,1,1,https://mad-eye-moody-lens.vercel.app/favicon.svg,71,0,0
+1796216260796,351,Asset | 16px favicon,200,OK,Frontend HTTP checks 1-1,bin,true,,1190,148,1,1,https://mad-eye-moody-lens.vercel.app/favicon-16x16.png,351,0,0
+1796216261147,316,Asset | 32px favicon,200,OK,Frontend HTTP checks 1-1,bin,true,,1989,148,1,1,https://mad-eye-moody-lens.vercel.app/favicon-32x32.png,316,0,0
+1796216261463,352,Asset | Apple touch icon,200,OK,Frontend HTTP checks 1-1,bin,true,,15390,151,1,1,https://mad-eye-moody-lens.vercel.app/apple-touch-icon.png,346,0,0
+1796216261815,72,Asset | ICO favicon,200,OK,Frontend HTTP checks 1-1,bin,true,,5799,142,1,1,https://mad-eye-moody-lens.vercel.app/favicon.ico,71,0,0
+1796216261887,76,Asset | Web app manifest,200,OK,Frontend HTTP checks 1-1,text,true,,953,147,1,1,https://mad-eye-moody-lens.vercel.app/site.webmanifest,76,0,0
+1796216261968,913,API | Model catalog and browser CORS,200,OK,Detector API checks 2-1,text,true,,975,221,1,1,https://madeye-moody-backend.onrender.com/api/v1/models,912,0,134
+1796216262883,304,API validation | Missing file: image,422,Unprocessable Entity,Detector API checks 2-1,text,true,,712,312,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/image,304,0,0
+1796216263189,387,API validation | Missing file: audio,422,Unprocessable Entity,Detector API checks 2-1,text,true,,712,312,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/audio,387,0,0
+1796216263576,303,API validation | Missing file: video,422,Unprocessable Entity,Detector API checks 2-1,text,true,,712,312,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/video,303,0,0
+1796216263880,313,API validation | Missing file: duplicate comparison,422,Unprocessable Entity,Detector API checks 2-1,text,true,,713,326,1,1,https://madeye-moody-backend.onrender.com/api/v1/duplicate-detection/compare,313,0,0
+1796216264194,12039,API | Image synthetic upload,200,OK,Detector API checks 2-1,text,true,,1288,13274,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/image,12039,0,0
+1796216276235,6114,API | Audio synthetic upload,200,OK,Detector API checks 2-1,text,true,,1283,144613,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/audio,6114,0,0
+1796216282352,2407,API | Duplicate comparison of identical PNGs,200,OK,Detector API checks 2-1,text,true,,1325,26190,1,1,https://madeye-moody-backend.onrender.com/api/v1/duplicate-detection/compare,2407,0,0
+1796216284758,1141,API | Video job submission,503,Service Unavailable,Detector API checks 2-1,text,false,Expected HTTP ^(200|202)$,685,35243,1,1,https://madeye-moody-backend.onrender.com/api/v1/analyze/video,1141,0,0
+1796216286249,352,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-1,text,true,,1774,131,2,2,https://mad-eye-moody-lens.vercel.app/,352,0,273
+1796216286749,73,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-2,text,true,,1774,131,2,2,https://mad-eye-moody-lens.vercel.app/,73,0,47
+1796216286903,76,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-1,text,true,,1774,131,2,2,https://mad-eye-moody-lens.vercel.app/,76,0,0
+1796216287134,33,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-2,text,true,,1774,131,2,2,https://mad-eye-moody-lens.vercel.app/,32,0,0
+1796216287281,79,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-1,text,true,,1774,131,2,2,https://mad-eye-moody-lens.vercel.app/,79,0,0
+1796216287467,27,Performance | Homepage with 2 users,200,OK,Performance smoke (2 users) 3-2,text,true,,1774,131,1,1,https://mad-eye-moody-lens.vercel.app/,27,0,0
