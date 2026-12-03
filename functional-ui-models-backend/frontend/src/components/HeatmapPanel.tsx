@@ -6,6 +6,7 @@ import {
   Explanation,
   ExplanationRef,
   FaceHeatmap,
+  Faithfulness,
   MethodName,
   getExplanation,
 } from "../api/client";
@@ -44,7 +45,8 @@ async function tintedHeatmap(item: FaceHeatmap): Promise<HTMLCanvasElement> {
   const c = document.createElement("canvas");
   c.width = SIZE;
   c.height = SIZE;
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Canvas is unavailable in this browser.");
   ctx.drawImage(img, 0, 0, SIZE, SIZE);
   const data = ctx.getImageData(0, 0, SIZE, SIZE);
   for (let i = 0; i < data.data.length; i += 4) {
@@ -102,7 +104,8 @@ async function composeTiles(items: FaceHeatmap[], file: File | null, mediaType: 
       const canvas = document.createElement("canvas");
       canvas.width = SIZE;
       canvas.height = SIZE;
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas is unavailable in this browser.");
       ctx.fillStyle = "#f4f4f1";
       ctx.fillRect(0, 0, SIZE, SIZE);
 
@@ -125,6 +128,25 @@ async function composeTiles(items: FaceHeatmap[], file: File | null, mediaType: 
   } finally {
     if (url) URL.revokeObjectURL(url);
   }
+}
+
+const pts = (p: number) => `${Math.round(p * 100)} points`;
+/** Plain-language verdict of the deletion check, shown under each map. */
+export function faithfulnessText(f: Faithfulness | null | undefined): { tone: "low" | "ok" | "na"; text: string } | null {
+  if (!f) return null;
+  if (!f.applicable) {
+    return { tone: "na", text: "Not checked: the model rated this real, so hiding areas can't test the map." };
+  }
+  if (f.low) {
+    return {
+      tone: "low",
+      text: `May not reflect what the model used: hiding these areas changed the score by ${pts(f.deletion_drop)}, about as much as hiding random ones (${pts(f.random_drop)}).`,
+    };
+  }
+  return {
+    tone: "ok",
+    text: `Checked: hiding these areas lowered the score by ${pts(f.deletion_drop)}, more than hiding random ones (${pts(f.random_drop)}).`,
+  };
 }
 
 interface Props {
@@ -269,6 +291,7 @@ export function HeatmapPanel({ result, file }: Props) {
                     </span>
                     <span>{pct(item.fake_probability)}</span>
                   </figcaption>
+                  {faithfulnessText(item.faithfulness) && <p className="note">{faithfulnessText(item.faithfulness)!.text}</p>}
                 </figure>
               </li>
             ))}

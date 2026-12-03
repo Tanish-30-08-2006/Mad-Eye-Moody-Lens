@@ -108,3 +108,29 @@ def test_image_audio_and_status_through_the_real_api(host_app):
     assert report["segments"][0]["fake_probability"] == audio["segments"][0]["fake_probability"]
     assert ready is True and {m["key"] for m in models} >= {"image", "face", "audio"}
     assert bad.status == 415 and bad.message  # the API's own plain-language message
+
+
+def test_album_batch_and_retrieval_through_the_real_api(host_app):
+    """G3: an album goes through /analyze/batch; "Explain" reads /analyses/{id}."""
+    from mml_bot.groups import format_album
+
+    mod, client = _bot_client(host_app)
+    png = io.BytesIO()
+    Image.new("RGB", (96, 96), (10, 200, 90)).save(png, "PNG")
+
+    async def run():
+        started = await client.start_batch([("image", png.getvalue()), ("image", b"not media")])
+        final = await client.wait_for_batch(started["batch_id"], timeout_s=10, poll_s=0.01)
+        done = next(i for i in final["items"] if i["status"] == "done")
+        stored = await client.get_analysis(done["result"]["analysis_id"])
+        with pytest.raises(mod.ApiError) as missing:
+            await client.get_analysis("0" * 32)
+        await client.aclose()
+        return final, stored, missing.value
+
+    final, stored, missing = asyncio.run(run())
+    assert final["status"] == "done" and final["total"] == 2
+    text = format_album(final)
+    assert text.startswith("🗂️ <b>Album</b> · 2 files") and "⚠️" in text  # the refused file says why
+    assert stored["analysis_id"] and stored["summary"]
+    assert missing.status == 404

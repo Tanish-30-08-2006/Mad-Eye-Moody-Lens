@@ -205,7 +205,7 @@ def test_analysis_lookup_checks_response_identity(body):
 
 @pytest.fixture
 def telegram_transport(monkeypatch):
-    state = SimpleNamespace(calls=[], fail_delivery=False)
+    state = SimpleNamespace(calls=[], fail_delivery=False, admin_status="member")
 
     async def request(_request, url, method, request_data=None, **_timeouts):
         operation = url.rsplit("/", 1)[-1]
@@ -218,6 +218,16 @@ def telegram_transport(monkeypatch):
             result = BOT
         elif operation == "getFile":
             result = {**FILE, "file_path": "fixture.upload"}
+        elif operation == "getChatMember":
+            result = {"user": SENDER, "status": state.admin_status}
+            if state.admin_status == "administrator":
+                result.update({
+                    "can_be_edited": False, "is_anonymous": False, "can_manage_chat": True,
+                    "can_delete_messages": False, "can_manage_video_chats": False,
+                    "can_restrict_members": False, "can_promote_members": False,
+                    "can_change_info": False, "can_invite_users": False,
+                    "can_post_stories": False, "can_edit_stories": False, "can_delete_stories": False,
+                })
         elif operation in {"sendChatAction", "answerCallbackQuery", "setMyCommands"}:
             result = True
         elif operation in {"sendMessage", "editMessageText", "sendDocument"}:
@@ -264,11 +274,42 @@ async def _send_media(app, kind, chat=DIRECT):
     }, app.bot))
 
 
+async def _send_groupmode(app, value, chat=GROUP):
+    await app.process_update(Update.de_json({
+        "update_id": 3,
+        "message": {
+            "message_id": 11, "date": 1, "chat": chat, "from": SENDER,
+            "text": f"/groupmode {value}",
+            "entities": [{"type": "bot_command", "offset": 0, "length": 10}],
+        },
+    }, app.bot))
+
+
 async def _press_report(app, data, message, sender=SENDER):
     await app.process_update(Update.de_json({
         "update_id": 2,
         "callback_query": {"id": "fixture-callback", "from": sender, "chat_instance": "1", "data": data, "message": message},
     }, app.bot))
+
+
+def test_private_explanation_uses_the_original_sender_and_signed_action(telegram_transport):
+    result = {**RESULT, "analysis_id": ANALYSIS_ID, "summary": [{"text": "Two model checks agree."}]}
+    def host(request):
+        return httpx.Response(200, json=result)
+
+    async def run():
+        async with _bot_application(host) as app:
+            await _send_media(app, "image")
+            summary = telegram_transport.last_message
+            buttons = telegram_transport.calls[-1][1]["reply_markup"]["inline_keyboard"][0]
+            data = next(b["callback_data"] for b in buttons if b["text"] == "Explain")
+            await _press_report(app, data, summary)
+            assert "Two model checks agree." in telegram_transport.calls[-1][1]["text"]
+            await _press_report(app, data, summary, sender={**SENDER, "id": 987})
+            assert telegram_transport.calls[-1][1]["show_alert"]
+            await _press_report(app, data.replace("reason:", "report:"), summary)
+            assert telegram_transport.calls[-1][1]["show_alert"]
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("kind", ["image", "audio", "video"])
@@ -328,6 +369,8 @@ def test_group_results_keep_the_summary_and_other_senders_cannot_fetch_details(t
 
     async def run():
         async with _bot_application(host) as app:
+            telegram_transport.admin_status = "administrator"
+            await _send_groupmode(app, "on")
             await _send_media(app, "image", GROUP)
             group_summary = telegram_transport.last_message
             _, params, _ = telegram_transport.calls[-1]
@@ -340,6 +383,49 @@ def test_group_results_keep_the_summary_and_other_senders_cannot_fetch_details(t
             await _press_report(app, auth, {**group_summary, "chat": DIRECT}, sender={**SENDER, "id": 987})
             assert telegram_transport.calls[-1][0] == "answerCallbackQuery"
             assert telegram_transport.calls[-1][1]["show_alert"] is True
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("chat_type", ["group", "supergroup"])
+@pytest.mark.parametrize("last_choice", ["on", "off"])
+def test_restart_requires_fresh_admin_opt_in(telegram_transport, chat_type, last_choice):
+    chat = {**GROUP, "type": chat_type}
+    host_calls = []
+
+    def host(request):
+        host_calls.append(request.url.path)
+        return httpx.Response(200, json={**RESULT, "media_type": "image", "analysis_id": ANALYSIS_ID})
+
+    async def assert_no_automatic_media(app):
+        call_count = len(telegram_transport.calls)
+        for kind in ("image", "audio", "video"):
+            await _send_media(app, kind, chat)
+        # No Telegram download, progress, reply, or backend request for unasked group media.
+        assert len(telegram_transport.calls) == call_count
+        assert host_calls == []
+
+    async def run():
+        async with _bot_application(host) as first:
+            await assert_no_automatic_media(first)
+            await _send_groupmode(first, "on", chat)  # ordinary members cannot opt the group in
+            await assert_no_automatic_media(first)
+            telegram_transport.admin_status = "administrator"
+            await _send_groupmode(first, "on", chat)
+            await _send_media(first, "image", chat)
+            assert host_calls == ["/api/v1/analyze/image"]
+            host_calls.clear()
+            if last_choice == "off":
+                await _send_groupmode(first, "off", chat)
+                await assert_no_automatic_media(first)
+
+        # A new Application represents a process restart: in-memory preferences are absent.
+        async with _bot_application(host) as restarted:
+            await assert_no_automatic_media(restarted)
+            await _send_groupmode(restarted, "on", chat)
+            await _send_media(restarted, "image", chat)
+            assert host_calls == ["/api/v1/analyze/image"]
+            assert "Likely AI-generated" in telegram_transport.last_message["text"]
 
     asyncio.run(run())
 
@@ -655,7 +741,7 @@ def test_bot_handlers_regression_start_photo_document_and_error():
         }
     )
     bot = SimpleNamespace(send_chat_action=AsyncMock())
-    ctx = SimpleNamespace(application=app, bot=bot)
+    ctx = SimpleNamespace(application=app, bot=bot, chat_data={})
 
     def make_update(media_kwargs: dict):
         replies: list[str] = []
@@ -666,6 +752,11 @@ def test_bot_handlers_regression_start_photo_document_and_error():
 
         base_msg = dict(
             chat_id=100,
+            chat=SimpleNamespace(type="private", id=100),
+            media_group_id=None,
+            caption=None,
+            forward_origin=None,
+            from_user=SimpleNamespace(id=1),
             photo=(),
             voice=None,
             audio=None,

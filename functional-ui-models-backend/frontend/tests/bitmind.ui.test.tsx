@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "../src/App";
+import { MemoryStore } from "../src/lib/historyStore";
+
+vi.mock("../src/lib/history", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/lib/history")>(),
+  makeThumbnail: vi.fn(async () => null),
+}));
 import { Analyser } from "../src/components/Analyser";
 import { ExternalResultCard } from "../src/components/ExternalResultCard";
 import { analyzeBitMindVideo, type ModelInfo } from "../src/api/client";
@@ -279,6 +285,7 @@ describe("BitMind UI integration with multi-provider Analyser, History, and Exte
       return { status: 404, body: {} };
     });
 
+    const saved = vi.spyOn(MemoryStore.prototype, "put");
     render(<App />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
@@ -299,7 +306,8 @@ describe("BitMind UI integration with multi-provider Analyser, History, and Exte
     expect(sentXhrs[0].headers["X-BitMind-Key"]).toBe("bm_secret_do_not_persist");
 
     // Verify selection persists as "bitmind" without storing API key in storage/history
-    const historyJson = localStorage.getItem("mml-history") || "";
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const historyJson = JSON.stringify(saved.mock.calls.map(([entry]) => entry));
     expect(historyJson).toContain("BitMind Video Oracle");
     expect(historyJson).not.toContain("bm_secret_do_not_persist");
     expect(localStorage.getItem("mml-external-profiles-v2") || "").not.toContain("bm_secret_do_not_persist");

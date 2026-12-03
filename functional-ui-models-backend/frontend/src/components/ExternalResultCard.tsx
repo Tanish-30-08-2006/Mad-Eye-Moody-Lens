@@ -8,7 +8,7 @@ interface Props {
   onAnalyseNative?: () => void;
 }
 
-const VERDICT_DETAILS: Record<
+export const VERDICT_DETAILS: Record<
   ExternalAnalysisResult["verdict"],
   { band: VerdictBand; short: string; title: string; description: string }
 > = {
@@ -51,7 +51,7 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
   const shownFileName = fileName || result.fileName;
 
   return (
-    <article className="result" aria-live="polite" aria-labelledby="external-result-title">
+    <article className="result" aria-labelledby="external-result-title">
       <header className="result__head">
         <span className="label">
           External {modalityLabel} · {result.providerName}
@@ -72,7 +72,7 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
             )}
           </div>
 
-          <h3 id="external-result-title" className="result__title">
+          <h3 id="external-result-title" className="result__title" tabIndex={-1} data-result-focus>
             {v.title}
           </h3>
           <p className="note" style={{ marginTop: 10 }}>

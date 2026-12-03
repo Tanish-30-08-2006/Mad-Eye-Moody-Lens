@@ -32,7 +32,7 @@ jobs:
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libglib2.0-0 libgomp1
+          sudo apt-get install -y --no-install-recommends ffmpeg libglib2.0-0 libgomp1 redis-server
 
       - name: Install PyTorch (CPU)
         run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -61,6 +61,32 @@ jobs:
 
       - name: Run Test Suite (Pytest) with Coverage Gate
         run: pytest -v --cov=app --cov-report=term --cov-fail-under=85
+
+      - name: Install client test dependencies
+        working-directory: .
+        run: pip install ./sdk -r sdk/requirements-dev.txt -r telegram-bot/requirements.txt -r discord-bot/requirements.txt
+
+      - name: SDK, Telegram and Discord contracts
+        working-directory: .
+        run: |
+          (cd sdk && ruff check mml_sdk tests && mypy mml_sdk && python -m pytest)
+          (cd telegram-bot && ruff check mml_bot tests && mypy mml_bot --ignore-missing-imports && python -m pytest)
+          (cd discord-bot && ruff check mml_discord tests && MYPYPATH=../telegram-bot mypy mml_discord --ignore-missing-imports && python -m pytest)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: functional-ui-models-backend/frontend/package-lock.json
+
+      - name: Browser workflows against Redis, Celery and the API
+        working-directory: functional-ui-models-backend/frontend
+        env:
+          MML_PYTHON: python
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
 
   backend-windows:
     name: Backend Benchmark Tests (Windows)
@@ -99,10 +125,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: functional-ui-models-backend/frontend/package-lock.json
 
@@ -163,6 +189,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Verify website runtime MIME types
+        working-directory: functional-ui-models-backend/frontend
+        run: |
+          docker build -t mml-web:ci .
+          docker run --rm --add-host api:127.0.0.1 mml-web:ci sh -ec '
+            nginx
+            wget --spider -S http://127.0.0.1/ort/ort-wasm-simd-threaded.mjs 2>&1 | grep -i "Content-Type: text/javascript"
+            wget --spider -S http://127.0.0.1/ort/ort-wasm-simd-threaded.wasm 2>&1 | grep -i "Content-Type: application/wasm"
+          '
+
       - name: Verify Production Docker Image Build
         run: docker build -t madeye-moody-backend:ci .
 
@@ -193,7 +229,7 @@ jobs:
               -e MML_REDIS_URL=redis://127.0.0.1:6379/0 \
               "$image"
             ok=0
-            for i in $(seq 1 20); do
+            for _attempt in $(seq 1 20); do
               if curl -sf http://localhost:8000/api/v1/health | grep -q '"ok"'; then ok=1; break; fi
               sleep 2
             done
