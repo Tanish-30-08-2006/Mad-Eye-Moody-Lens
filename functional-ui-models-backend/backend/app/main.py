@@ -55,6 +55,9 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     validate_jwt_secret_on_startup()
     log.info("api_start", version=__version__, env=settings.env, storage=settings.storage_backend)
     yield
+    from app.services.bitmind import clear_process_lease
+
+    clear_process_lease()
     log.info("api_stop")
 
 

@@ -555,11 +555,14 @@ export async function analyzeBitMindVideo(
   while (current.status === "queued" || current.status === "running") {
     signal?.throwIfAborted();
     await new Promise<void>((resolve, reject) => {
-      const timer = globalThis.setTimeout(resolve, pollIntervalMs);
       const onAbort = () => {
         globalThis.clearTimeout(timer);
         reject(signal?.reason ?? new DOMException("Upload cancelled.", "AbortError"));
       };
+      const timer = globalThis.setTimeout(() => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      }, pollIntervalMs);
       signal?.addEventListener("abort", onAbort, { once: true });
     });
     current = await getBitMindVideoJob(current.job_id, signal);

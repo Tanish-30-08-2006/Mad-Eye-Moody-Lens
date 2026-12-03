@@ -32,10 +32,19 @@ UPSTREAM_MAX_VIDEO_BYTES = 200 * 1024 * 1024
 
 _JOB_KEY_PREFIX = "bitmind:job:"
 _JOB_TTL_S = 3600
+_PROC_KEY_PREFIX = "bitmind:proc:"
+_PROC_LEASE_TTL_S = 30
+_PROC_HEARTBEAT_INTERVAL_S = 10.0
+_PROCESS_ID = uuid.uuid4().hex
 _MAX_ACTIVE_VIDEO_JOBS = 16
+_ABANDONED_JOB_MESSAGE = (
+    "The analysis server restarted before BitMind video processing completed. Please retry."
+)
 _VIDEO_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bitmind-video")
 _ACTIVE_LOCK = threading.Lock()
-_ACTIVE_JOBS = 0
+_LOCAL_ACTIVE_JOB_IDS: set[str] = set()
+_HEARTBEAT_STOP = threading.Event()
+_HEARTBEAT_THREAD: threading.Thread | None = None
 
 _VIDEO_EXTENSIONS = {
     "video/mp4": "mp4",
@@ -244,13 +253,97 @@ def analyze_video(
     return payload
 
 
-def _save_job_state(status: BitMindVideoJobStatus) -> None:
-    """Persist non-secret job status in Redis (never stores API keys or media)."""
-    get_redis().set(f"{_JOB_KEY_PREFIX}{status.job_id}", status.model_dump_json(), ex=_JOB_TTL_S)
+def _lease_key(process_id: str = _PROCESS_ID) -> str:
+    return f"{_PROC_KEY_PREFIX}{process_id}"
+
+
+def _sync_process_lease() -> None:
+    """Publish or clear this worker process's active BitMind job count in Redis."""
+    with _ACTIVE_LOCK:
+        active_count = len(_LOCAL_ACTIVE_JOB_IDS)
+    try:
+        redis = get_redis()
+        if active_count > 0:
+            redis.set(_lease_key(), json.dumps({"active": active_count}), ex=_PROC_LEASE_TTL_S)
+        else:
+            redis.delete(_lease_key())
+    except Exception:  # noqa: BLE001
+        log.debug("bitmind_lease_sync_failed", active_count=active_count)
+
+
+def _heartbeat_loop() -> None:
+    while not _HEARTBEAT_STOP.wait(_PROC_HEARTBEAT_INTERVAL_S):
+        with _ACTIVE_LOCK:
+            has_active = bool(_LOCAL_ACTIVE_JOB_IDS)
+        if not has_active:
+            break
+        _sync_process_lease()
+
+
+def _ensure_lease_heartbeat() -> None:
+    global _HEARTBEAT_THREAD
+    with _ACTIVE_LOCK:
+        if _HEARTBEAT_THREAD is not None and _HEARTBEAT_THREAD.is_alive():
+            return
+        _HEARTBEAT_STOP.clear()
+        thread = threading.Thread(
+            target=_heartbeat_loop,
+            name="bitmind-lease-heartbeat",
+            daemon=True,
+        )
+        _HEARTBEAT_THREAD = thread
+        thread.start()
+
+
+def clear_process_lease() -> None:
+    """Release this API process's BitMind lease during shutdown so peers recover abandoned jobs."""
+    global _HEARTBEAT_THREAD
+    _HEARTBEAT_STOP.set()
+    with _ACTIVE_LOCK:
+        _HEARTBEAT_THREAD = None
+    try:
+        get_redis().delete(_lease_key())
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _count_remote_active_jobs() -> int:
+    remote_active = 0
+    local_key = _lease_key()
+    redis = get_redis()
+    for raw_key in redis.scan_iter(match=f"{_PROC_KEY_PREFIX}*"):
+        key = raw_key.decode("utf-8") if isinstance(raw_key, bytes) else str(raw_key)
+        if key == local_key:
+            continue
+        raw_val = cast("str | bytes | None", redis.get(key))
+        if not raw_val:
+            continue
+        try:
+            payload = json.loads(raw_val.decode("utf-8") if isinstance(raw_val, bytes) else raw_val)
+            count = int(payload.get("active", 0))
+            if count > 0:
+                remote_active += count
+        except (ValueError, TypeError, json.JSONDecodeError):
+            continue
+    return remote_active
+
+
+def _count_shared_active_jobs() -> int:
+    remote_active = _count_remote_active_jobs()
+    with _ACTIVE_LOCK:
+        return len(_LOCAL_ACTIVE_JOB_IDS) + remote_active
+
+
+def _save_job_state(status: BitMindVideoJobStatus, *, owner: str | None = _PROCESS_ID) -> None:
+    """Persist non-secret job status + owning process lease ID in Redis."""
+    record: dict[str, Any] = {
+        "job": status.model_dump(mode="json"),
+        "owner": owner if status.status in ("queued", "running") else None,
+    }
+    get_redis().set(f"{_JOB_KEY_PREFIX}{status.job_id}", json.dumps(record), ex=_JOB_TTL_S)
 
 
 def _run_video_job(job_id: str, saved: SavedUpload, api_key: str) -> None:
-    global _ACTIVE_JOBS
     try:
         _save_job_state(BitMindVideoJobStatus(job_id=job_id, status="running", stage="uploading"))
         payload = analyze_video(
@@ -264,7 +357,7 @@ def _run_video_job(job_id: str, saved: SavedUpload, api_key: str) -> None:
                 )
             ),
         )
-        _save_job_state(BitMindVideoJobStatus(job_id=job_id, status="done", stage=None, result=payload))
+        _save_job_state(BitMindVideoJobStatus(job_id=job_id, status="done", stage=None, result=payload), owner=None)
     except AnalysisError as exc:
         _save_job_state(
             BitMindVideoJobStatus(
@@ -273,7 +366,8 @@ def _run_video_job(job_id: str, saved: SavedUpload, api_key: str) -> None:
                 stage=None,
                 error=exc.message,
                 status_code=exc.status_code,
-            )
+            ),
+            owner=None,
         )
     except Exception as exc:  # noqa: BLE001
         log.exception("bitmind_video_job_failed", error_type=type(exc).__name__)
@@ -284,47 +378,58 @@ def _run_video_job(job_id: str, saved: SavedUpload, api_key: str) -> None:
                 stage=None,
                 error=INTERNAL_ERROR_MESSAGE,
                 status_code=500,
-            )
+            ),
+            owner=None,
         )
     finally:
         if os.path.exists(saved.path):
             os.remove(saved.path)
         with _ACTIVE_LOCK:
-            _ACTIVE_JOBS = max(0, _ACTIVE_JOBS - 1)
+            _LOCAL_ACTIVE_JOB_IDS.discard(job_id)
+        _sync_process_lease()
 
 
 def ensure_video_job_capacity() -> None:
-    with _ACTIVE_LOCK:
-        if _ACTIVE_JOBS >= _MAX_ACTIVE_VIDEO_JOBS:
-            raise QueueFull()
+    if _count_shared_active_jobs() >= _MAX_ACTIVE_VIDEO_JOBS:
+        raise QueueFull()
 
 
 def start_video_job(saved: SavedUpload, api_key: str) -> BitMindVideoJobStatus:
     """Start an async BitMind video analysis job without persisting the API key."""
-    global _ACTIVE_JOBS
+    job_id = uuid.uuid4().hex
+    remote_active = _count_remote_active_jobs()
     with _ACTIVE_LOCK:
-        if _ACTIVE_JOBS >= _MAX_ACTIVE_VIDEO_JOBS:
+        if len(_LOCAL_ACTIVE_JOB_IDS) + remote_active >= _MAX_ACTIVE_VIDEO_JOBS:
             if os.path.exists(saved.path):
                 os.remove(saved.path)
             raise QueueFull()
-        _ACTIVE_JOBS += 1
+        _LOCAL_ACTIVE_JOB_IDS.add(job_id)
 
-    job_id = uuid.uuid4().hex
     initial = BitMindVideoJobStatus(job_id=job_id, status="queued", stage="queued")
     try:
+        _sync_process_lease()
+        _ensure_lease_heartbeat()
         _save_job_state(initial)
         _VIDEO_EXECUTOR.submit(_run_video_job, job_id, saved, api_key)
         return initial
     except Exception:
         with _ACTIVE_LOCK:
-            _ACTIVE_JOBS = max(0, _ACTIVE_JOBS - 1)
+            _LOCAL_ACTIVE_JOB_IDS.discard(job_id)
+        _sync_process_lease()
         if os.path.exists(saved.path):
             os.remove(saved.path)
         raise
 
 
+def _is_owner_alive(job_id: str, owner: str) -> bool:
+    if owner == _PROCESS_ID:
+        with _ACTIVE_LOCK:
+            return job_id in _LOCAL_ACTIVE_JOB_IDS
+    return bool(get_redis().exists(_lease_key(owner)))
+
+
 def get_video_job(job_id: str) -> BitMindVideoJobStatus:
-    """Read a BitMind video job status from Redis (returns 404 when missing or expired)."""
+    """Read a BitMind video job status from Redis and recover abandoned jobs cleanly."""
     try:
         uuid.UUID(hex=job_id)
     except ValueError as exc:
@@ -332,5 +437,23 @@ def get_video_job(job_id: str) -> BitMindVideoJobStatus:
     raw = cast("str | bytes | None", get_redis().get(f"{_JOB_KEY_PREFIX}{job_id}"))
     if not raw:
         raise NotFound("Job")
-    data = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-    return BitMindVideoJobStatus.model_validate(json.loads(data))
+    data = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+    if isinstance(data, dict) and "job" in data:
+        status = BitMindVideoJobStatus.model_validate(data["job"])
+        owner = data.get("owner")
+    else:
+        status = BitMindVideoJobStatus.model_validate(data)
+        owner = None
+
+    if status.status in ("queued", "running") and isinstance(owner, str) and owner and not _is_owner_alive(job_id, owner):
+        log.warning("bitmind_video_job_abandoned", job_id=job_id, owner=owner)
+        recovered = BitMindVideoJobStatus(
+            job_id=status.job_id,
+            status="failed",
+            stage=None,
+            error=_ABANDONED_JOB_MESSAGE,
+            status_code=503,
+        )
+        _save_job_state(recovered, owner=None)
+        return recovered
+    return status

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import App from "../src/App";
 import { Analyser } from "../src/components/Analyser";
 import { ExternalResultCard } from "../src/components/ExternalResultCard";
-import type { ModelInfo } from "../src/api/client";
+import { analyzeBitMindVideo, type ModelInfo } from "../src/api/client";
 import type { ExternalAnalysisResult } from "../src/services/externalProvider";
 
 const MOCK_MODELS: ModelInfo[] = [
@@ -50,8 +50,14 @@ function installBrowserMocks(xhrResponder: (req: RecordedXhr) => { status: numbe
       return null;
     }
 
-    addEventListener() {}
-    removeEventListener() {}
+    listeners: Record<string, Array<() => void>> = {};
+
+    addEventListener(event: string, fn: () => void) {
+      this.listeners[event] = [...(this.listeners[event] ?? []), fn];
+    }
+    removeEventListener(event: string, fn: () => void) {
+      this.listeners[event] = (this.listeners[event] ?? []).filter((cb) => cb !== fn);
+    }
     abort() {}
 
     send(body: unknown) {
@@ -61,7 +67,10 @@ function installBrowserMocks(xhrResponder: (req: RecordedXhr) => { status: numbe
       const reply = xhrResponder(req);
       this.status = reply.status;
       this.response = reply.body;
-      queueMicrotask(() => this.onload?.());
+      queueMicrotask(() => {
+        this.onload?.();
+        for (const fn of this.listeners.loadend ?? []) fn();
+      });
     }
   }
 
@@ -298,5 +307,50 @@ describe("BitMind UI integration with multi-provider Analyser, History, and Exte
     // Trigger native fallback -> must hit /api/v1/analyze/video
     fireEvent.click(screen.getByRole("button", { name: "Run native backend analysis instead" }));
     await waitFor(() => expect(sentXhrs.some((x) => x.url.endsWith("/api/v1/analyze/video"))).toBe(true));
+  });
+
+  it("analyzeBitMindVideo cleans up abort listeners across multiple poll cycles", async () => {
+    let pollCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        pollCount += 1;
+        if (pollCount < 3) {
+          return new Response(
+            JSON.stringify({ job_id: "job-poll-cleanup", status: "running", stage: "analysing" }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            job_id: "job-poll-cleanup",
+            status: "done",
+            stage: null,
+            result: { isAI: false, confidence: 0.91 },
+          }),
+          { status: 200 }
+        );
+      })
+    );
+
+    installBrowserMocks((req) => {
+      if (req.url.endsWith("/api/v1/analyze/video/bitmind")) {
+        return { status: 202, body: { job_id: "job-poll-cleanup", status: "queued", stage: "queued" } };
+      }
+      return { status: 404, body: {} };
+    });
+
+    const controller = new AbortController();
+    const addSpy = vi.spyOn(controller.signal, "addEventListener");
+    const removeSpy = vi.spyOn(controller.signal, "removeEventListener");
+
+    const file = new File(["mp4data"], "poll.mp4", { type: "video/mp4" });
+    const result = await analyzeBitMindVideo(file, "bm_test_key", undefined, { signal: controller.signal }, 5);
+
+    expect(result).toEqual({ isAI: false, confidence: 0.91 });
+    const addedAbort = addSpy.mock.calls.filter(([ev]) => ev === "abort");
+    const removedAbort = removeSpy.mock.calls.filter(([ev]) => ev === "abort");
+    expect(addedAbort.length).toBe(4);
+    expect(removedAbort.length).toBe(4);
   });
 });

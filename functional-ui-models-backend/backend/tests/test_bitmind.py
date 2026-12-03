@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import time
 from pathlib import Path
@@ -445,3 +446,57 @@ def test_video_route_cleans_up_if_thread_submit_fails(monkeypatch):
     )
     assert r.status_code == 500
     assert os.listdir(settings.tmp_dir) == [] if os.path.exists(settings.tmp_dir) else True
+
+
+def test_video_job_recovers_when_owner_process_lease_is_missing(infra):
+    client = TestClient(app)
+    abandoned_id = "a" * 32
+    infra.set(
+        f"{bitmind._JOB_KEY_PREFIX}{abandoned_id}",
+        json.dumps(
+            {
+                "job": {
+                    "job_id": abandoned_id,
+                    "status": "running",
+                    "stage": "analysing",
+                    "result": None,
+                    "error": None,
+                    "status_code": None,
+                },
+                "owner": "dead-worker-1",
+            }
+        ),
+        ex=300,
+    )
+
+    resp = client.get(f"/api/v1/analyze/video/bitmind/jobs/{abandoned_id}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "failed"
+    assert body["status_code"] == 503
+    assert "restarted" in body["error"]
+
+    # Subsequent reads see the recovered terminal state persisted in Redis.
+    stored = json.loads(infra.get(f"{bitmind._JOB_KEY_PREFIX}{abandoned_id}"))
+    assert stored["job"]["status"] == "failed"
+    assert stored["owner"] is None
+
+
+def test_video_job_capacity_shared_across_instances_and_lease_cleanup(infra, tmp_path):
+    peer_key = f"{bitmind._PROC_KEY_PREFIX}peer-instance"
+    infra.set(peer_key, json.dumps({"active": bitmind._MAX_ACTIVE_VIDEO_JOBS}), ex=60)
+
+    with pytest.raises(bitmind.QueueFull):
+        bitmind.ensure_video_job_capacity()
+
+    tmp_video = tmp_path / "queued.mp4"
+    tmp_video.write_bytes(b"mp4bytes")
+    saved = SavedUpload(str(tmp_video), "video", "video/mp4", 8)
+    with pytest.raises(bitmind.QueueFull):
+        bitmind.start_video_job(saved, "bm_key")
+    assert not tmp_video.exists()
+
+    # Local process lease cleanup removes this instance's lease key cleanly.
+    infra.set(bitmind._lease_key(), json.dumps({"active": 1}), ex=30)
+    bitmind.clear_process_lease()
+    assert infra.get(bitmind._lease_key()) is None
