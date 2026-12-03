@@ -4,3 +4,5 @@ fakeredis>=2.23
 ruff>=0.6
 mypy>=1.10
 scikit-learn>=1.5   # benchmark metrics
+
+pytest-cov>=5.0

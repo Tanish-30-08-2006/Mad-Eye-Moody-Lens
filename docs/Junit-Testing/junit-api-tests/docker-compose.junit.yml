@@ -1,0 +1,57 @@
+# Compose overlay for JUnit API integration tests.
+# It is intentionally run with project name mml-junit to isolate volumes and
+# containers from the normal functional-ui-models-backend Compose project.
+# Usage from the repository root:
+# docker compose -p mml-junit -f functional-ui-models-backend/docker-compose.prod.yml \
+#   -f junit-api-tests/docker-compose.junit.yml up -d --build
+
+x-junit-env: &junit-env
+  MML_ENV: test
+  MML_DETECTOR_BACKEND: stub
+  MML_DEVICE: cpu
+  MML_JWT_SECRET: junit-test-secret-only-not-for-production-0123456789abcdef
+  MML_ALLOW_MOCK_OAUTH: "true"
+  MML_RATE_LIMIT_ENABLED: "false"
+  MML_DATABASE_URL: postgresql+psycopg://mml:mml@postgres:5432/mml
+  MML_REDIS_URL: redis://redis:6379/0
+  MML_STORAGE_BACKEND: local
+  MML_STORAGE_ROOT: /data/uploads
+  MML_TMP_DIR: /tmp/mml
+  MML_CLIENT_HASH_SECRET: junit-local-test-client-hash-secret-0123456789
+  MML_CORS_ORIGINS: "[]"
+  MML_MAX_QUEUE_DEPTH: "100"
+  MML_SYNC_TIMEOUT_S: "60"
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: mml
+    ports:
+      - "127.0.0.1:55432:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:56379:6379"
+
+  migrate:
+    environment: *junit-env
+
+  api:
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment: *junit-env
+
+  worker-fast:
+    environment:
+      <<: *junit-env
+      MML_WORKER_QUEUES: inference.fast
+
+  worker-video:
+    environment:
+      <<: *junit-env
+      MML_WORKER_QUEUES: inference.video,maintenance
+
+  beat:
+    environment:
+      <<: *junit-env
+      MML_WORKER_QUEUES: maintenance
