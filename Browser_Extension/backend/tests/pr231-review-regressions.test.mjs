@@ -301,3 +301,77 @@ test("tab playback AUDIO_DEEP_ANALYSIS_COMPLETE includes pcm_b64 for visuals and
   assert.equal(decoded.length, 4);
   assert.deepEqual(Array.from(decoded), Array.from(sampleInput));
 });
+
+test("local WebSocket deep_analysis_result preserves playbackAudio PCM and auto mode connects to local WS", async () => {
+  const amRaw = await readFile(new URL("../audio/audio-manager.js", import.meta.url), "utf8");
+  const amSrc = amRaw
+    .replace(/^import[\s\S]*?;\r?\n/gm, "")
+    .replace(/\bexport\s+(?=(?:async\s+)?function\b|const\b|let\b)/g, "");
+  const sentMessages = [];
+  const wsPayloads = [];
+  let wsUrls = [];
+  let engineMode = "moodylens";
+
+  class MockWebSocket {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    static CLOSED = 3;
+    static CLOSING = 2;
+    constructor(url) {
+      wsUrls.push(url);
+      this.readyState = 1;
+    }
+    send(data) {
+      wsPayloads.push(JSON.parse(data));
+    }
+  }
+
+  const amCtx = vm.createContext({
+    console: { info() {}, warn() {}, error() {}, log() {} },
+    WebSocket: MockWebSocket,
+    URL, Blob, TextDecoder, TextEncoder, Uint8Array, Float32Array, Int16Array, DataView, ArrayBuffer,
+    atob: s => Buffer.from(s, "base64").toString("binary"),
+    btoa: s => Buffer.from(s, "binary").toString("base64"),
+    setTimeout, clearTimeout,
+    AudioSession: { getActive: () => null },
+    AudioRiskEngine: {},
+    AudioStorage: { addDetection: async () => {}, updateSession: async () => {} },
+    pcmToWavBlob: () => new Blob([]),
+    base64ToFloat32Array: () => new Float32Array(512),
+    callZeroTrueAudioApi: async () => ({}),
+    isProfileSelection: () => false,
+    resolveCustomProfile: () => null,
+    MoodyLens: { getServerConfig: async () => ({}), serverIsUsable: async () => false },
+    chrome: {
+      storage: { local: { get: async () => ({ audioEngineMode: engineMode, zeroTrueApiKey: "", audioProfiles: [] }), set: async () => {} } },
+      runtime: { sendMessage: async msg => { sentMessages.push(msg); return {}; } },
+    },
+  });
+  vm.runInContext(amSrc, amCtx);
+
+  // In moodylens mode, connectWebSocket does not open local WS
+  await amCtx.connectWebSocket();
+  assert.equal(wsUrls.length, 0);
+
+  // In auto mode, connectWebSocket connects to local WS
+  engineMode = "auto";
+  await amCtx.connectWebSocket();
+  assert.deepEqual(wsUrls, ["ws://127.0.0.1:8765"]);
+
+  // Authenticate mock WS and trigger tab capture deep analysis via local WS path
+  vm.runInContext('_wsAuthOk = true;', amCtx);
+  const sampleInput = new Float32Array([0.1, -0.2, 0.3, -0.4]);
+  const pcmB64 = Buffer.from(sampleInput.buffer).toString("base64");
+  const pending = amCtx.triggerDeepAnalysis({ pcm_b64: pcmB64, sample_rate: 16000, duration_sec: 1, audioSource: "Tab capture", provider: "local" });
+  await tick();
+
+  const req = wsPayloads.find(p => p.type === "deep_analysis");
+  assert.ok(req && req.requestId);
+  amCtx.handleServerMessage({ type: "deep_analysis_result", requestId: req.requestId, overall_verdict: "human", incidents_count: 0 });
+  await pending;
+
+  const completeMsg = sentMessages.find(m => m.type === "AUDIO_DEEP_ANALYSIS_COMPLETE");
+  assert.ok(completeMsg);
+  assert.equal(completeMsg.pcm_b64, pcmB64);
+  assert.equal(completeMsg.sample_rate, 16000);
+});

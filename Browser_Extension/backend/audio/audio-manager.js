@@ -119,7 +119,7 @@ async function connectWebSocket() {
   }
 
   const { audioEngineMode = "auto" } = await chrome.storage.local.get("audioEngineMode");
-  if (audioEngineMode !== "local") {
+  if (audioEngineMode !== "auto" && audioEngineMode !== "local") {
     return;
   }
 
@@ -436,8 +436,8 @@ export async function stopMonitoring() {
 export async function getStatus(allowConnect = true) {
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = cfg.audioEngineMode || "auto";
-  // Proactively ensure WebSocket is connected only when using local model mode
-  if (allowConnect && mode === "local") {
+  // Proactively ensure WebSocket is connected to local model service when using auto or local mode
+  if (allowConnect && (mode === "auto" || mode === "local")) {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
     }
@@ -905,7 +905,7 @@ export async function triggerDeepAnalysis(params = 30) {
       reject(new Error("Deep forensic analysis timed out after 90 seconds."));
     }, 90000);
 
-    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource });
+    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource, playbackAudio });
   });
 
   _ws.send(JSON.stringify({
@@ -945,11 +945,13 @@ async function handleDeepAnalysisResult(msg, historySource = {}, playbackAudio =
   // Store last report in storage for sidepanel forensic review
   chrome.storage.local.set({ lastAudioForensicReport: msg }).catch(() => {});
 
+  const audioPayload = playbackAudio || pending?.playbackAudio || null;
+
   // Broadcast to open popup or sidepanel
   chrome.runtime.sendMessage({
     type:   "AUDIO_DEEP_ANALYSIS_COMPLETE",
     report: msg,
-    ...(playbackAudio ? { pcm_b64: playbackAudio.pcm_b64, sample_rate: playbackAudio.sample_rate } : {}),
+    ...(audioPayload ? { pcm_b64: audioPayload.pcm_b64, sample_rate: audioPayload.sample_rate } : {}),
   }).catch(() => {});
 
   // If synthetic speech incidents were found, record incident in session
