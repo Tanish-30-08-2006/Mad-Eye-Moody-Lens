@@ -138,7 +138,7 @@ def test_rbac_gatekeeping(client: TestClient):
 
 
 def test_user_registration(client: TestClient):
-    """Users can register with custom email and role."""
+    """Public self-registration grants public tier; journalist self-registration creates a pending request."""
     reg_res = client.post(
         "/api/v1/auth/register",
         json={
@@ -151,8 +151,11 @@ def test_user_registration(client: TestClient):
     assert reg_res.status_code == 201
     data = reg_res.json()
     assert data["user"]["email"] == "new-reporter@bbc.co.uk"
-    assert data["user"]["role"] == "journalist"
-    assert data["user"]["subscription_tier"] == "journalist_pro"
+    # Self-registered journalist stays at public effective permissions until approved
+    assert data["user"]["role"] == "public"
+    assert data["user"]["role_status"] == "pending_approval"
+    assert data["user"]["requested_role"] == "journalist"
+    assert data["user"]["subscription_tier"] == "community"
     assert data["user"]["org_name"] == "BBC Verify"
 
     # Verify duplicate registration is rejected
@@ -167,15 +170,15 @@ def test_user_registration(client: TestClient):
     assert dup_res.status_code == 400
 
 
-def test_oauth_providers_and_callback(client: TestClient):
-    """OAuth provider catalog and mock authorization code exchange."""
+def test_oauth_providers_and_mock_callback(client: TestClient):
+    """[MOCK] OAuth provider catalog and non-production mock authorization code exchange."""
     prov_res = client.get("/api/v1/auth/oauth/providers")
     assert prov_res.status_code == 200
     providers = prov_res.json()
     assert any(p["provider_id"] == "google" for p in providers)
     assert any(p["provider_id"] == "govid" for p in providers)
 
-    # Test OAuth callback for GovID
+    # Test mock OAuth callback for GovID (test env only)
     cb_res = client.post(
         "/api/v1/auth/oauth/callback",
         json={"provider": "govid", "code": "gov-auth-code-12345"},
@@ -239,12 +242,12 @@ def test_sovereign_government_domain_validator():
         assert is_valid_government_email(email) is False, f"Expected {email} to be rejected as non-government email."
 
 
-def test_google_oauth_sovereign_clearance_enforcement(client: TestClient):
+def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
     """
-    Test Google OAuth 2.0 exchange with Sovereign Clearance:
-    1. Negative: Government role selected with personal/unauthorized email -> 403 Forbidden.
-    2. Positive: Government role selected with .gov.in email -> 200 OK + sovereign_govtech tier.
-    3. Enterprise role -> 200 OK + enterprise_suite tier.
+    [MOCK] Test Google OAuth 2.0 exchange with Sovereign Clearance (mock codes in test env only):
+    1. Negative: Government role selected with personal/unauthorized email -> 403 Forbidden (generic message).
+    2. Positive: Government role selected with pre-provisioned .gov.in email -> 200 OK + sovereign_govtech tier.
+    3. Enterprise role (pre-seeded/provisioned) -> 200 OK + enterprise_suite tier.
     4. Default fallback (no role or 'general') -> 200 OK + public role (community tier).
     """
     # 1. Negative clearance test
@@ -257,9 +260,11 @@ def test_google_oauth_sovereign_clearance_enforcement(client: TestClient):
         },
     )
     assert neg_res.status_code == 403
-    assert "Government Authority Clearance Denied" in neg_res.json()["error"]
+    assert "not authorized for Government Official access" in neg_res.json()["error"]
+    # Must not reveal internal domain suffix rules
+    assert ".gov.in" not in neg_res.json()["error"]
 
-    # 2. Positive clearance test
+    # 2. Positive clearance test (pre-seeded dev/test cert-in officer)
     pos_res = client.post(
         "/api/v1/auth/oauth/google",
         json={
@@ -274,7 +279,7 @@ def test_google_oauth_sovereign_clearance_enforcement(client: TestClient):
     assert pos_data["user"]["subscription_tier"] == "sovereign_govtech"
     assert "gov:manage_cases" in pos_data["user"]["permissions"]
 
-    # 3. Enterprise Moderator test
+    # 3. Enterprise Moderator test (pre-seeded dev/test enterprise account)
     ent_res = client.post(
         "/api/v1/auth/oauth/google",
         json={

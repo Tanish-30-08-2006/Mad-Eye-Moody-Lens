@@ -297,6 +297,8 @@ class Settings(BaseSettings):
     jwt_secret: str | None = None
     jwt_algorithm: str = "HS256"
     allow_mock_oauth: bool = False
+    google_allowed_redirect_uris: list[str] = Field(default_factory=list)
+    govt_allowed_domains: list[str] = Field(default_factory=list)
 
     # ---------------------------------------------------------- infrastructure
     database_url: str = "postgresql+psycopg://mml:mml@postgres:5432/mml"

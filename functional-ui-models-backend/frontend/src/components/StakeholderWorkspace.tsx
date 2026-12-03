@@ -13,12 +13,20 @@ export function StakeholderWorkspace({ user, onOpenModal, onLogout }: Stakeholde
   const [warningSent, setWarningSent] = useState(false);
   const [caseDocketed, setCaseDocketed] = useState(false);
 
-  if (!user || user.is_anonymous || user.role === "public") {
+  const isPendingJournalist =
+    !user.is_anonymous &&
+    user.role === "public" &&
+    user.role_status === "pending_approval" &&
+    user.requested_role === "journalist";
+
+  if (!user || user.is_anonymous || (user.role === "public" && !isPendingJournalist)) {
     return null;
   }
 
   const roleLabels: Record<string, { title: string; badge: string }> = {
-    public: { title: "Guest", badge: "Public" },
+    public: isPendingJournalist
+      ? { title: "Journalist Verification Pending", badge: "Pending Approval · Community Tier" }
+      : { title: "Guest", badge: "Public" },
     journalist: { title: "Journalist", badge: "Journalist Pro" },
     enterprise_admin: { title: "Social Media Platform", badge: "Enterprise Suite" },
     govt_officer: { title: "Government Official", badge: "Sovereign GovTech" },
@@ -139,6 +147,15 @@ export function StakeholderWorkspace({ user, onOpenModal, onLogout }: Stakeholde
                 and Duplicate Detector below.
               </p>
             </Disclosure>
+          </div>
+        )}
+
+        {isPendingJournalist && (
+          <div className="stakeholder-feature-panel">
+            <div className="mml-alert mml-alert--warning" role="status">
+              <strong>Journalist verification pending:</strong> Your account is signed in with{" "}
+              <strong>Public Community</strong> permissions until an administrator approves Journalist Pro access.
+            </div>
           </div>
         )}
       </div>

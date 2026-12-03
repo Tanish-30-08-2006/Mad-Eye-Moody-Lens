@@ -107,7 +107,9 @@ ROLE_PERMISSIONS: dict[UserRole, set[str]] = {
 # -----------------------------------------------------------------------------
 
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
+JWT_ISSUER = "mad-eye-moody-lens"
+JWT_AUDIENCE = "mml-api"
+ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 # Known default/compromised keys that must never be accepted in production
@@ -196,6 +198,8 @@ class UserContext(BaseModel):
     user_id: str | None = None
     email: str
     role: UserRole
+    role_status: str = "active"
+    requested_role: UserRole | None = None
     org_name: str | None = None
     subscription_tier: SubscriptionTier
     permissions: list[str] = Field(default_factory=list)
@@ -211,10 +215,22 @@ class UserRecord(BaseModel):
     password_hash: str
     password_salt: str = ""
     role: UserRole
+    role_status: str = "active"
+    requested_role: UserRole | None = None
     org_name: str | None = None
     subscription_tier: SubscriptionTier = SubscriptionTier.COMMUNITY
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     is_active: bool = True
+    token_version: int = 1
+
+
+def effective_user_role(user: UserRecord) -> UserRole:
+    """Returns effective authorized role (pending/unapproved privileged roles stay PUBLIC)."""
+    if not user.is_active:
+        return UserRole.PUBLIC
+    if user.role != UserRole.PUBLIC and user.role_status != "active":
+        return UserRole.PUBLIC
+    return user.role
 
 
 # Pre-seeded test accounts initialized ONLY for development and automated testing
@@ -251,40 +267,71 @@ def _init_dev_preseeded_users() -> None:
 _init_dev_preseeded_users()
 
 
-def get_user_record(email: str) -> UserRecord | None:
-    """Retrieves user record from PostgreSQL database, falling back to dev registry if in non-production."""
+def _record_from_db_user(db_user: Any) -> UserRecord:
+    try:
+        role = UserRole(db_user.role)
+    except ValueError:
+        role = UserRole.PUBLIC
+    role_status = getattr(db_user, "role_status", None) or "active"
+    raw_req = getattr(db_user, "requested_role", None)
+    requested_role: UserRole | None = None
+    if raw_req:
+        try:
+            requested_role = UserRole(raw_req)
+        except ValueError:
+            requested_role = None
+    if role != UserRole.PUBLIC and role_status != "active":
+        role = UserRole.PUBLIC
+        tier = SubscriptionTier.COMMUNITY
+    else:
+        try:
+            tier = SubscriptionTier(db_user.subscription_tier)
+        except ValueError:
+            tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
+
+    return UserRecord(
+        user_id=str(db_user.id),
+        email=db_user.email,
+        password_hash=db_user.password_hash,
+        password_salt=db_user.password_salt,
+        role=role,
+        role_status=role_status,
+        requested_role=requested_role,
+        org_name=db_user.org_name,
+        subscription_tier=tier,
+        created_at=db_user.created_at,
+        is_active=db_user.is_active,
+        token_version=int(getattr(db_user, "token_version", 1) or 1),
+    )
+
+
+def get_user_record(email: str, *, raise_on_db_error: bool = False) -> UserRecord | None:
+    """Retrieves user record from database, failing closed when raise_on_db_error=True."""
     clean = email.strip().lower()
     try:
         from app.services.users import get_user_by_email
+
         db_user = get_user_by_email(clean)
         if db_user is not None:
-            try:
-                role = UserRole(db_user.role)
-            except ValueError:
-                role = UserRole.PUBLIC
-            try:
-                tier = SubscriptionTier(db_user.subscription_tier)
-            except ValueError:
-                tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
-
-            return UserRecord(
-                user_id=str(db_user.id),
-                email=db_user.email,
-                password_hash=db_user.password_hash,
-                password_salt=db_user.password_salt,
-                role=role,
-                org_name=db_user.org_name,
-                subscription_tier=tier,
-                created_at=db_user.created_at,
-                is_active=db_user.is_active,
-            )
+            return _record_from_db_user(db_user)
     except Exception as exc:
-        log.debug("Database user lookup error: %s", exc)
+        log.error("Database user lookup failed: %s", type(exc).__name__)
+        if raise_on_db_error or settings.is_production:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable: unable to verify account state.",
+            ) from exc
+        return None
 
     if not settings.is_production:
         return USER_REGISTRY.get(clean)
 
     return None
+
+
+def get_user_record_strict(email: str) -> UserRecord | None:
+    """Strict user lookup that fails closed with HTTP 503 if the database cannot be reached."""
+    return get_user_record(email, raise_on_db_error=True)
 
 
 # -----------------------------------------------------------------------------
@@ -295,7 +342,14 @@ def revoke_token(token: str) -> None:
     """Blacklists a JWT until its natural expiration time via Redis."""
     secret = get_jwt_secret()
     try:
-        payload = jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "jti"]},
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -355,20 +409,24 @@ def create_access_token(
     user: UserRecord,
     expires_delta: timedelta | None = None,
 ) -> str:
-    """Issues a cryptographically signed access token containing role claims and unique jti."""
+    """Issues a short-lived signed access token bound to current user identity and token_version."""
     now = datetime.now(UTC)
     expire = now + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
-    role_perms = sorted(list(ROLE_PERMISSIONS.get(user.role, set())))
-    tier = ROLE_TIER_MAPPING.get(user.role, SubscriptionTier.COMMUNITY)
+    role = effective_user_role(user)
+    role_perms = sorted(list(ROLE_PERMISSIONS.get(role, set())))
+    tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
     token_jti = str(uuid.uuid4())
 
     payload = {
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "sub": user.email,
         "user_id": user.user_id,
-        "role": user.role.value,
+        "role": role.value,
         "org_name": user.org_name,
         "tier": tier.value,
         "permissions": role_perms,
+        "tv": int(getattr(user, "token_version", 1) or 1),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
         "jti": token_jti,
@@ -381,14 +439,17 @@ def create_refresh_token(
     user: UserRecord,
     expires_delta: timedelta | None = None,
 ) -> str:
-    """Issues a cryptographically signed refresh token with unique jti."""
+    """Issues a cryptographically signed refresh token with unique jti and token_version."""
     now = datetime.now(UTC)
     expire = now + (expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
     token_jti = str(uuid.uuid4())
 
     payload = {
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "sub": user.email,
         "user_id": user.user_id,
+        "tv": int(getattr(user, "token_version", 1) or 1),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
         "jti": token_jti,
@@ -398,10 +459,17 @@ def create_refresh_token(
 
 
 def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
-    """Decodes and validates JWT signature, expiration, algorithm, and revocation status."""
+    """Decodes and validates JWT signature, issuer, audience, expiration, required claims, and revocation."""
     try:
         secret = get_jwt_secret()
-        payload = jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "jti", "type", "tv"]},
+        )
 
         if payload.get("type") != expected_type:
             raise HTTPException(
@@ -417,6 +485,8 @@ def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
             )
 
         return payload
+    except HTTPException:
+        raise
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -439,12 +509,14 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> UserContext:
-    """Core RBAC Dependency with Zero-Login Anonymous Fallback."""
+    """Core RBAC Dependency with Zero-Login Anonymous Fallback and Live DB Re-validation."""
     if credentials is None or not credentials.credentials:
         return UserContext(
             user_id=None,
             email="anonymous@public.net",
             role=UserRole.PUBLIC,
+            role_status="active",
+            requested_role=None,
             org_name="Public Community",
             subscription_tier=SubscriptionTier.COMMUNITY,
             permissions=sorted(list(ROLE_PERMISSIONS[UserRole.PUBLIC])),
@@ -452,23 +524,42 @@ def get_optional_user(
         )
 
     payload = decode_token(credentials.credentials, expected_type="access")
-    try:
-        role = UserRole(payload.get("role", "public"))
-    except ValueError:
-        role = UserRole.PUBLIC
+    email = payload.get("sub")
+    if not isinstance(email, str) or not email.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token: missing subject.",
+        )
 
-    try:
-        tier = SubscriptionTier(payload.get("tier", "community"))
-    except ValueError:
-        tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
+    user_record = get_user_record_strict(email)
+    if user_record is None or not user_record.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session is invalid: account does not exist or has been deactivated.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token_tv = payload.get("tv")
+    if not isinstance(token_tv, int) or isinstance(token_tv, bool) or token_tv != user_record.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session invalidated due to account security or role changes. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    role = effective_user_role(user_record)
+    tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
+    perms = sorted(list(ROLE_PERMISSIONS.get(role, set())))
 
     return UserContext(
-        user_id=payload.get("user_id"),
-        email=payload.get("sub", "unknown@user"),
+        user_id=user_record.user_id,
+        email=user_record.email,
         role=role,
-        org_name=payload.get("org_name"),
+        role_status=user_record.role_status,
+        requested_role=user_record.requested_role,
+        org_name=user_record.org_name,
         subscription_tier=tier,
-        permissions=payload.get("permissions") or sorted(list(ROLE_PERMISSIONS.get(role, set()))),
+        permissions=perms,
         is_anonymous=False,
     )
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { DemoAccountInfo, UserProfile, UserRoleType } from "../api/auth";
+import { prepareOAuthAttempt } from "../utils/oauthState";
 import {
   ArrowLeftIcon,
   CloseIcon,
@@ -17,14 +18,14 @@ interface StakeholderModalProps {
   onClose: () => void;
   currentUser: UserProfile;
   demoAccounts: DemoAccountInfo[];
+  googleClientId?: string | null;
+  googleOAuthEnabled?: boolean;
+  authError?: string | null;
+  onClearAuthError?: () => void;
   onSwitchDemoRole: (role: UserRoleType) => Promise<void>;
   onLogin: (email: string, password: string) => Promise<unknown>;
   onLogout: () => void;
 }
-
-const GOOGLE_CLIENT_ID =
-  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  "600597859950-15ag9l82s80irnr4e340mbo29tfb6gcr.apps.googleusercontent.com";
 
 interface AuthorityMeta {
   role: UserRoleType;
@@ -90,6 +91,10 @@ export function StakeholderModal({
   onClose,
   currentUser,
   demoAccounts,
+  googleClientId,
+  googleOAuthEnabled = true,
+  authError,
+  onClearAuthError,
   onSwitchDemoRole,
   onLogin,
   onLogout,
@@ -125,6 +130,7 @@ export function StakeholderModal({
 
   const handleClose = () => {
     setErrorMsg(null);
+    onClearAuthError?.();
     onClose();
     returnFocusRef.current?.focus();
   };
@@ -137,28 +143,42 @@ export function StakeholderModal({
     }
     setSelectedRole(role);
     setErrorMsg(null);
+    onClearAuthError?.();
   };
 
-  const handleGoogleSignIn = () => {
+  const resolvedGoogleClientId = (googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
+
+  const handleGoogleSignIn = async () => {
     setBusy(true);
     setErrorMsg(null);
-    const roleToUse = selectedRole || "public";
-    sessionStorage.setItem("mml_selected_authority", roleToUse);
+    onClearAuthError?.();
+    try {
+      if (!googleOAuthEnabled || !resolvedGoogleClientId) {
+        setErrorMsg(
+          "Google Sign-In is not configured on this deployment. Ask an administrator to configure Google OAuth credentials."
+        );
+        return;
+      }
+      const roleToUse = selectedRole || "public";
+      const redirectUri = `${window.location.origin}/oauth/callback`;
+      const attempt = await prepareOAuthAttempt(roleToUse, sessionStorage);
 
-    const redirectUri = `${window.location.origin}/oauth/callback`;
-    const state = `${Math.random().toString(36).substring(2)}:::${roleToUse}`;
-    sessionStorage.setItem("mml_oauth_state", state);
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", resolvedGoogleClientId);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "openid email profile");
+      authUrl.searchParams.set("prompt", "select_account");
+      authUrl.searchParams.set("state", attempt.state);
+      authUrl.searchParams.set("code_challenge", attempt.codeChallenge);
+      authUrl.searchParams.set("code_challenge_method", "S256");
 
-    const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-    authUrl.searchParams.set("client_id", GOOGLE_CLIENT_ID);
-    authUrl.searchParams.set("redirect_uri", redirectUri);
-    authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("scope", "openid email profile");
-    authUrl.searchParams.set("prompt", "select_account");
-    authUrl.searchParams.set("access_type", "offline");
-    authUrl.searchParams.set("state", state);
-
-    window.location.href = authUrl.toString();
+      window.location.href = authUrl.toString();
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "Unable to initiate Google sign-in.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleQuickDemoSwitch = async (role: UserRoleType) => {
@@ -225,9 +245,9 @@ export function StakeholderModal({
         </header>
 
         <div className="modal-card__body">
-          {errorMsg && (
+          {(errorMsg || authError) && (
             <div className="mml-alert mml-alert--error" role="alert">
-              {errorMsg}
+              {errorMsg || authError}
             </div>
           )}
 
@@ -350,10 +370,8 @@ export function StakeholderModal({
                   <div className="mml-alert mml-alert--warning" style={{ textAlign: "left", maxWidth: "56ch", display: "flex", gap: 10 }}>
                     <LockIcon width={16} height={16} />
                     <span>
-                      <strong>Government domain required:</strong> Official addresses such as{" "}
-                      <span className="mono">.gov.in</span>, <span className="mono">.nic.in</span>,{" "}
-                      <span className="mono">.gov</span>, <span className="mono">.mil</span>, or{" "}
-                      <span className="mono">.gov.uk</span> are verified before clearance.
+                      <strong>Institutional clearance required:</strong> Requires both an eligible official government
+                      email domain and an explicit server-side authorization record.
                     </span>
                   </div>
                 )}

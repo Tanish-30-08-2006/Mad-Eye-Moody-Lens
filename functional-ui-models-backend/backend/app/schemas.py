@@ -426,12 +426,15 @@ class DuplicateCompareResponse(BaseModel):
 # ------------------------------------------------ multi-stakeholder auth & RBAC
 UserRoleType = Literal["public", "journalist", "enterprise_admin", "govt_officer"]
 SubscriptionTierType = Literal["community", "journalist_pro", "enterprise_suite", "sovereign_govtech"]
+RoleStatusType = Literal["active", "pending_approval", "rejected"]
 
 
 class UserProfile(BaseModel):
     user_id: str | None = None
     email: str
     role: UserRoleType
+    role_status: RoleStatusType = "active"
+    requested_role: UserRoleType | None = None
     org_name: str | None = None
     subscription_tier: SubscriptionTierType
     permissions: list[str] = []
@@ -462,6 +465,10 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+
 class DemoAccountInfo(BaseModel):
     stakeholder_name: str
     role: UserRoleType
@@ -477,6 +484,7 @@ class OAuthProviderInfo(BaseModel):
     name: str
     auth_url: str
     enabled: bool = True
+    client_id: str | None = None
 
 
 class OAuthCallbackRequest(BaseModel):
@@ -484,9 +492,28 @@ class OAuthCallbackRequest(BaseModel):
     code: str
     role: UserRoleType | None = None
     redirect_uri: str | None = None
+    code_verifier: str | None = None
 
 
 class GoogleOAuthRequest(BaseModel):
     code: str
     redirect_uri: str
     role: str = "public"
+    code_verifier: str | None = None
+
+
+class AdminApproveJournalistRequest(BaseModel):
+    email: str
+    approved: bool = True
+    org_name: str | None = None
+
+
+class AdminRoleAssignRequest(BaseModel):
+    email: str
+    role: UserRoleType
+    org_name: str | None = None
+
+
+class AdminUserStatusRequest(BaseModel):
+    email: str
+    is_active: bool

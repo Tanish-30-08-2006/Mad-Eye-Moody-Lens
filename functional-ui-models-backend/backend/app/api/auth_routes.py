@@ -6,19 +6,19 @@ from __future__ import annotations
 import os
 import re
 import secrets
-import uuid
 from datetime import datetime, timezone
 from typing import Any
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.core.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     ROLE_PERMISSIONS,
     ROLE_TIER_MAPPING,
+    USER_REGISTRY,
     SubscriptionTier,
     UserContext,
     UserRecord,
@@ -27,8 +27,9 @@ from app.core.auth import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    effective_user_role,
     get_optional_user,
-    get_user_record,
+    get_user_record_strict,
     hash_password,
     require_role,
     revoke_token,
@@ -37,35 +38,113 @@ from app.core.auth import (
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.schemas import (
+    AdminApproveJournalistRequest,
+    AdminRoleAssignRequest,
+    AdminUserStatusRequest,
     DemoAccountInfo,
     ErrorBody,
     GoogleOAuthRequest,
     LoginRequest,
+    LogoutRequest,
     OAuthCallbackRequest,
     OAuthProviderInfo,
     RefreshTokenRequest,
     RegisterRequest,
+    RoleStatusType,
     TokenResponse,
     UserProfile,
+    UserRoleType,
 )
 from app.services.users import (
     create_user,
+    get_role_provisioning,
+    get_user_by_email,
+    set_user_active_status,
+    set_user_requested_role,
     update_user_role,
+    upsert_role_provisioning,
 )
 
 UTC = timezone.utc
 log = get_logger(__name__)
 
-GOOGLE_CLIENT_ID = os.environ.get(
-    "GOOGLE_CLIENT_ID",
-    "600597859950-15ag9l82s80irnr4e340mbo29tfb6gcr.apps.googleusercontent.com",
-)
-GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+DEFAULT_PRODUCTION_CALLBACK_URI = "https://mad-eye-moody-lens.vercel.app/oauth/callback"
 
 auth_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 _google_jwks_client: jwt.PyJWKClient | None = None
+
+
+def get_google_client_id() -> str:
+    """Reads GOOGLE_CLIENT_ID from backend environment without a hardcoded production fallback."""
+    return os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+
+
+def get_google_client_secret() -> str:
+    """Reads GOOGLE_CLIENT_SECRET exclusively on the backend."""
+    return os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+
+
+def is_google_oauth_configured() -> bool:
+    """True when both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are non-empty."""
+    return bool(get_google_client_id() and get_google_client_secret())
+
+
+def require_google_oauth_config() -> tuple[str, str]:
+    """Returns configured (client_id, client_secret) or fails closed with HTTP 503."""
+    client_id = get_google_client_id()
+    client_secret = get_google_client_secret()
+    if not client_id or not client_secret:
+        log.error(
+            "google_oauth_misconfigured",
+            has_client_id=bool(client_id),
+            has_client_secret=bool(client_secret),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google sign-in is not configured on the server. Please contact the administrator.",
+        )
+    return client_id, client_secret
+
+
+def get_allowed_google_redirect_uris() -> set[str]:
+    """Returns exact allowed OAuth redirect URIs configured for this environment."""
+    allowed: set[str] = set()
+    env_uris = os.environ.get("GOOGLE_ALLOWED_REDIRECT_URIS", "").strip()
+    if env_uris:
+        for item in env_uris.split(","):
+            if item.strip():
+                allowed.add(item.strip())
+    for item in settings.google_allowed_redirect_uris:
+        if item.strip():
+            allowed.add(item.strip())
+
+    for origin in settings.cors_origins:
+        if origin.strip():
+            allowed.add(f"{origin.strip().rstrip('/')}/oauth/callback")
+
+    allowed.add(DEFAULT_PRODUCTION_CALLBACK_URI)
+    if not settings.is_production:
+        allowed.update(
+            {
+                "http://localhost:5173/oauth/callback",
+                "http://127.0.0.1:5173/oauth/callback",
+                "http://localhost:3000/oauth/callback",
+            }
+        )
+    return allowed
+
+
+def _validate_google_redirect_uri(redirect_uri: str) -> str:
+    clean = (redirect_uri or "").strip()
+    if not clean or clean not in get_allowed_google_redirect_uris():
+        log.warning("google_oauth_invalid_redirect_uri")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google OAuth redirect URI is not authorized for this application.",
+        )
+    return clean
 
 
 def get_google_jwks_client() -> jwt.PyJWKClient:
@@ -110,6 +189,12 @@ def verify_google_id_token(
             issuer=["accounts.google.com", "https://accounts.google.com"],
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
+    except jwt.PyJWKClientConnectionError as exc:
+        log.error("google_jwks_fetch_failed", error_type=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to reach Google Identity certificates (www.googleapis.com). Please try again shortly.",
+        ) from exc
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -128,10 +213,16 @@ def verify_google_id_token(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Google ID token signature or claim verification failed: {exc}",
+            detail="Google ID token signature or claim verification failed.",
         ) from exc
 
-    if not payload.get("email_verified"):
+    if not payload.get("email") or not isinstance(payload.get("email"), str):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google ID token did not include a valid email address.",
+        )
+
+    if payload.get("email_verified") is not True:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Google account email address is not verified by Google.",
@@ -143,8 +234,14 @@ def verify_google_id_token(
 def _build_token_response(user_record: UserRecord) -> TokenResponse:
     access_token = create_access_token(user_record)
     refresh_token = create_refresh_token(user_record)
-    tier = ROLE_TIER_MAPPING.get(user_record.role, SubscriptionTier.COMMUNITY)
-    perms = sorted(list(ROLE_PERMISSIONS.get(user_record.role, set())))
+    role = effective_user_role(user_record)
+    tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
+    perms = sorted(list(ROLE_PERMISSIONS.get(role, set())))
+    raw_status = user_record.role_status if user_record.role_status in ("active", "pending_approval", "rejected") else "active"
+    role_status: RoleStatusType = raw_status  # type: ignore[assignment]
+    req_role: UserRoleType | None = (
+        user_record.requested_role.value if user_record.requested_role else None  # type: ignore[assignment]
+    )
 
     return TokenResponse(
         access_token=access_token,
@@ -154,9 +251,11 @@ def _build_token_response(user_record: UserRecord) -> TokenResponse:
         user=UserProfile(
             user_id=user_record.user_id,
             email=user_record.email,
-            role=user_record.role.value,
+            role=role.value,  # type: ignore[arg-type]
+            role_status=role_status,
+            requested_role=req_role,
             org_name=user_record.org_name,
-            subscription_tier=tier.value,
+            subscription_tier=tier.value,  # type: ignore[arg-type]
             permissions=perms,
             is_anonymous=False,
         ),
@@ -172,7 +271,7 @@ def _build_token_response(user_record: UserRecord) -> TokenResponse:
 def login(creds: LoginRequest) -> TokenResponse:
     """Authenticates a user and returns signed JWT access and refresh tokens."""
     email_clean = creds.email.strip().lower()
-    user_record = get_user_record(email_clean)
+    user_record = get_user_record_strict(email_clean)
 
     if not user_record or not verify_password(
         creds.password,
@@ -201,38 +300,29 @@ def login(creds: LoginRequest) -> TokenResponse:
     summary="Register a new stakeholder account",
 )
 def register(req: RegisterRequest) -> TokenResponse:
-    """Creates a new user with verified role permissions.
+    """Creates a new public account (or public account with pending journalist request).
 
-    Security Enforcement (Requirement 1):
-    - Client-supplied roles for privileged tiers (GOVT_OFFICER, ENTERPRISE_ADMIN) are strictly rejected with 403.
-    - Public self-registration is allowed only for PUBLIC and JOURNALIST tiers.
+    Security Enforcement:
+    - Client-supplied roles for privileged tiers (GOVT_OFFICER, ENTERPRISE_ADMIN) are rejected with 403.
+    - Self-service 'journalist' requests remain at effective role 'public' with role_status='pending_approval'
+      until explicitly approved through an authorized administrative workflow.
     """
     email_clean = req.email.strip().lower()
 
-    # Reject unauthorized privileged role self-assignment
     raw_role = (req.role or "public").strip().lower()
-    if raw_role in ("govt_officer", "enterprise_admin", "admin", "administrator"):
-        log.warning(
-            "Privilege Escalation Attempt Blocked: caller attempted to register privileged role '%s' for '%s'",
-            raw_role,
-            email_clean,
-        )
+    if raw_role in ("govt_officer", "government", "enterprise_admin", "enterprise", "admin", "administrator"):
+        log.warning("register_privileged_role_rejected", email=email_clean)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Self-registration is restricted to Public and Journalist accounts. "
-                "Privileged accounts (Enterprise Administrator, Government Official) must be provisioned "
-                "through an authorized administrative workflow."
-            ),
+            detail="Privileged roles cannot be self-registered and require an authorized provisioning workflow.",
         )
 
-    if raw_role == "journalist":
-        role = UserRole.JOURNALIST
-    else:
-        role = UserRole.PUBLIC
+    requested_role: str | None = "journalist" if raw_role == "journalist" else None
+    role_status = "pending_approval" if requested_role == "journalist" else "active"
+    role = UserRole.PUBLIC
+    tier = SubscriptionTier.COMMUNITY
 
-    # Check for existing account
-    existing = get_user_record(email_clean)
+    existing = get_user_record_strict(email_clean)
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -240,8 +330,7 @@ def register(req: RegisterRequest) -> TokenResponse:
         )
 
     password_hash, password_salt = hash_password(req.password)
-    tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
-    org_name = req.org_name or ("Independent" if role == UserRole.JOURNALIST else None)
+    org_name = req.org_name or ("Independent (Pending Verification)" if requested_role == "journalist" else None)
 
     try:
         db_user = create_user(
@@ -252,6 +341,8 @@ def register(req: RegisterRequest) -> TokenResponse:
             org_name=org_name,
             subscription_tier=tier.value,
             is_active=True,
+            role_status=role_status,
+            requested_role=requested_role,
         )
         user_record = UserRecord(
             user_id=str(db_user.id),
@@ -259,16 +350,19 @@ def register(req: RegisterRequest) -> TokenResponse:
             password_hash=password_hash,
             password_salt=password_salt,
             role=role,
+            role_status=role_status,
+            requested_role=UserRole.JOURNALIST if requested_role == "journalist" else None,
             org_name=org_name,
             subscription_tier=tier,
             created_at=db_user.created_at,
             is_active=True,
+            token_version=db_user.token_version,
         )
     except Exception as exc:
-        log.error("Database user creation failed: %s", exc)
+        log.error("Database user creation failed: %s", type(exc).__name__)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Registration failed: account with email '{email_clean}' could not be created.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Registration failed: account storage unavailable.",
         ) from exc
 
     return _build_token_response(user_record)
@@ -281,12 +375,19 @@ def register(req: RegisterRequest) -> TokenResponse:
 )
 def get_me(user: UserContext = Depends(get_optional_user)) -> UserProfile:
     """Returns profile and active capabilities of the caller."""
+    raw_status = user.role_status if user.role_status in ("active", "pending_approval", "rejected") else "active"
+    role_status: RoleStatusType = raw_status  # type: ignore[assignment]
+    req_role: UserRoleType | None = (
+        user.requested_role.value if user.requested_role else None  # type: ignore[assignment]
+    )
     return UserProfile(
         user_id=user.user_id,
         email=user.email,
-        role=user.role.value,
+        role=user.role.value,  # type: ignore[arg-type]
+        role_status=role_status,
+        requested_role=req_role,
         org_name=user.org_name,
-        subscription_tier=user.subscription_tier.value,
+        subscription_tier=user.subscription_tier.value,  # type: ignore[arg-type]
         permissions=user.permissions,
         is_anonymous=user.is_anonymous,
     )
@@ -299,7 +400,7 @@ def get_me(user: UserContext = Depends(get_optional_user)) -> UserProfile:
     summary="Refresh an expired access token using refresh token",
 )
 def refresh_token_endpoint(req: RefreshTokenRequest) -> TokenResponse:
-    """Rotates tokens given a valid refresh token."""
+    """Rotates tokens given a valid refresh token, re-validating live DB role and token_version."""
     payload = decode_token(req.refresh_token, expected_type="refresh")
     email = payload.get("sub")
     if not isinstance(email, str) or not email:
@@ -308,13 +409,21 @@ def refresh_token_endpoint(req: RefreshTokenRequest) -> TokenResponse:
             detail="Invalid refresh token payload: missing subject identifier.",
         )
 
-    user_record = get_user_record(email)
+    user_record = get_user_record_strict(email)
     if not user_record or not user_record.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session user no longer exists or is deactivated.",
         )
 
+    token_tv = payload.get("tv")
+    if not isinstance(token_tv, int) or isinstance(token_tv, bool) or token_tv != user_record.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session invalidated due to account security or role changes. Please sign in again.",
+        )
+
+    revoke_token(req.refresh_token)
     return _build_token_response(user_record)
 
 
@@ -324,11 +433,26 @@ def refresh_token_endpoint(req: RefreshTokenRequest) -> TokenResponse:
     summary="Invalidate active user session",
 )
 def logout(
+    req: LogoutRequest | None = Body(default=None),
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> dict[str, Any]:
-    """Logs out user and invalidates session token via Redis revocation blacklist."""
+    """Logs out user and invalidates access/refresh tokens via Redis revocation blacklist."""
+    revoked_any = False
     if credentials and credentials.credentials:
         revoke_token(credentials.credentials)
+        revoked_any = True
+
+    if req and req.refresh_token:
+        try:
+            revoke_token(req.refresh_token)
+            revoked_any = True
+        except HTTPException as exc:
+            # Expired or malformed refresh token should not block access-token logout,
+            # unless revocation persistence itself is unavailable (503).
+            if exc.status_code >= 500:
+                raise
+
+    if revoked_any:
         return {
             "status": "logged_out",
             "message": "User session token has been revoked successfully.",
@@ -425,30 +549,33 @@ def list_demo_accounts() -> list[DemoAccountInfo]:
     summary="List supported OAuth 2.0 Identity Providers",
 )
 def list_oauth_providers() -> list[OAuthProviderInfo]:
-    """Returns supported OAuth 2.0 providers."""
+    """Returns supported OAuth 2.0 providers (never exposing client secrets)."""
+    google_client_id = get_google_client_id()
+    allow_mock = (not settings.is_production) and getattr(settings, "allow_mock_oauth", False)
     return [
         OAuthProviderInfo(
             provider_id="google",
             name="Google Workspace / Account",
             auth_url="https://accounts.google.com/o/oauth2/v2/auth",
-            enabled=True,
+            enabled=is_google_oauth_configured(),
+            client_id=google_client_id or None,
         ),
         OAuthProviderInfo(
             provider_id="github",
             name="GitHub Organization SSO",
             auth_url="https://github.com/login/oauth/authorize",
-            enabled=True,
+            enabled=allow_mock,
         ),
         OAuthProviderInfo(
             provider_id="govid",
             name="Government Digital Identity (MeriPehchaan / GovID)",
             auth_url="https://govid.gov.in/oauth2/authorize",
-            enabled=True,
+            enabled=allow_mock,
         ),
     ]
 
 
-# Trusted Sovereign Government Domain Suffixes
+# Trusted Sovereign Government Domain Suffixes (eligibility check only; never sufficient alone)
 GOV_DOMAINS_EXACT_SUFFIXES = (
     ".gov.in",
     ".nic.in",
@@ -464,11 +591,15 @@ GOV_DOMAINS_EXACT_SUFFIXES = (
 
 
 def is_valid_government_email(email: str) -> bool:
-    """Validates whether an email belongs to an official sovereign government institution."""
+    """Eligibility check for whether an email belongs to an allowlisted government domain."""
     clean = email.strip().lower()
     if "@" not in clean:
         return False
     domain = clean.split("@")[-1]
+
+    if settings.govt_allowed_domains:
+        allowed_domains = {d.strip().lower().lstrip(".") for d in settings.govt_allowed_domains if d.strip()}
+        return domain in allowed_domains or any(domain.endswith(f".{d}") for d in allowed_domains)
 
     for suffix in GOV_DOMAINS_EXACT_SUFFIXES:
         if domain == suffix.lstrip(".") or domain.endswith(suffix):
@@ -480,25 +611,52 @@ def is_valid_government_email(email: str) -> bool:
     return False
 
 
+def _map_google_token_error(error_code: str) -> tuple[int, str]:
+    code_norm = (error_code or "").strip().lower()
+    if code_norm == "invalid_grant":
+        return (
+            status.HTTP_400_BAD_REQUEST,
+            "Google authorization code is invalid, expired, or has already been used. Please sign in again.",
+        )
+    if code_norm == "redirect_uri_mismatch":
+        return (
+            status.HTTP_400_BAD_REQUEST,
+            "Google OAuth redirect URI mismatch. Verify the Authorized Redirect URI in Google Cloud Console.",
+        )
+    if code_norm in ("invalid_client", "unauthorized_client"):
+        return (
+            status.HTTP_502_BAD_GATEWAY,
+            "Google OAuth client credentials were rejected. Verify GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET belong to the same client.",
+        )
+    return (
+        status.HTTP_400_BAD_REQUEST,
+        "Google OAuth token exchange failed. Please sign in again.",
+    )
+
+
+def _google_http_client() -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0))
+
+
 def _exchange_google_code(
     code: str,
     redirect_uri: str,
     role: str = "public",
     jwks_client: jwt.PyJWKClient | None = None,
+    code_verifier: str | None = None,
 ) -> dict[str, Any]:
-    """Exchanges Google authorization code for verified user info via Google OAuth 2.0."""
+    """Exchanges Google authorization code for verified user claims via Google OAuth 2.0."""
     if code.startswith("mock-") or code.startswith("test-"):
-        # Requirement 2: Reject mock OAuth in production or when allow_mock_oauth is false
         if settings.is_production or not getattr(settings, "allow_mock_oauth", False):
-            log.warning("Security Alert: Mock OAuth authorization code rejected in production: %s", code)
+            log.warning("mock_oauth_code_rejected")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Mock OAuth authorization codes are strictly rejected in this environment.",
             )
 
-        # Mock authentication only permitted in explicitly configured testing environments
         if "unauthorized" in code:
             return {
+                "sub": f"mock-sub-{code[:6]}",
                 "email": f"public-user-{code[:6]}@gmail.com",
                 "name": "Public User",
                 "email_verified": True,
@@ -506,6 +664,7 @@ def _exchange_google_code(
             }
         if "govt" in code or role == "govt_officer":
             return {
+                "sub": "mock-sub-certin",
                 "email": "officer@cert-in.gov.in",
                 "name": "CERT-In Cyber Officer",
                 "email_verified": True,
@@ -513,6 +672,7 @@ def _exchange_google_code(
             }
         elif "enterprise" in code or role == "enterprise_admin":
             return {
+                "sub": "mock-sub-enterprise",
                 "email": "moderator@meta-safety.internal",
                 "name": "Platform Moderator",
                 "email_verified": True,
@@ -520,71 +680,219 @@ def _exchange_google_code(
             }
         elif "journalist" in code or role == "journalist":
             return {
+                "sub": f"mock-sub-{code[:8]}",
                 "email": f"google-tester-{code[:8]}@newsroom-factcheck.org",
-                "name": "Verified Journalist",
+                "name": "Journalist Requester",
                 "email_verified": True,
                 "hd": "newsroom-factcheck.org",
             }
         return {
+            "sub": f"mock-sub-{code[:6]}",
             "email": f"general-user-{code[:6]}@moodylens.local",
             "name": "General User",
             "email_verified": True,
             "hd": None,
         }
 
+    client_id, client_secret = require_google_oauth_config()
+    validated_redirect = _validate_google_redirect_uri(redirect_uri)
+
+    token_form: dict[str, str] = {
+        "code": code,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": validated_redirect,
+        "grant_type": "authorization_code",
+    }
+    if code_verifier and code_verifier.strip():
+        token_form["code_verifier"] = code_verifier.strip()
+
     try:
-        with httpx.Client(timeout=10.0) as client:
+        # Single bounded request: never retry an authorization_code exchange (codes are single-use).
+        with _google_http_client() as client:
             token_resp = client.post(
                 GOOGLE_TOKEN_URL,
-                data={
-                    "code": code,
-                    "client_id": GOOGLE_CLIENT_ID,
-                    "client_secret": GOOGLE_CLIENT_SECRET,
-                    "redirect_uri": redirect_uri,
-                    "grant_type": "authorization_code",
-                },
+                data=token_form,
                 headers={"Accept": "application/json"},
             )
-            if token_resp.status_code != 200:
-                err_data: dict[str, Any] = {}
-                try:
-                    err_data = token_resp.json()
-                except Exception:
-                    pass
-                err_desc = (
-                    err_data.get("error_description")
-                    or err_data.get("error")
-                    or token_resp.text
-                )
-                log.warning("Google OAuth token exchange rejected: %s", err_desc)
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Google OAuth token exchange failed: {err_desc}",
-                )
+    except httpx.TimeoutException as exc:
+        log.error("google_oauth_exchange_timeout", error_type=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Timed out communicating with Google Identity services. Please try again.",
+        ) from exc
+    except (httpx.ConnectError, httpx.RequestError, OSError) as exc:
+        log.error("google_oauth_network_failure", error_type=type(exc).__name__, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Unable to reach Google Identity services (oauth2.googleapis.com). "
+                "Please check outbound network/DNS connectivity and retry."
+            ),
+        ) from exc
 
-            token_data = token_resp.json()
-            id_token = token_data.get("id_token")
-            if not id_token:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Google Identity response did not include an id_token.",
-                )
+    if token_resp.status_code != 200:
+        err_data: dict[str, Any] = {}
+        try:
+            err_data = token_resp.json()
+        except Exception:
+            pass
+        google_error = str(err_data.get("error") or "")
+        log.warning(
+            "google_oauth_token_exchange_rejected",
+            status_code=token_resp.status_code,
+            google_error=google_error or "unknown",
+        )
+        http_code, safe_msg = _map_google_token_error(google_error)
+        raise HTTPException(status_code=http_code, detail=safe_msg)
 
-            # Cryptographically verify the Google ID token
-            verified_payload = verify_google_id_token(
-                id_token,
-                expected_client_id=GOOGLE_CLIENT_ID,
-                jwks_client=jwks_client,
-            )
-            return verified_payload
-    except HTTPException:
-        raise
+    try:
+        token_data = token_resp.json()
     except Exception as exc:
-        log.error("Google OAuth exchange exception: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to communicate with Google Identity services: {exc}",
+            detail="Google Identity services returned an invalid response.",
         ) from exc
+
+    id_token = token_data.get("id_token")
+    if not id_token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google Identity response did not include an id_token.",
+        )
+
+    return verify_google_id_token(
+        id_token,
+        expected_client_id=client_id,
+        jwks_client=jwks_client,
+    )
+
+
+def _normalize_requested_role(raw_role: str | None) -> UserRole:
+    clean = (raw_role or "public").strip().lower()
+    if clean in ("govt_officer", "government"):
+        return UserRole.GOVT_OFFICER
+    if clean in ("enterprise_admin", "enterprise", "admin", "administrator"):
+        return UserRole.ENTERPRISE_ADMIN
+    if clean == "journalist":
+        return UserRole.JOURNALIST
+    return UserRole.PUBLIC
+
+
+def _authorize_google_user(
+    email_clean: str,
+    requested_role: UserRole,
+    existing_record: UserRecord | None,
+) -> tuple[UserRole, str, UserRole | None, bool]:
+    """Determines authoritative role & status from DB provisioning, never trusting frontend role alone.
+
+    Returns (role, role_status, pending_requested_role, is_existing_role_update).
+    """
+    try:
+        prov = get_role_provisioning(email_clean)
+    except Exception as exc:
+        log.error("role_provisioning_lookup_failed", error_type=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authorization verification unavailable. Please try again later.",
+        ) from exc
+
+    prov_role: UserRole | None = None
+    if prov is not None:
+        try:
+            prov_role = UserRole(prov.approved_role)
+        except ValueError:
+            prov_role = None
+
+    has_govt_provisioning = (prov_role == UserRole.GOVT_OFFICER) or (
+        existing_record is not None
+        and existing_record.is_active
+        and existing_record.role == UserRole.GOVT_OFFICER
+        and existing_record.role_status == "active"
+    )
+    has_enterprise_provisioning = (prov_role == UserRole.ENTERPRISE_ADMIN) or (
+        existing_record is not None
+        and existing_record.is_active
+        and existing_record.role == UserRole.ENTERPRISE_ADMIN
+        and existing_record.role_status == "active"
+    )
+    has_journalist_provisioning = (prov_role == UserRole.JOURNALIST) or (
+        existing_record is not None
+        and existing_record.is_active
+        and existing_record.role == UserRole.JOURNALIST
+        and existing_record.role_status == "active"
+    )
+
+    if requested_role == UserRole.GOVT_OFFICER:
+        if not (is_valid_government_email(email_clean) and has_govt_provisioning):
+            log.warning("govt_role_denied", email=email_clean)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: this Google account is not authorized for Government Official access.",
+            )
+        return (UserRole.GOVT_OFFICER, "active", None, True)
+
+    if requested_role == UserRole.ENTERPRISE_ADMIN:
+        if not has_enterprise_provisioning:
+            log.warning("enterprise_role_denied", email=email_clean)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: this Google account is not authorized for Enterprise Administrator access.",
+            )
+        return (UserRole.ENTERPRISE_ADMIN, "active", None, True)
+
+    if existing_record is not None:
+        persisted = effective_user_role(existing_record)
+        # Existing privileged/verified roles are NEVER downgraded or overwritten by a login request.
+        if persisted in (UserRole.GOVT_OFFICER, UserRole.ENTERPRISE_ADMIN, UserRole.JOURNALIST):
+            return (persisted, "active", None, False)
+
+        # Existing public user requesting journalist gets explicit pending status only (remains public).
+        if requested_role == UserRole.JOURNALIST:
+            if has_journalist_provisioning:
+                return (UserRole.JOURNALIST, "active", None, True)
+            return (UserRole.PUBLIC, "pending_approval", UserRole.JOURNALIST, False)
+
+        # If admin pre-provisioned an upgrade while user was public, honor explicit server provisioning.
+        if prov_role == UserRole.GOVT_OFFICER and is_valid_government_email(email_clean):
+            return (UserRole.GOVT_OFFICER, "active", None, True)
+        if prov_role in (UserRole.ENTERPRISE_ADMIN, UserRole.JOURNALIST):
+            return (prov_role, "active", None, True)
+
+        return (persisted, existing_record.role_status, existing_record.requested_role, False)
+
+    # First-time login user:
+    if requested_role == UserRole.JOURNALIST:
+        if has_journalist_provisioning:
+            return (UserRole.JOURNALIST, "active", None, False)
+        return (UserRole.PUBLIC, "pending_approval", UserRole.JOURNALIST, False)
+
+    # Public login for pre-provisioned user uses their explicit provisioning record cleanly.
+    if prov_role == UserRole.GOVT_OFFICER and is_valid_government_email(email_clean):
+        return (UserRole.GOVT_OFFICER, "active", None, False)
+    if prov_role in (UserRole.ENTERPRISE_ADMIN, UserRole.JOURNALIST):
+        return (prov_role, "active", None, False)
+
+    return (UserRole.PUBLIC, "active", None, False)
+
+
+def _materialize_dev_user_in_db(existing_record: UserRecord) -> None:
+    """Persists a non-production pre-seeded dev user into SQLite on first mutation."""
+    if get_user_by_email(existing_record.email) is not None:
+        return
+    tier = ROLE_TIER_MAPPING.get(existing_record.role, SubscriptionTier.COMMUNITY)
+    create_user(
+        email=existing_record.email,
+        password_hash=existing_record.password_hash,
+        password_salt=existing_record.password_salt,
+        role=existing_record.role.value,
+        org_name=existing_record.org_name,
+        subscription_tier=tier.value,
+        is_active=existing_record.is_active,
+        role_status=existing_record.role_status,
+        requested_role=existing_record.requested_role.value if existing_record.requested_role else None,
+        token_version=existing_record.token_version,
+    )
 
 
 @auth_router.post(
@@ -593,15 +901,14 @@ def _exchange_google_code(
     summary="Exchange Google authorization code for stakeholder JWT session",
 )
 def google_oauth_callback(payload: GoogleOAuthRequest) -> TokenResponse:
-    """Exchanges Google OAuth 2.0 authorization code for user identity.
-
-    Security Enforcement (Requirement 7):
-    - Google ID token signature is verified against Google JWKS.
-    - Roles are assigned based on verified server rules, not untrusted request parameters.
-    - Government role strictly requires sovereign domain clearance (.gov.in, .gov, etc.).
-    - User session is persisted in the PostgreSQL database.
-    """
-    user_info = _exchange_google_code(payload.code, payload.redirect_uri, payload.role)
+    """Exchanges Google OAuth 2.0 authorization code for verified identity and issues session JWTs."""
+    requested_role = _normalize_requested_role(payload.role)
+    user_info = _exchange_google_code(
+        payload.code,
+        payload.redirect_uri,
+        requested_role.value,
+        code_verifier=payload.code_verifier,
+    )
     email = user_info.get("email")
     if not email or not isinstance(email, str):
         raise HTTPException(
@@ -612,46 +919,23 @@ def google_oauth_callback(payload: GoogleOAuthRequest) -> TokenResponse:
     email_clean = email.strip().lower()
     name = user_info.get("name") or email_clean.split("@")[0]
     hd = user_info.get("hd")
-    org_name = hd if hd else f"{name} (Google Workspace)"
+    org_name = str(hd) if hd else f"{name} (Google Workspace)"
 
-    # Backend authorization logic for assigning roles
-    raw_role = (payload.role or "public").strip().lower()
-    if raw_role in ("govt_officer", "government"):
-        if not is_valid_government_email(email_clean):
-            log.warning(
-                "Access Denied: Attempted Government Official sign-in with non-government email: %s",
-                email_clean,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=(
-                    f"Government Authority Clearance Denied: The signed-in Google account '{email_clean}' "
-                    "does not have an authorized sovereign government domain. Access to Sovereign GovTech tools "
-                    "is strictly restricted to official government email addresses (e.g. ending in .gov.in or .nic.in for India, "
-                    "or .gov, .mil, .gov.uk for international agencies)."
-                ),
-            )
-        role = UserRole.GOVT_OFFICER
-    elif raw_role in ("enterprise_admin", "enterprise"):
-        # Privileged enterprise tier must be pre-provisioned in database
-        existing = get_user_record(email_clean)
-        if existing and existing.role == UserRole.ENTERPRISE_ADMIN:
-            role = UserRole.ENTERPRISE_ADMIN
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Enterprise Administrator accounts must be provisioned or pre-authorized by an administrator.",
-            )
-    elif raw_role == "journalist":
-        role = UserRole.JOURNALIST
-    else:
-        role = UserRole.PUBLIC
+    existing_record = get_user_record_strict(email_clean)
+    if existing_record is not None and not existing_record.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deactivated. Please contact support.",
+        )
 
-    # Persist or update in database
-    existing_record = get_user_record(email_clean)
+    role, role_status, pending_role, apply_provisioned_promotion = _authorize_google_user(
+        email_clean=email_clean,
+        requested_role=requested_role,
+        existing_record=existing_record,
+    )
     tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
 
-    if not existing_record:
+    if existing_record is None:
         dummy_hash, dummy_salt = hash_password(secrets.token_hex(32))
         try:
             db_user = create_user(
@@ -662,6 +946,8 @@ def google_oauth_callback(payload: GoogleOAuthRequest) -> TokenResponse:
                 org_name=org_name,
                 subscription_tier=tier.value,
                 is_active=True,
+                role_status=role_status,
+                requested_role=pending_role.value if pending_role else None,
             )
             user_record = UserRecord(
                 user_id=str(db_user.id),
@@ -669,39 +955,54 @@ def google_oauth_callback(payload: GoogleOAuthRequest) -> TokenResponse:
                 password_hash=dummy_hash,
                 password_salt=dummy_salt,
                 role=role,
+                role_status=role_status,
+                requested_role=pending_role,
                 org_name=org_name,
                 subscription_tier=tier,
                 created_at=db_user.created_at,
                 is_active=True,
+                token_version=db_user.token_version,
             )
         except Exception as exc:
-            log.debug("Database user creation fallback: %s", exc)
-            user_record = UserRecord(
-                user_id=f"usr-google-{uuid.uuid4()}",
-                email=email_clean,
-                password_hash=dummy_hash,
-                password_salt=dummy_salt,
-                role=role,
-                org_name=org_name,
-                subscription_tier=tier,
-                created_at=datetime.now(UTC),
-                is_active=True,
-            )
+            log.error("google_oauth_db_create_failed", error_type=type(exc).__name__)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service unavailable: unable to store account record.",
+            ) from exc
     else:
-        try:
-            update_user_role(
-                email=email_clean,
-                role=role.value,
-                org_name=org_name,
-                subscription_tier=tier.value,
-            )
-        except Exception as exc:
-            log.debug("Database user update fallback: %s", exc)
-        existing_record.role = role
-        existing_record.subscription_tier = tier
-        if org_name:
-            existing_record.org_name = org_name
         user_record = existing_record
+        if not settings.is_production and email_clean in USER_REGISTRY and get_user_by_email(email_clean) is None:
+            _materialize_dev_user_in_db(existing_record)
+
+        if apply_provisioned_promotion and existing_record.role != role:
+            try:
+                updated = update_user_role(
+                    email=email_clean,
+                    role=role.value,
+                    subscription_tier=tier.value,
+                    role_status="active",
+                    clear_requested_role=True,
+                    approved_by="provisioning-record",
+                    bump_token_version=False,
+                )
+                if updated is not None:
+                    user_record = get_user_record_strict(email_clean) or existing_record
+            except Exception as exc:
+                log.error("google_oauth_db_provision_sync_failed", error_type=type(exc).__name__)
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Authentication service unavailable.",
+                ) from exc
+        elif role == UserRole.PUBLIC and pending_role == UserRole.JOURNALIST and existing_record.requested_role != UserRole.JOURNALIST:
+            try:
+                set_user_requested_role(email_clean, UserRole.JOURNALIST.value, "pending_approval")
+                user_record = get_user_record_strict(email_clean) or existing_record
+            except Exception as exc:
+                log.error("google_oauth_pending_request_failed", error_type=type(exc).__name__)
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Authentication service unavailable.",
+                ) from exc
 
     return _build_token_response(user_record)
 
@@ -713,16 +1014,21 @@ def google_oauth_callback(payload: GoogleOAuthRequest) -> TokenResponse:
 )
 def oauth_callback(payload: OAuthCallbackRequest) -> TokenResponse:
     """Executes OAuth 2.0 authorization code exchange."""
-    if payload.provider == "google" and payload.redirect_uri:
+    if payload.provider == "google":
+        if not payload.redirect_uri:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="redirect_uri is required for Google OAuth callbacks.",
+            )
         return google_oauth_callback(
             GoogleOAuthRequest(
                 code=payload.code,
                 redirect_uri=payload.redirect_uri,
                 role=payload.role or "public",
+                code_verifier=payload.code_verifier,
             )
         )
 
-    # In production or when mock OAuth is disabled, reject mock authorization codes
     if settings.is_production or not getattr(settings, "allow_mock_oauth", False):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -744,23 +1050,247 @@ def oauth_callback(payload: OAuthCallbackRequest) -> TokenResponse:
     )
     email = f"oauth-{payload.provider}-{payload.code[:6]}@moodylens.auth"
 
-    user_record = get_user_record(email)
+    user_record = get_user_record_strict(email)
     if not user_record:
         dummy_h, dummy_s = hash_password(secrets.token_hex(32))
         tier = ROLE_TIER_MAPPING.get(role, SubscriptionTier.COMMUNITY)
+        db_user = create_user(
+            email=email,
+            password_hash=dummy_h,
+            password_salt=dummy_s,
+            role=role.value,
+            org_name=f"OAuth ({payload.provider.title()} SSO)",
+            subscription_tier=tier.value,
+            is_active=True,
+            role_status="active",
+        )
         user_record = UserRecord(
-            user_id=f"usr-oauth-{uuid.uuid4()}",
+            user_id=str(db_user.id),
             email=email,
             password_hash=dummy_h,
             password_salt=dummy_s,
             role=role,
-            org_name=f"OAuth ({payload.provider.title()} SSO)",
+            role_status="active",
+            org_name=db_user.org_name,
             subscription_tier=tier,
-            created_at=datetime.now(UTC),
+            created_at=db_user.created_at,
             is_active=True,
+            token_version=db_user.token_version,
         )
 
     return _build_token_response(user_record)
+
+
+# -----------------------------------------------------------------------------
+# Administrative Provisioning, Role Approval, and Moderation Endpoints
+# -----------------------------------------------------------------------------
+
+
+@auth_router.post(
+    "/admin/users/approve-journalist",
+    response_model=UserProfile,
+    summary="Approve or reject a pending journalist role request",
+)
+def admin_approve_journalist(
+    req: AdminApproveJournalistRequest,
+    actor: UserContext = Depends(require_role(UserRole.ENTERPRISE_ADMIN, UserRole.GOVT_OFFICER)),
+) -> UserProfile:
+    """Authoritative approval workflow required before granting Journalist Pro permissions."""
+    target_email = req.email.strip().lower()
+    target = get_user_record_strict(target_email)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+
+    if not settings.is_production and target_email in USER_REGISTRY:
+        _materialize_dev_user_in_db(target)
+
+    if effective_user_role(target) in (UserRole.ENTERPRISE_ADMIN, UserRole.GOVT_OFFICER):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot alter higher-privilege account via journalist approval.",
+        )
+
+    if req.approved:
+        new_role = UserRole.JOURNALIST
+        new_tier = ROLE_TIER_MAPPING[new_role]
+        upsert_role_provisioning(
+            email=target_email,
+            approved_role=new_role.value,
+            approved_by=actor.email,
+            org_name=req.org_name or target.org_name,
+            is_active=True,
+        )
+        updated = update_user_role(
+            email=target_email,
+            role=new_role.value,
+            org_name=req.org_name,
+            subscription_tier=new_tier.value,
+            role_status="active",
+            clear_requested_role=True,
+            approved_by=actor.email,
+            bump_token_version=True,
+        )
+    else:
+        updated = update_user_role(
+            email=target_email,
+            role=UserRole.PUBLIC.value,
+            subscription_tier=SubscriptionTier.COMMUNITY.value,
+            role_status="rejected",
+            clear_requested_role=True,
+            approved_by=actor.email,
+            bump_token_version=True,
+        )
+
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+    refreshed = get_user_record_strict(target_email)
+    assert refreshed is not None
+    eff_role = effective_user_role(refreshed)
+    return UserProfile(
+        user_id=refreshed.user_id,
+        email=refreshed.email,
+        role=eff_role.value,  # type: ignore[arg-type]
+        role_status=refreshed.role_status,  # type: ignore[arg-type]
+        requested_role=refreshed.requested_role.value if refreshed.requested_role else None,  # type: ignore[arg-type]
+        org_name=refreshed.org_name,
+        subscription_tier=ROLE_TIER_MAPPING[eff_role].value,  # type: ignore[arg-type]
+        permissions=sorted(list(ROLE_PERMISSIONS[eff_role])),
+        is_anonymous=False,
+    )
+
+
+@auth_router.post(
+    "/admin/users/role",
+    response_model=UserProfile,
+    summary="Assign or downgrade a user role (invalidates stale JWTs)",
+)
+def admin_assign_role(
+    req: AdminRoleAssignRequest,
+    actor: UserContext = Depends(require_role(UserRole.ENTERPRISE_ADMIN, UserRole.GOVT_OFFICER)),
+) -> UserProfile:
+    """Authoritative administrative role assignment and downgrade endpoint."""
+    target_email = req.email.strip().lower()
+    target_role = UserRole(req.role)
+
+    if target_role == UserRole.GOVT_OFFICER:
+        if actor.role != UserRole.GOVT_OFFICER:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only an authorized Government Official administrator may grant government clearance.",
+            )
+        if not is_valid_government_email(target_email):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Target account does not meet government eligibility requirements.",
+            )
+
+    existing = get_user_record_strict(target_email)
+    if existing is not None:
+        if not settings.is_production and target_email in USER_REGISTRY:
+            _materialize_dev_user_in_db(existing)
+        if existing.role == UserRole.GOVT_OFFICER and actor.role != UserRole.GOVT_OFFICER:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient privilege to modify a Government Official account.",
+            )
+
+    upsert_role_provisioning(
+        email=target_email,
+        approved_role=target_role.value,
+        approved_by=actor.email,
+        org_name=req.org_name,
+        is_active=(target_role != UserRole.PUBLIC),
+    )
+
+    if existing is None:
+        dummy_h, dummy_s = hash_password(secrets.token_hex(32))
+        tier = ROLE_TIER_MAPPING[target_role]
+        db_user = create_user(
+            email=target_email,
+            password_hash=dummy_h,
+            password_salt=dummy_s,
+            role=target_role.value,
+            org_name=req.org_name,
+            subscription_tier=tier.value,
+            is_active=True,
+            role_status="active",
+            approved_by=actor.email,
+            approved_at=datetime.now(UTC),
+        )
+        eff_role = target_role
+        return UserProfile(
+            user_id=str(db_user.id),
+            email=db_user.email,
+            role=eff_role.value,  # type: ignore[arg-type]
+            role_status="active",
+            requested_role=None,
+            org_name=db_user.org_name,
+            subscription_tier=tier.value,  # type: ignore[arg-type]
+            permissions=sorted(list(ROLE_PERMISSIONS[eff_role])),
+            is_anonymous=False,
+        )
+
+    tier = ROLE_TIER_MAPPING[target_role]
+    update_user_role(
+        email=target_email,
+        role=target_role.value,
+        org_name=req.org_name,
+        subscription_tier=tier.value,
+        role_status="active",
+        clear_requested_role=True,
+        approved_by=actor.email,
+        bump_token_version=True,
+    )
+    refreshed = get_user_record_strict(target_email)
+    assert refreshed is not None
+    eff_role = effective_user_role(refreshed)
+    return UserProfile(
+        user_id=refreshed.user_id,
+        email=refreshed.email,
+        role=eff_role.value,  # type: ignore[arg-type]
+        role_status=refreshed.role_status,  # type: ignore[arg-type]
+        requested_role=None,
+        org_name=refreshed.org_name,
+        subscription_tier=ROLE_TIER_MAPPING[eff_role].value,  # type: ignore[arg-type]
+        permissions=sorted(list(ROLE_PERMISSIONS[eff_role])),
+        is_anonymous=False,
+    )
+
+
+@auth_router.post(
+    "/admin/users/status",
+    summary="Activate or deactivate a user account (invalidates active sessions)",
+)
+def admin_set_user_status(
+    req: AdminUserStatusRequest,
+    actor: UserContext = Depends(require_role(UserRole.ENTERPRISE_ADMIN, UserRole.GOVT_OFFICER)),
+) -> dict[str, Any]:
+    target_email = req.email.strip().lower()
+    if target_email == actor.email and not req.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Administrators cannot deactivate their own active account.",
+        )
+
+    existing = get_user_record_strict(target_email)
+    if existing is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+    if not settings.is_production and target_email in USER_REGISTRY:
+        _materialize_dev_user_in_db(existing)
+    if existing.role == UserRole.GOVT_OFFICER and actor.role != UserRole.GOVT_OFFICER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient privilege to modify a Government Official account.",
+        )
+
+    updated = set_user_active_status(target_email, is_active=req.is_active)
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+    return {
+        "email": updated.email,
+        "is_active": updated.is_active,
+        "token_version": updated.token_version,
+    }
 
 
 # -----------------------------------------------------------------------------
