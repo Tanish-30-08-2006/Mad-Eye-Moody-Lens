@@ -103,6 +103,7 @@ class ModelInfo(TypedDict):
     name: str
     media_type: str
     loaded: bool  # a worker can serve it now (an idle lazy model loads on first use)
+    max_duration_s: NotRequired[float | None]  # available for the SSL audio model
     revision: NotRequired[str | None]
     resident: NotRequired[bool | None]  # API 1.5 (D3): in memory right now
     lazy: NotRequired[bool]  # API 1.5 (D3)

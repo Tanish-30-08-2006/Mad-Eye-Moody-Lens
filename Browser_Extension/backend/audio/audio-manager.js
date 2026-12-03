@@ -118,6 +118,11 @@ async function connectWebSocket() {
     return;
   }
 
+  const { audioEngineMode = "auto" } = await chrome.storage.local.get("audioEngineMode");
+  if (audioEngineMode !== "auto" && audioEngineMode !== "local") {
+    return;
+  }
+
   _wsConnecting = true;
   _wsReady  = false;
   _wsAuthOk = false;
@@ -165,8 +170,8 @@ async function connectWebSocket() {
     _modelMetadata.modelReady = false;
     broadcastStatus();
 
-    // Background reconnection check: auto-detect when local Python service starts
-    if (!_reconnectTimer) {
+    // Background reconnection check only when local WebSocket mode is selected
+    if (!_reconnectTimer && _reconnectAttempts < 3) {
       _reconnectAttempts++;
       const delay = _monitoringTab ? 2000 : 5000;
       _reconnectTimer = setTimeout(() => {
@@ -431,7 +436,7 @@ export async function stopMonitoring() {
 export async function getStatus(allowConnect = true) {
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = cfg.audioEngineMode || "auto";
-  // Proactively ensure WebSocket is connected to local model service if using auto or local
+  // Proactively ensure WebSocket is connected to local model service when using auto or local mode
   if (allowConnect && (mode === "auto" || mode === "local")) {
     if (!_ws || _ws.readyState === WebSocket.CLOSED || _ws.readyState === WebSocket.CLOSING) {
       connectWebSocket().catch(() => {});
@@ -737,6 +742,10 @@ export async function triggerDeepAnalysis(params = 30) {
     duration_sec = bufferResponse.duration_sec;
   }
 
+  const playbackAudio = (params?.audioSource === "Tab capture" && typeof pcm_b64 === "string" && pcm_b64.length > 0)
+    ? { pcm_b64, sample_rate: sample_rate || 16000 }
+    : null;
+
   // Check Engine Mode configuration (Local vs ZeroTrue vs Mad-Eye Moody Lens vs Custom Audio Profile)
   const cfg = await chrome.storage.local.get(["audioEngineMode", "zeroTrueApiKey", "audioProfiles"]);
   const mode = (typeof params === "object" && params?.provider) ? params.provider : (cfg.audioEngineMode || "auto");
@@ -764,7 +773,7 @@ export async function triggerDeepAnalysis(params = 30) {
         }
       } catch {}
     }
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -788,7 +797,7 @@ export async function triggerDeepAnalysis(params = 30) {
     try {
       await chrome.storage.local.set({ moodyLensVerificationState: "verified", moodyLensVerificationError: null });
     } catch {}
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -875,7 +884,7 @@ export async function triggerDeepAnalysis(params = 30) {
       ] : [],
     };
 
-    await handleDeepAnalysisResult(report, historySource);
+    await handleDeepAnalysisResult(report, historySource, playbackAudio);
     return report;
   }
 
@@ -896,7 +905,7 @@ export async function triggerDeepAnalysis(params = 30) {
       reject(new Error("Deep forensic analysis timed out after 90 seconds."));
     }, 90000);
 
-    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource });
+    _pendingDeepAnalysisResolvers.set(requestId, { resolve, reject, timer, historySource, playbackAudio });
   });
 
   _ws.send(JSON.stringify({
@@ -911,7 +920,7 @@ export async function triggerDeepAnalysis(params = 30) {
   return promise;
 }
 
-async function handleDeepAnalysisResult(msg, historySource = {}) {
+async function handleDeepAnalysisResult(msg, historySource = {}, playbackAudio = null) {
   const reqId = msg.requestId;
   const pending = reqId && _pendingDeepAnalysisResolvers.get(reqId);
   if (pending) {
@@ -936,10 +945,13 @@ async function handleDeepAnalysisResult(msg, historySource = {}) {
   // Store last report in storage for sidepanel forensic review
   chrome.storage.local.set({ lastAudioForensicReport: msg }).catch(() => {});
 
+  const audioPayload = playbackAudio || pending?.playbackAudio || null;
+
   // Broadcast to open popup or sidepanel
   chrome.runtime.sendMessage({
     type:   "AUDIO_DEEP_ANALYSIS_COMPLETE",
     report: msg,
+    ...(audioPayload ? { pcm_b64: audioPayload.pcm_b64, sample_rate: audioPayload.sample_rate } : {}),
   }).catch(() => {});
 
   // If synthetic speech incidents were found, record incident in session
@@ -974,8 +986,3 @@ export function forwardAudioChunk(payload) {
     num_samples: payload.num_samples,
   }));
 }
-
-// ---------------------------------------------------------------------------
-// Proactively connect to the local inference server at startup
-// ---------------------------------------------------------------------------
-connectWebSocket().catch(() => {});

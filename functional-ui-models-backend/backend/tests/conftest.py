@@ -22,6 +22,7 @@ os.environ.update(
     {
         "MML_ENV": "test",
         "MML_DETECTOR_BACKEND": "stub",
+        "MML_SSL_AUDIO_ENABLED": "false",
         "MML_DATABASE_URL": f"sqlite:///{_TMP}/test.db",
         "MML_REDIS_URL": "redis://unused:6379/0",
         "MML_STORAGE_BACKEND": "local",

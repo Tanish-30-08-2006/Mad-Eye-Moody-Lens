@@ -96,6 +96,27 @@ services:
       MML_WORKER_QUEUES: inference.video,maintenance
     mem_limit: 1792m
 
+  worker-ssl-audio:
+    <<: *backend
+    profiles: ["ssl-audio"]
+    volumes:
+      - uploads:/data/uploads
+      - type: bind
+        source: ./data/ssl-audio
+        target: /ssl-model
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "-Q", "inference.ssl-audio",
+              "--concurrency=1", "--loglevel=INFO", "-n", "ssl-audio@%h"]
+    environment:
+      MML_WORKER_QUEUES: inference.ssl-audio
+    mem_limit: 3g
+
   beat:
     <<: *backend
     depends_on:

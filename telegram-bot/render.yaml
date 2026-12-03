@@ -18,7 +18,7 @@ services:
       - key: TELEGRAM_BOT_TOKEN
         sync: false                       # set manually in the dashboard (secret)
       - key: MODEL_MODE
-        value: real                       # "real" (default), "backend", or "stub"
+        value: backend                       # "real" (default), "backend", or "stub"
       - key: MML_API_BASE_URL
         value: https://madeye-moody-backend.onrender.com/api/v1
       - key: MML_API_KEY

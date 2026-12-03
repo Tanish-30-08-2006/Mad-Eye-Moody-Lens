@@ -338,12 +338,15 @@ async def _analyse(target: Message, reply_to: Message, context: ContextTypes.DEF
                 client = _client(context)
                 assert client is not None
                 result = await client.analyze(kind, data)
-                _warn_if_backend_stub(result)
+                if _is_stub_result(result):
+                    if not quiet:
+                        await _reply(reply_to, STUB_BACKEND_TEXT)
+                    return
             else:
                 analyze = scorer.analyze_image_sync if kind == "image" else scorer.analyze_audio_sync
                 result = await asyncio.to_thread(analyze, data)
             await _send_result(target, reply_to, context, result, explicit)
-        log.info("analysis_done kind=%s", kind)
+        log.info("analysis_done kind=%s mode=%s", kind, settings.model_mode)
     except ApiError as exc:
         log.info("analysis_refused kind=%s status=%s", kind, exc.status)
         if not quiet:
@@ -363,6 +366,22 @@ def _result_text(target: Message, context: ContextTypes.DEFAULT_TYPE, result: di
     body = format_result(result) if prefs(context.chat_data).verbose else format_short(result)
     note = forward_note(target)  # shown, never stored or logged
     return f"{note}\n\n{body}" if note else body
+
+
+STUB_BACKEND_TEXT = (
+    "⚠️ <b>The detection service is running in test mode</b> (placeholder scores), "
+    "so I can't give you a real verdict. Please tell the bot's owner to set "
+    "<code>MML_DETECTOR_BACKEND=real</code> on the backend."
+)
+
+
+def _is_stub_result(result: dict[str, Any]) -> bool:
+    """True when the backend answered with placeholder scores (MML_DETECTOR_BACKEND=stub)."""
+    versions = result.get("model_versions") or {}
+    stub = any(str(v).lower() == "stub" for v in versions.values())
+    if stub:
+        log.warning("backend_returned_stub_scores note='Remote backend is running in stub mode'")
+    return stub
 
 
 async def _send_result(
@@ -400,6 +419,8 @@ async def _run_video(
     job = await client.start_video(data)
     if quiet:  # group mode: no progress chatter, one reply at the end (only if it matters)
         result = await client.wait_for_video(job["job_id"], timeout_s=settings.video_timeout_s)
+        if _is_stub_result(result):
+            return
         await _send_result(target, reply_to, context, result, explicit)
         return
     status = await _reply(reply_to, "🎞️ Uploading the video…")
@@ -421,7 +442,9 @@ async def _run_video(
     except ApiError as exc:
         await status.edit_text(_api_error_text(exc), parse_mode=ParseMode.HTML)
         return
-    _warn_if_backend_stub(result)
+    if _is_stub_result(result):
+        await status.edit_text(STUB_BACKEND_TEXT, parse_mode=ParseMode.HTML)
+        return
     await status.edit_text(
         _result_text(target, context, result),
         parse_mode=ParseMode.HTML,
@@ -430,12 +453,6 @@ async def _run_video(
 
 
 # ---------------------------------------------------------------------- albums
-def _warn_if_backend_stub(result: dict[str, Any]) -> None:
-    versions = result.get("model_versions") or {}
-    if any(str(v).lower() == "stub" for v in versions.values()):
-        log.warning("backend_returned_stub_scores note='Remote backend is running in stub mode'")
-
-
 def _albums(context: ContextTypes.DEFAULT_TYPE) -> AlbumCollector:
     return context.application.bot_data["albums"]
 

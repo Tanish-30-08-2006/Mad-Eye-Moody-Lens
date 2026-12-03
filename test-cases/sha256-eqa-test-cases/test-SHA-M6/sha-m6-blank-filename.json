@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "algorithm": "SHA-256",
+  "generatedAt": "2026-12-02T00:00:00.000Z",
+  "generator": "Mad-Eye Moody Lens Forensic Utilities",
+  "totalFiles": 1,
+  "totalBytes": 41,
+  "files": [
+    {
+      "filename": "",
+      "size": 41,
+      "hash": "6ba99f5c49fbea21972226b71e777f2a57b38aa70c0a77c5622a3185a3a5800e"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listModels, ModelInfo } from "../api/client";
+import { modelPollState } from "./modelPollState";
 
 export type BackendState = "connecting" | "warming" | "online" | "offline";
 
@@ -20,9 +21,9 @@ export function useModels() {
         const m = await listModels();
         if (cancelled) return;
         setModels(m);
-        const ready = m.length > 0 && m.every((x) => x.loaded);
+        const { ready, poll } = modelPollState(m);
         setState(ready ? "online" : "warming");
-        if (!ready) timer = window.setTimeout(check, 5000);
+        if (poll) timer = window.setTimeout(check, 5000);
       } catch {
         if (cancelled) return;
         setState("offline");

@@ -1,0 +1,155 @@
+{
+  "commit": "735d87559416ae86f88c9cce1329fbd372e6a248",
+  "capturedAt": "2026-12-02T16:05:06.796Z",
+  "browser": "156.0.8078.4",
+  "platform": "darwin",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "deviceScaleFactor": 1,
+  "reducedMotion": "reduce",
+  "apiMode": "All /api/ requests aborted by capture harness; no backend or provider used",
+  "pageErrors": [],
+  "nonGetRequests": [],
+  "shots": [
+    "SIG-01-empty-desktop",
+    "SIG-02-match-desktop",
+    "HEX-01-signature-handoff-desktop",
+    "HEX-02-signature-handoff-mobile",
+    "SIG-03-mismatch-desktop",
+    "SIG-04-mismatch-mobile",
+    "SIG-05-insufficient-data-desktop",
+    "HEX-03-raw-bytes-desktop",
+    "HEX-04-invalid-offset-desktop",
+    "HEX-05-ascii-search-desktop",
+    "HEX-06-empty-file-desktop",
+    "APP-01-home-desktop",
+    "APP-02-duplicates-desktop",
+    "APP-03-sha256-desktop",
+    "APP-04-exif-desktop"
+  ],
+  "fixtures": [
+    {
+      "name": "sample.png",
+      "bytes": 69,
+      "sha256": "2efa408fa3abc7c715d8643803b0fb2fe7503a9b9e0772b26b0ada7db3219dbf",
+      "mime": "image/png"
+    },
+    {
+      "name": "renamed.jpg",
+      "bytes": 69,
+      "sha256": "2efa408fa3abc7c715d8643803b0fb2fe7503a9b9e0772b26b0ada7db3219dbf",
+      "mime": "image/jpeg"
+    },
+    {
+      "name": "empty.bin",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mime": "application/octet-stream"
+    },
+    {
+      "name": "sample.txt",
+      "bytes": 25,
+      "sha256": "c4ea66bfd01aa467af72b60bee086474b5410235df480038c1d33e808098d47d",
+      "mime": "text/plain"
+    }
+  ],
+  "images": [
+    {
+      "file": "APP-01-home-desktop.png",
+      "width": 1440,
+      "height": 8987,
+      "sha256": "8a43ff74dfe25a7d816fc5b34881a2442960fee462365368d3bb2f320df35921"
+    },
+    {
+      "file": "APP-02-duplicates-desktop.png",
+      "width": 1440,
+      "height": 1286,
+      "sha256": "03d8e5cf06877a7160417e7d09a57ab636a47460a92405b35a0a8b68fa323594"
+    },
+    {
+      "file": "APP-03-sha256-desktop.png",
+      "width": 1440,
+      "height": 1286,
+      "sha256": "bacbcaa113156b1fbca244aa2d45361fd396d0f06a147eb01ce884075fefb5f3"
+    },
+    {
+      "file": "APP-04-exif-desktop.png",
+      "width": 1440,
+      "height": 1363,
+      "sha256": "55853a7a425daf9f44363d9680a17ef22b429b50dc8cebd336e9629919c9e289"
+    },
+    {
+      "file": "HEX-01-signature-handoff-desktop.png",
+      "width": 1440,
+      "height": 2375,
+      "sha256": "50c47dcffb4fe589941b59f6ee79241413f81442a0da9c6e49193da917225494"
+    },
+    {
+      "file": "HEX-02-signature-handoff-mobile.png",
+      "width": 390,
+      "height": 3465,
+      "sha256": "6eac3faf60ee194c66eded8b61eb4adb6bdd4f070f3737bfda3b85f152314c22"
+    },
+    {
+      "file": "HEX-03-raw-bytes-desktop.png",
+      "width": 1440,
+      "height": 1905,
+      "sha256": "f24a86e0169fb8cae828a1c366fe0437cb0aa51ab03dc5dab69d77d0cf50ea25"
+    },
+    {
+      "file": "HEX-04-invalid-offset-desktop.png",
+      "width": 1440,
+      "height": 1935,
+      "sha256": "8294483a7fba09fe349a14ebbd412350e8ecec4ad87f5cc98b36c30875f93000"
+    },
+    {
+      "file": "HEX-05-ascii-search-desktop.png",
+      "width": 1440,
+      "height": 2185,
+      "sha256": "07df537b9ec58577d98d8512de8fcaeea07abcd9d8dc49eecdca88ff762902b8"
+    },
+    {
+      "file": "HEX-06-empty-file-desktop.png",
+      "width": 1440,
+      "height": 1988,
+      "sha256": "c98c8dc63c23a4a43e83395107e21e228481730cc8fa2aff2e4cf02a0ae3c749"
+    },
+    {
+      "file": "SIG-01-empty-desktop.png",
+      "width": 1440,
+      "height": 1371,
+      "sha256": "b96daeed51bf619e7bb4968d804507af6ff313f895ecb708cd3b032e68d95fc9"
+    },
+    {
+      "file": "SIG-02-match-desktop.png",
+      "width": 1440,
+      "height": 2315,
+      "sha256": "86fec31700da80f54257778595cd723237a030d5149c28bb3fa33dd027934f1d"
+    },
+    {
+      "file": "SIG-03-mismatch-desktop.png",
+      "width": 1440,
+      "height": 2337,
+      "sha256": "07b677cc0b454213451e24b99d36a5d053ce9e2b0b5d1f5df26ec5559ccde626"
+    },
+    {
+      "file": "SIG-04-mismatch-mobile.png",
+      "width": 390,
+      "height": 3839,
+      "sha256": "f538d7f44dd096f8e9b2d2ca115033c8a2ef8e6e7cb48b447b54ec5d6274a4f6"
+    },
+    {
+      "file": "SIG-05-insufficient-data-desktop.png",
+      "width": 1440,
+      "height": 2410,
+      "sha256": "56eece45526198ee940fb59f4f5408263d9d980bc26a0844119ae37f65e46711"
+    }
+  ],
+  "playwright": "1.64.1"
+}

@@ -34,7 +34,7 @@ from app.core.logging import bind_context, clear_context, get_logger
 from app.core.metrics import FAILURES, VERDICTS, WEBHOOKS
 from app.core.storage import get_storage
 from app.services import analytics, cache, jobs, monitoring, results, webhooks
-from app.services.pipelines import RUNNERS
+from app.services.pipelines import RUNNERS, run_audio
 from app.worker.celery_app import celery_app
 
 log = get_logger(__name__)
@@ -82,6 +82,8 @@ def analyze_fast(
     request_id: str | None = None,
     cache_key: str | None = None,
     trace: dict | None = None,
+    *,
+    ssl_audio: bool = False,
 ) -> dict:
     """Image or audio analysis; the API waits on this result (≤ MML_SYNC_TIMEOUT_S)."""
     bind_context(request_id=request_id, analysis_id=analysis_id, media_type=media_type)
@@ -92,7 +94,7 @@ def analyze_fast(
         with tracing.task_span(
             "task.analyze_fast", trace, **{"mml.media_type": media_type, "mml.analysis_id": analysis_id}
         ) as sp:
-            out = RUNNERS[media_type](local, analysis_id)
+            out = run_audio(local, analysis_id, ssl_audio=True) if ssl_audio else RUNNERS[media_type](local, analysis_id)
             sp.set(**{"mml.verdict": out.result.verdict})
             with tracing.span("store"):
                 results.save_output(out)

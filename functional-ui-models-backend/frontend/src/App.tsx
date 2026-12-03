@@ -5,7 +5,17 @@ import { useFeatures } from "./hooks/useFeatures";
 import { showResult } from "./lib/motion";
 import { takeShared } from "./lib/share";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob, analyzeUrl } from "./api/client";
+import {
+  analyzeAudio,
+  analyzeUrl,
+  analyzeBitMindImage,
+  analyzeBitMindVideo,
+  analyzeImage,
+  analyzeZeroTrueAudio,
+  AnalysisResult,
+  MediaType,
+  startVideoJob,
+} from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
 import { Footer, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
@@ -50,6 +60,7 @@ import {
   ExternalModality,
   ExternalModelProfile,
 } from "./services/externalProvider";
+import { submitBitMindMedia } from "./services/bitmind";
 import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
 
 type AudioUpload = { id: number; controller: AbortController };
@@ -258,7 +269,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job, jobId]);
 
-  const submit = async (type: MediaType, file: File) => {
+  const submit = async (type: MediaType, file: File, useSsl = false) => {
     const request = ++requestSequence.current;
     const audio = startMediaUpload(type);
     const signal = audio?.controller.signal;
@@ -284,7 +295,7 @@ export default function App() {
         setJobId(j.job_id); // polling takes over
         return;
       }
-      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload, { signal });
+      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload, { signal }, useSsl);
       if (request !== requestSequence.current || signal?.aborted) return;
       if (audio) finishAudio(audio, file, siteAudioReport(r, "official"));
       finish(r, file.name, file);
@@ -370,6 +381,35 @@ export default function App() {
     } catch (e) {
       if (request !== requestSequence.current || signal.aborted) return;
       activeAudio.current = null;
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase({ stage: "idle" });
+    }
+  };
+
+  const submitBitMind = async (mediaType: MediaType, file: File, rawKey: string) => {
+    if (phase.stage !== "idle" || externalBusy) return;
+    discardAudioReview();
+    setError(null);
+    setResult(null);
+    setExternalResult(null);
+    setFileName(file.name);
+    setResultFile(file);
+    setPhase({ stage: "uploading", fraction: 0 });
+    try {
+      const normalized = await submitBitMindMedia(
+        mediaType,
+        file,
+        rawKey,
+        { image: analyzeBitMindImage, video: analyzeBitMindVideo },
+        (fraction) => {
+          setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
+        }
+      );
+      setExternalResult(normalized);
+      void history.addExternal(normalized, file);
+      setPhase({ stage: "idle" });
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPhase({ stage: "idle" });
     }
@@ -470,6 +510,8 @@ export default function App() {
                 backendState={state}
                 onSubmit={submit}
                 onZeroTrueSubmit={submitZeroTrueAudio}
+                onBitMindSubmit={submitBitMind}
+                onClearError={() => setError(null)}
                 externalProfiles={externalProvider.profiles}
                 activeSelections={externalProvider.selections}
                 onSelectModel={externalProvider.setActiveSelection}
