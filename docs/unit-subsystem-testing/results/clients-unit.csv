@@ -1,0 +1,368 @@
+subsystem,component,test,outcome,seconds
+User Interfaces,Audio workbench,"audioWorkbench.test.mjs::Fine Scan bounds transient retries and stops for rate limits, model changes and cancellation",passed,0.660537
+User Interfaces,Audio workbench,"audioWorkbench.test.mjs::Fine Scan maps valid scores, tolerates partial failures, and preserves the initial recording",passed,0.012202
+User Interfaces,Audio workbench,audioWorkbench.test.mjs::Fine Scan plans exact four-second excerpts and caps a fractional end-aligned hop,passed,0.017682
+User Interfaces,Audio workbench,audioWorkbench.test.mjs::ZeroTrue and custom remain recording-level even when a response includes apparent timestamps,passed,0.009370
+User Interfaces,Audio workbench,audioWorkbench.test.mjs::official window evidence preserves the recording verdict and rejects unknown or misaligned windows,passed,0.017934
+User Interfaces,Audio workbench,audioWorkbench.test.mjs::plot budget bounds the overview and cooperative jobs can be cancelled,passed,0.164273
+User Interfaces,Audio workbench,"audioWorkbench.test.mjs::radix-2 FFT matches a naive DFT and STFT resolves known frequency, DC, and Nyquist",passed,0.006164
+User Interfaces,Audio workbench,"audioWorkbench.test.mjs::timeline geometry handles clipping, reverse drags, focus and union coverage",passed,0.000195
+User Interfaces,External model calls,externalProvider.test.mjs::getPath: extracts nested and array properties safely,passed,0.000076
+User Interfaces,External model calls,"externalProvider.test.mjs::normalizeConfidence: handles 0..1, 0..100, and invalid inputs",passed,0.000059
+User Interfaces,External model calls,externalProvider.test.mjs::normalizeExternalResponse: maps boolean isAI directly,passed,0.002066
+User Interfaces,External model calls,externalProvider.test.mjs::normalizeExternalResponse: maps label to AI or real,passed,0.000242
+User Interfaces,External model calls,externalProvider.test.mjs::normalizeExternalResponse: returns inconclusive for unknown labels,passed,0.000135
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: allows empty API key when authType is none,passed,0.000080
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: enforces HTTPS for remote hosts,passed,0.000085
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: permits HTTP for localhost and 127.0.0.1,passed,0.000127
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: rejects URL fragments,passed,0.000073
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: rejects colliding imageField and modelField,passed,0.000090
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: rejects credentials embedded in URL,passed,0.000077
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: rejects invalid URL,passed,0.000094
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: rejects missing endpoint,passed,0.000248
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: requires API key when authType is bearer or header,passed,0.000119
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: valid default config,passed,0.012915
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: validates additionalHeaders JSON,passed,0.000128
+User Interfaces,External model calls,externalProvider.test.mjs::validateExternalConfig: validates custom header name,passed,0.000174
+User Interfaces,External model calls,externalProvider.test.mjs::verdictForExternal: computes correct verdict based on confidence threshold,passed,0.000043
+User Interfaces,Multi-model registry and history,"multiModelRegistry.test.mjs::Error handling surfaces explicit actionable messages for 401, 429, 500, invalid JSON, CORS, timeout, and url_json upload",passed,0.001597
+User Interfaces,Multi-model registry and history,"multiModelRegistry.test.mjs::Issue #90: External results persist in history with exact verdict, confidence, model metadata, and zero secrets",passed,0.000163
+User Interfaces,Multi-model registry and history,multiModelRegistry.test.mjs::Legacy single-provider migration into multi-model registry is idempotent and preserves credentials,passed,0.000902
+User Interfaces,Multi-model registry and history,multiModelRegistry.test.mjs::Multi-model CRUD allows duplicate display names and same endpoint with distinct modelId,passed,0.005178
+User Interfaces,Multi-model registry and history,"multiModelRegistry.test.mjs::Security validation rejects insecure remote HTTP, embedded URL secrets, reserved headers, and field collisions",passed,0.001333
+User Interfaces,Multi-model registry and history,"multiModelRegistry.test.mjs::callExternalModel dispatches image, audio, direct video, and explicit extracted frames accurately",passed,0.020150
+User Interfaces,Navigation,navigationSync.test.mjs::Centralized navigation synchronizes view and URL consistently and avoids duplicate history,passed,0.000110
+User Interfaces,Navigation,navigationSync.test.mjs::Preserves Hex Viewer launch context only on explicit Signature->Hex handoff and clears stale context,passed,0.000082
+User Interfaces,Navigation,navigationSync.test.mjs::Resolves view consistently on initial load and refresh from hash or pathname,passed,0.000464
+User Interfaces,ZeroTrue audio client,zerotrueAudio.test.mjs::does not present pending or unrecognized responses as completed detections,passed,0.000235
+User Interfaces,ZeroTrue audio client,zerotrueAudio.test.mjs::maps a completed ZeroTrue audio score without inventing timeline windows,passed,0.000890
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Data transparency: handles missing dimensions and unexposed pHash safely without fabrication,passed,0.013382
+Forensic Utilities,Duplicate image detector (PDF report),"forensicReport.test.mjs::Failed files: reported accurately when present, cleanly omitted when zero",passed,0.027986
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Pagination: multi-image batches paginate cleanly across multiple pages,passed,0.030848
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Repeatability: multiple successive report builds generate fresh isolated instances,passed,0.022198
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Report ID and date: generates valid structured ID and timezone,passed,0.016017
+Forensic Utilities,Duplicate image detector (PDF report),"forensicReport.test.mjs::Report button state: unavailable before comparison, available after success",passed,0.000541
+Forensic Utilities,Duplicate image detector (PDF report),"forensicReport.test.mjs::Report content: includes exact duplicates, visually similar, and no strong matches",passed,0.021895
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Report fidelity: Hamming distance and similarity percentages match API response exactly,passed,0.015465
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Report fidelity: preserves full 64-character SHA-256 digest without truncation,passed,0.015664
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Report generation: builds valid multi-page PDF from current result data,passed,0.040171
+Forensic Utilities,Duplicate image detector (PDF report),"forensicReport.test.mjs::Security check: generated PDF contains zero API keys, auth tokens, or private paths",passed,0.012396
+Forensic Utilities,Duplicate image detector (PDF report),forensicReport.test.mjs::Typography safety: long filenames and hashes wrap without crashing,passed,0.010010
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Batch validation: allows mixed format combinations in single batch,passed,0.000069
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Batch validation: continues when partial files fail if at least 2 valid remain,passed,0.000054
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Batch validation: enforces maximum 20 files limit,passed,0.000150
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Batch validation: minimum 2 files required,passed,0.000360
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Batch validation: rejects when total batch size exceeds 200 MB,passed,0.000068
+Forensic Utilities,Duplicate image detector (web client),"duplicateDetector.test.mjs::File validation: accepts valid PNG, JPG, JPEG, and WEBP formats",passed,0.001223
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::File validation: rejects empty files and oversized files,passed,0.000162
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::File validation: rejects invalid extensions and mime types,passed,0.000402
+Forensic Utilities,Duplicate image detector (web client),duplicateDetector.test.mjs::Response structure & mathematical consistency verification,passed,0.000217
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: East longitude produces positive decimal,passed,0.000053
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: North latitude produces positive decimal,passed,0.000085
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: South latitude produces negative decimal,passed,0.000060
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: West longitude produces negative decimal,passed,0.000054
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: rejects invalid minute and second ranges,passed,0.000052
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: rejects missing or invalid direction references,passed,0.000049
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Conversion: resolveCoordinateComponent resolves numbers and rationals,passed,0.000486
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Formatting: formatDms formats latitude and longitude accurately,passed,0.000081
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Validation: handles negative altitude reference (below sea level),passed,0.000158
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Validation: parseAndValidateGps parses pre-computed decimal coordinates,passed,0.000271
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Validation: parseAndValidateGps parses rational DMS arrays and generates map links,passed,0.000644
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Validation: rejects out-of-bounds latitude and longitude,passed,0.000316
+Forensic Utilities,EXIF metadata viewer,exif-gps.test.mjs::GPS Validation: safely handles zero coordinates with valid refs,passed,0.000172
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Export: exportMetadataToJson serializes complete structured report,passed,0.002347
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Extraction: extractMetadataFromFile handles clean file with zero EXIF without crashing,passed,0.001180
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: calculateAspectRatio detects standard and portrait ratios,passed,0.000206
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: formatAperture formats F-number,passed,0.000190
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: formatExposureTime formats fractions and whole seconds accurately,passed,0.001000
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: formatFocalLength formats millimeters,passed,0.000148
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: normalizeDateMetadata preserves raw dates and detects timezone offset,passed,0.000371
+Forensic Utilities,EXIF metadata viewer,exif-metadata.test.mjs::Metadata Normalizer: tag descriptions return correct human-friendly names,passed,0.000231
+Forensic Utilities,EXIF metadata viewer,"exif-validation.test.mjs::File Validation: accepts valid JPEG, PNG, WebP, and TIFF files",passed,0.000110
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: detects JPEG magic bytes,passed,0.000467
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: detects PNG magic bytes,passed,0.000067
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: detects TIFF Little-Endian (II) and Big-Endian (MM) magic bytes,passed,0.000052
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: detects WebP magic bytes,passed,0.000052
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: detects renamed non-image files with mismatched headers,passed,0.001461
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: rejects 0-byte empty files,passed,0.000104
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: rejects oversized files exceeding 50 MB,passed,0.000064
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: rejects unknown binary signatures,passed,0.000052
+Forensic Utilities,EXIF metadata viewer,exif-validation.test.mjs::File Validation: rejects unsupported file extensions,passed,0.000107
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Classifies ZIP signature with .docx extension conservatively as POSSIBLE CONTAINER FORMAT,passed,0.000652
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects MP4 via structured ftyp box at offset 4 and rejects misleading mid-file 'ftyp',passed,0.003980
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects PDF at offset 0 and validates %%EOF marker,passed,0.000198
+Forensic Utilities,File signature analyzer,"fileSignatureAnalyzer.test.mjs::Detects non-zero offset signatures (POSIX TAR at +257, DICOM at +128, PDF with preamble)",passed,0.000344
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects standard ZIP archive with .zip extension as MATCH,passed,0.000314
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects truncated headers (partial PNG and partial ftyp box) as INSUFFICIENT DATA,passed,0.000143
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects valid JPEG signature with matching extension and MIME,passed,0.002810
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Detects valid PNG signature and parses IHDR dimensions,passed,0.000283
+Forensic Utilities,File signature analyzer,"fileSignatureAnalyzer.test.mjs::Differentiates RIFF subtypes (WebP, WAV, AVI, and generic RIFF)",passed,0.000313
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Distinguishes EBML WebM vs MKV and handles conservative JSON/XML and double extensions,passed,0.000564
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Handles empty (0-byte) files as INSUFFICIENT DATA,passed,0.000080
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Handles unknown binary files cleanly,passed,0.000131
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Highlights MIME mismatch when extension matches binary signature but browser MIME conflicts,passed,0.000110
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Highlights extension mismatch when ZIP archive is disguised as invoice.jpg,passed,0.000209
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Inspects large files via bounded File.slice() without reading full payload,passed,0.000075
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::Rejects malformed/non-File inputs and oversized files gracefully,passed,0.000315
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::ZIP validation identifies OOXML and EPUB subtypes from parsed sequential LFH entries,passed,0.000145
+Forensic Utilities,File signature analyzer,fileSignatureAnalyzer.test.mjs::ZIP validation ignores arbitrary container-like strings inside body payload,passed,0.000169
+Forensic Utilities,File signature analyzer,"fileSignatureAnalyzer.test.mjs::ZIP validation rejects truncated header, filename, and extra fields without passing structural check",passed,0.000102
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::File reading: empty file, small file, multi-window navigation, end-of-file reads, invalid ranges",passed,0.001490
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Formatting: uppercase HEX bytes, offsets, ASCII conversion, and partial rows",passed,0.000823
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Hex keyboard focus moves with repeated navigation, Shift+Arrow selection, and post-window load",passed,0.000491
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Hex keyboard navigation resolves arrow targets, row boundaries, file limits, and window boundaries",passed,0.000231
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Integration: File Signature Analyzer hands off offset, length, and format for Hex Viewer highlighting",passed,0.001111
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Offset parsing validates hex, decimal, 0x prefixes, and out-of-range offsets",passed,0.040244
+Forensic Utilities,Hex viewer,hexViewer.test.mjs::Performance & safety: 500 MB file reads only 4 KB window via slice and sanitizes filename,passed,0.000444
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Search: HEX with spaces, invalid HEX, case-insensitive ASCII, multiple matches, cross-chunk boundaries, cancellation",passed,0.001084
+Forensic Utilities,Hex viewer,"hexViewer.test.mjs::Selection: single-byte, reversed multi-byte range, exact count, HEX/ASCII copy, and copy limit",passed,0.000500
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: case-insensitive match (uppercase vs lowercase),passed,0.000191
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: different hashes report non-match,passed,0.000130
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: empty inputs return validation error,passed,0.000131
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: identical hashes match,passed,0.002065
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: ignores surrounding whitespace and 0x prefix,passed,0.000139
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: invalid hash A returns valid=false with specific error,passed,0.000248
+Forensic Utilities,SHA-256 generator and comparator,comparison.test.mjs::Comparison: invalid hash B returns valid=false with specific error,passed,0.000138
+Forensic Utilities,SHA-256 generator and comparator,"manifest.test.mjs::Manifest Verification: accurately categorizes MATCHED, MODIFIED, MISSING, UNEXPECTED, and INVALID",passed,0.000371
+Forensic Utilities,SHA-256 generator and comparator,manifest.test.mjs::Manifest Verification: detects and warns on duplicate filenames in manifest,passed,0.000138
+Forensic Utilities,SHA-256 generator and comparator,manifest.test.mjs::Manifest: createManifest correctly packages metadata and files,passed,0.009042
+Forensic Utilities,SHA-256 generator and comparator,manifest.test.mjs::Manifest: validateManifestJson accepts valid manifest object,passed,0.000236
+Forensic Utilities,SHA-256 generator and comparator,manifest.test.mjs::Manifest: validateManifestJson rejects invalid JSON and malformed schemas,passed,0.000504
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::Export: CSV and JSON formatting produce valid structured output,passed,0.000958
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::Formatting: formatBytes formats accurately across scale tiers,passed,0.000064
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::Formatting: getFileExtension extracts and normalizes extension,passed,0.000070
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::SHA-256 Service: produces NIST known hash for 'abc',passed,0.000360
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::SHA-256 Service: produces NIST known hash for empty input,passed,0.006322
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::SHA-256 Service: produces NIST known hash for long test string,passed,0.000236
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::Validation: getHashValidationError provides actionable feedback,passed,0.000167
+Forensic Utilities,SHA-256 generator and comparator,sha256.test.mjs::Validation: isValidSha256 recognizes valid and invalid 64-character hex strings,passed,0.000167
+Forensic Utilities,SHA-256 generator and comparator,"sha256.test.mjs::Validation: normalizeHash trims whitespace, strips 0x prefix, and lowercases",passed,0.000061
+Client Integrations,Chrome extension,audio-manager.test.mjs::ZeroTrue file scans retain each result in audio history without audio or API keys,passed,0.032970
+Client Integrations,Chrome extension,audio-manager.test.mjs::capture errors clean up and a later capture can start,passed,0.308485
+Client Integrations,Chrome extension,audio-manager.test.mjs::missing tab invocation explains how to grant access and cleans up,passed,0.307396
+Client Integrations,Chrome extension,audio-manager.test.mjs::starting playback on another tab closes the previous idle session,passed,0.616579
+Client Integrations,Chrome extension,"audio-manager.test.mjs::tab capture history keeps the captured page URL, while file uploads have no link",passed,0.001670
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::Audio HTML injection safety: malicious payloads are treated as literal text and do not execute or trigger sinks,passed,0.001046
+Client Integrations,Chrome extension,"audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: correctly classifies not_ai and not_ai_generated as human, avoiding substring false positives",passed,0.000129
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: detects no_speech / silence and leaves confidence null,passed,0.000054
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: handles boolean-only verdicts without inventing 0.95 or 0.05 probabilities,passed,0.000097
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: handles failed analysis status gracefully,passed,0.000053
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: handles missing probabilities and confidence without fabrication,passed,0.001657
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: normalizes 0-1 and 0-100 probability formats correctly,passed,0.000089
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: only includes CM score if explicitly provided as a number,passed,0.000067
+Client Integrations,Chrome extension,audio-security-and-verdicts.test.mjs::ZeroTrue audio parser: rejects invalid or out-of-range numbers without crashing,passed,0.000109
+Client Integrations,Chrome extension,audio-visuals.test.mjs::computeStftSpectrogram computes 0-8 kHz STFT bins for 16 kHz audio,passed,0.012207
+Client Integrations,Chrome extension,audio-visuals.test.mjs::computeWaveformEnvelope produces bounded min/max buckets,passed,0.001514
+Client Integrations,Chrome extension,"audio-visuals.test.mjs::renderAudioVisuals draws waveform, spectrogram, and per-window overlay for export",passed,0.020215
+Client Integrations,Chrome extension,background.test.mjs::BitMind URL 403 explains the source restriction and offers the file-upload fallback,passed,0.001178
+Client Integrations,Chrome extension,background.test.mjs::BitMind direct video URL: downloads with browser session/referrer then uploads multipart bytes,passed,0.002596
+Client Integrations,Chrome extension,background.test.mjs::BitMind side-panel image analysis uses the configured key and normalizes its result,passed,0.002103
+Client Integrations,Chrome extension,background.test.mjs::BitMind videos above 10 MB use the documented presigned S3 workflow,passed,0.009880
+Client Integrations,Chrome extension,background.test.mjs::Moody Lens server provider: image analysis through /api/v1/analyze/image,passed,0.001382
+Client Integrations,Chrome extension,background.test.mjs::Moody Lens server provider: whole video via 202 + job polling,passed,2.006391
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue automatic webpage scans upload the fetched image bytes to the documented file API,passed,0.002236
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue multi-modal provider: image analysis via /api/v1/analyze/file,passed,0.002831
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue multi-modal provider: video analysis via /api/v1/analyze/file,passed,0.003417
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue public video URLs use the documented multipart URL-analysis endpoint,passed,0.001972
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue side-panel video uploads the whole file instead of sampled frames,passed,0.002434
+Client Integrations,Chrome extension,background.test.mjs::ZeroTrue video URL falls back to file upload when the API cannot fetch the remote file,passed,0.002569
+Client Integrations,Chrome extension,background.test.mjs::a legacy video custom config migrates to the video engine,passed,0.000501
+Client Integrations,Chrome extension,background.test.mjs::clearing history waits for an image history write already in progress,passed,0.001171
+Client Integrations,Chrome extension,background.test.mjs::content scripts cannot clear saved history using the extension ID,passed,0.000319
+Client Integrations,Chrome extension,"background.test.mjs::extension panels can clear saved image, audio and video history without changing other storage",passed,0.000507
+Client Integrations,Chrome extension,background.test.mjs::image and video histories stay separate; old video message names still work,passed,0.000266
+Client Integrations,Chrome extension,background.test.mjs::install defaults keep the image and video engines apart,passed,0.001440
+Client Integrations,Chrome extension,background.test.mjs::private video URLs are never sent to BitMind,passed,0.001532
+Client Integrations,Chrome extension,background.test.mjs::secrets and the local audio stream are guarded,passed,0.002274
+Client Integrations,Chrome extension,background.test.mjs::unknown messages get no answer (other listeners may own them),passed,0.000857
+Client Integrations,Chrome extension,background.test.mjs::video auto-detection opt-in migration preserves explicit preferences and initializes legacy to disabled,passed,0.000734
+Client Integrations,Chrome extension,"background.test.mjs::video scan: BitMind frames, real hashing, cache without thumbnails, history",passed,0.035846
+Client Integrations,Chrome extension,background.test.mjs::video scans are really limited to 3 concurrent provider calls,passed,0.064651
+Client Integrations,Chrome extension,bounded-download.test.mjs::loadImageBlob and fetchPublicVideo: block private hosts and enforce redirect: error before HTTP status checks,passed,0.001912
+Client Integrations,Chrome extension,bounded-download.test.mjs::readBoundedStreamToBlob: rejects early when declared Content-Length exceeds limit,passed,0.013913
+Client Integrations,Chrome extension,bounded-download.test.mjs::readBoundedStreamToBlob: rejects empty responses,passed,0.000142
+Client Integrations,Chrome extension,bounded-download.test.mjs::readBoundedStreamToBlob: stops immediately and cancels stream when chunks exceed limit midway,passed,0.000288
+Client Integrations,Chrome extension,bounded-download.test.mjs::readBoundedStreamToBlob: streams chunks and succeeds when total bytes are within limit,passed,0.002218
+Client Integrations,Chrome extension,e2e-server.test.mjs::API errors come back as the server's plain-language message,skipped,0.000044
+Client Integrations,Chrome extension,e2e-server.test.mjs::audio deep analysis with engine mode moodylens (PCM -> WAV -> /analyze/audio),skipped,0.000064
+Client Integrations,Chrome extension,"e2e-server.test.mjs::image through the service worker (ANALYZE_IMAGE, provider moodylens)",skipped,0.000066
+Client Integrations,Chrome extension,e2e-server.test.mjs::server check: ready + models,skipped,0.000856
+Client Integrations,Chrome extension,e2e-server.test.mjs::video job: 202 + polling,skipped,0.000052
+Client Integrations,Chrome extension,"image-batch.test.mjs::CSV keeps per-file outcomes, quotes fields, and makes formula-like values inert",passed,0.000213
+Client Integrations,Chrome extension,image-batch.test.mjs::a local file read failure leaves the following images available for analysis,passed,0.000235
+Client Integrations,Chrome extension,image-batch.test.mjs::captures the selected provider for a run and retries only failed files,passed,0.000300
+Client Integrations,Chrome extension,image-batch.test.mjs::checks readiness for the requested provider and preserves the queue when setup is required,passed,0.000696
+Client Integrations,Chrome extension,"image-batch.test.mjs::empty, oversized, and unsupported files are skipped before the detector request",passed,0.001319
+Client Integrations,Chrome extension,"image-batch.test.mjs::intake is local, capped at 20 entries, and keeps files with the same name distinct",passed,0.003432
+Client Integrations,Chrome extension,image-batch.test.mjs::saved row summaries preserve confidence and verdicts and exclude raw provider payloads,passed,0.000984
+Client Integrations,Chrome extension,"image-batch.test.mjs::scans sequentially, finishes the current image on stop, and can resume",passed,0.000242
+Client Integrations,Chrome extension,image-batch.test.mjs::stopping during provider setup leaves files queued and sends zero images,passed,0.000150
+Client Integrations,Chrome extension,"multi-model-registry.test.mjs::Active image, audio (#205), and video (direct_video & extracted_frames) profile routing works end-to-end",passed,0.042773
+Client Integrations,Chrome extension,multi-model-registry.test.mjs::AudioProviderEngine validates security rules and normalizes responses without fabricating scores,passed,0.001653
+Client Integrations,Chrome extension,multi-model-registry.test.mjs::Idempotent migration converts legacy image and video custom configs into profiles and redacts public output,passed,0.000563
+Client Integrations,Chrome extension,"multi-model-registry.test.mjs::Multi-model CRUD, duplicate names, toggle/delete active fallback, and secret isolation across modalities",passed,0.004956
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::audio-manager.js auto fallback throws guidance error instead of ReferenceError when all providers are unconfigured,passed,0.003500
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::background.js TEST_MOODYLENS_SERVER handles override url/apiKey without mutating stored state and reports ready: false,passed,0.001339
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::sidepanel.html has no duplicate DOM IDs (including spAudioProviderSelect and spAudioModelBadge),passed,0.004305
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::sidepanel.js clearAudioReport resets lastAudioPcm so playback report does not reuse uploaded file visuals,passed,0.004065
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::sidepanel.js loadAndRenderGradcam ignores stale response after newer scan or cleared state,passed,0.001801
+Client Integrations,Chrome extension,pr231-review-regressions.test.mjs::sidepanel.js readFile clears stale image state on rejection and setImage clears imageErrorBanner,passed,0.001411
+Client Integrations,Chrome extension,provenance-bytes.test.mjs::data URIs and streamed fetch preserve SHA-256 of every original fixture,passed,0.031504
+Client Integrations,Chrome extension,"provenance-bytes.test.mjs::enforces encoded, declared and streamed 8 MiB limits",passed,0.002405
+Client Integrations,Chrome extension,provenance-bytes.test.mjs::percent encoding decodes raw bytes without UTF-8 or pixel normalization,passed,0.000656
+Client Integrations,Chrome extension,"provenance-bytes.test.mjs::public-host rules reject credentials, local/private/encoded IPs and unsafe schemes before fetch",passed,0.000607
+Client Integrations,Chrome extension,provenance-bytes.test.mjs::timeouts cover fetch and body; cancellation and HTTP errors suggest upload,passed,0.011562
+Client Integrations,Chrome extension,"provenance-declarations.test.mjs::caps hostile strings/actions, preserves unknown actions as literal text, handles malformed types",passed,0.000167
+Client Integrations,Chrome extension,provenance-declarations.test.mjs::conflicting or incompletely inspected source declarations remain not declared,passed,0.000151
+Client Integrations,Chrome extension,"provenance-declarations.test.mjs::extracts active fixture signer, tool, declared AI and actual recorded edits",passed,0.002612
+Client Integrations,Chrome extension,provenance-declarations.test.mjs::maps only exact source URIs from created actions; editing declarations do not imply origin,passed,0.000426
+Client Integrations,Chrome extension,provenance-declarations.test.mjs::never traverses ingredient/other manifests and labels only reported signing time,passed,0.000282
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::JPEG EXIF Software and XMP are unsigned hints; remote manifest is flagged without fetching,passed,0.000391
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::PNG signature recognition is independent of browser Latin-1/Windows-1252 aliases,passed,0.000910
+Client Integrations,Chrome extension,"provenance-metadata.test.mjs::WebP EXIF, XMP and C2PA chunks are bounded",passed,0.000163
+Client Integrations,Chrome extension,"provenance-metadata.test.mjs::compressed bombs, truncated iTXt, huge chunks and malicious text are safe",passed,0.002236
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::deterministic fuzz and all truncations never throw or falsely establish verification,passed,0.006276
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: compressed-metadata.png,passed,0.007643
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: corrupted-signature.png,passed,0.000569
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: large-stripped.jpg,passed,0.001991
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: plain.png,passed,0.003881
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: signed.png,passed,0.000490
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: stable-diffusion.png,passed,0.000623
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: stripped.jpg,passed,0.000523
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: truncated.png,passed,0.000362
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::fixture parser expectations: untrusted.png,passed,0.000474
+Client Integrations,Chrome extension,provenance-metadata.test.mjs::many compressed bombs cannot cause unbounded inflation work,passed,0.006294
+Client Integrations,Chrome extension,provenance-panel.test.mjs::HTML integration retains classic script and adds exactly the dedicated hook and local module,passed,0.001222
+Client Integrations,Chrome extension,"provenance-panel.test.mjs::all badges, cautions and hostile strings render as bounded literal text",passed,0.002259
+Client Integrations,Chrome extension,provenance-panel.test.mjs::detector class changes only affect a fresh disagreement note; detector DOM is untouched,passed,0.001066
+Client Integrations,Chrome extension,provenance-panel.test.mjs::fast selection switches abort old checks and discard out-of-order completion; clear resets,passed,0.002300
+Client Integrations,Chrome extension,provenance-panel.test.mjs::rejections become unavailable and disconnected checks cannot render,passed,0.001432
+Client Integrations,Chrome extension,provenance-panel.test.mjs::unavailable checks do not claim absent declarations or uninspected metadata,passed,0.000162
+Client Integrations,Chrome extension,provenance-panel.test.mjs::works with no Chrome/provider configuration and detector errors; Re-check repeats without persistence,passed,0.000540
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::adapter uses packaged URLs, offline settings, separate trust stores, and always disposes",passed,0.001913
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::browser SDK null reader means no credentials, including JPEGs deferred to the SDK",passed,0.002796
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::classification requires affirmative crypto, binding and trust evidence; invalid takes precedence",passed,0.000509
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::failure diagnostics identify load, trust, initialization, read and timeout stages without exposing raw errors",passed,0.006570
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::load errors, timeouts, aborts and unknown SDK errors become unavailable",passed,0.006709
+Client Integrations,Chrome extension,provenance-verifier.test.mjs::orchestration skips WASM only for clear marker absence and keeps hints unsigned,passed,0.000571
+Client Integrations,Chrome extension,provenance-verifier.test.mjs::real SDK Context serializes offline production anchors and never trusts the test signer,passed,0.044364
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: binding-mismatch, test-trusted",passed,0.004924
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: binding-mismatch, untrusted",passed,0.003241
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: corrupted-signature, test-trusted",passed,0.004900
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: corrupted-signature, untrusted",passed,0.004135
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: signed, test-trusted",passed,0.004723
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: signed, untrusted",passed,0.003276
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: untrusted, test-trusted",passed,0.003440
+Client Integrations,Chrome extension,"provenance-verifier.test.mjs::real WASM and c2patool agree: untrusted, untrusted",passed,0.003402
+Client Integrations,Chrome extension,provenance-verifier.test.mjs::real WASM rejects malformed file and reports no credentials for a stripped JPEG,passed,0.001775
+Client Integrations,Chrome extension,provenance-verifier.test.mjs::vendor hashes and the complete one-line same-extension worker patch are reproducible,passed,0.009603
+Client Integrations,Chrome extension,provider-readiness.test.mjs::BitMind video call rejects unsupported arbitrary URLs without frames,passed,0.005679
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Custom Video REST uses its own settings for readiness and scans,passed,0.034250
+Client Integrations,Chrome extension,"provider-readiness.test.mjs::Provider readiness: BitMind transitions through not_configured, unverified, verified, invalid",passed,0.000309
+Client Integrations,Chrome extension,"provider-readiness.test.mjs::Provider readiness: ZeroTrue transitions through not_configured, unverified, verified, invalid",passed,0.000209
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Saving a bitmind key supersedes an in-flight check of the old key,passed,0.000532
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Saving a zerotrue key supersedes an in-flight check of the old key,passed,0.309518
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Scanner settings and public status reflect 4-state provider readiness,passed,0.001458
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Selecting a video provider updates open scanner tabs,passed,0.001115
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Testing an unsaved bitmind key preserves the saved key status,passed,0.000369
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Testing an unsaved zerotrue key preserves the saved key status,passed,0.001031
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Video scans respect the saved bitmind key validation,passed,0.000419
+Client Integrations,Chrome extension,provider-readiness.test.mjs::Video scans respect the saved zerotrue key validation,passed,0.305389
+Client Integrations,Chrome extension,provider-readiness.test.mjs::isBitMindSupportedVideoUrl identifies supported platforms and media files,passed,0.001637
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::makeCacheKey: produces opaque sha256 cache keys without embedding raw URLs,passed,0.004808
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::migrateStorageIfNeeded: cleans legacy uppercase HTTP:// and HTTPS:// cache keys and history URLs,passed,0.001226
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::migrateStorageIfNeeded: removes legacy raw-URL cache keys and sanitizes history,passed,0.000684
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::sanitizeSourceUrl: redacts sensitive path tokens,passed,0.000088
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::sanitizeSourceUrl: rejects non-http/https protocols,passed,0.000057
+Client Integrations,Chrome extension,"url-privacy-and-cache.test.mjs::sanitizeSourceUrl: removes credentials, queries, and fragments from URLs",passed,0.000619
+Client Integrations,Chrome extension,url-privacy-and-cache.test.mjs::saveVideoHistory: preserves distinct query-parameterized videos sharing a base path while sanitizing URLs,passed,0.015169
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::1. A single video displays exactly one banner,passed,0.051258
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::10. Video source changes while analysis is pending discard the stale response and analyze the new source,passed,0.114788
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::11. Late error response from an old video source is discarded after source change,passed,0.113982
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::12. Detaching one video of shared-source pair preserves detection on remaining video,passed,0.114675
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::2. Multiple videos on the same webpage get exactly 1 banner each,passed,0.051233
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::3. Rapid scrolling does not duplicate banners,passed,0.031566
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::4. Repeated DOM mutations do not duplicate banners or cause loops,passed,0.031298
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::5. Video source changes update the existing banner rather than creating a new one,passed,0.050695
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::6. Video inside a container with thumbnail image does not display both image and video banners,passed,0.051481
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::7. SPA navigation / video removal cleans up banner immediately,passed,0.031485
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::8. Independent video auto-scan toggle controls video banners,passed,0.063249
+Client Integrations,Chrome extension,video-banner-dedup.test.mjs::9. YouTube player and thumbnail elements never generate conflicting image badges,passed,0.051778
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::BitMind multi-frame aggregation preserves a real zero score,passed,0.000750
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::bitmind: a single captured-frame fallback retains its position and scope through the worker and cache,passed,0.032464
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::bitmind: direct_upload records whole-video scope without inventing positions,passed,0.000623
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::bitmind: remote_url records whole-video scope without inventing positions,passed,0.001146
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::zerotrue: a single captured-frame fallback retains its position and scope through the worker and cache,passed,0.001615
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::zerotrue: direct_upload records whole-video scope without inventing positions,passed,0.000307
+Client Integrations,Chrome extension,video-evidence-provider.test.mjs::zerotrue: remote_url records whole-video scope without inventing positions,passed,0.001318
+Client Integrations,Chrome extension,video-report-panel.test.mjs::a blocked download keeps a retryable report and still releases its URL,passed,0.000204
+Client Integrations,Chrome extension,"video-report-panel.test.mjs::a source change, duration change or clear invalidates a previously rendered seek control",passed,0.000297
+Client Integrations,Chrome extension,video-report-panel.test.mjs::cached and mismatched evidence has no seek controls,passed,0.000179
+Client Integrations,Chrome extension,video-report-panel.test.mjs::downloads allowlisted JSON and releases its URL; clearing disables export,passed,0.000977
+Client Integrations,Chrome extension,"video-report-panel.test.mjs::renders safe text, missing outcomes and zero scores, and seeks a matching local preview",passed,0.001526
+Client Integrations,Chrome extension,video-report-panel.test.mjs::seeking failures are shown without losing the report,passed,0.000121
+Client Integrations,Chrome extension,video-report-panel.test.mjs::segment ranges and truncated coverage are visible without fabricated seeking,passed,0.002307
+Client Integrations,Chrome extension,video-report.test.mjs::an explicit empty captured-frame response marks each submitted frame unreported,passed,0.000096
+Client Integrations,Chrome extension,video-report.test.mjs::cached or unmatched frames never link to the current preview,passed,0.000135
+Client Integrations,Chrome extension,"video-report.test.mjs::duplicate, non-finite, negative and out-of-duration timestamps cannot seek",passed,0.000130
+Client Integrations,Chrome extension,"video-report.test.mjs::exports only typed result fields, excluding identifiers and arbitrary provider text",passed,0.000134
+Client Integrations,Chrome extension,video-report.test.mjs::large breakdowns are bounded and truncation is explicit in the export,passed,0.000212
+Client Integrations,Chrome extension,video-report.test.mjs::old cached results and model names do not imply captured-frame provenance,passed,0.000065
+Client Integrations,Chrome extension,"video-report.test.mjs::orders submitted frames and distinguishes unreported, unflagged and zero",passed,0.000900
+Client Integrations,Chrome extension,video-report.test.mjs::provider indexes and unverified timestamps never become seconds,passed,0.000260
+Client Integrations,Chrome extension,video-report.test.mjs::rounding across a minute and invalid times produce safe clock labels,passed,0.000072
+Client Integrations,Chrome extension,video-report.test.mjs::server segments retain both boundaries and probability semantics,passed,0.000185
+Client Integrations,Chrome extension,video-report.test.mjs::the backend frame adapter never uses a row index as a captured timestamp,passed,0.000127
+Client Integrations,Chrome extension,video-report.test.mjs::whole-video summary and a submitted still image have distinct coverage,passed,0.000174
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::clear during preparation aborts event waits and releases the old preview URL,passed,0.003573
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::clearing an in-flight request ignores late failure and disables its export,passed,0.000939
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::decode errors and denied host permissions make no detector request and allow retry,passed,0.000861
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::event timeout removes listeners and a subsequent wait can succeed,passed,0.001896
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::late success cannot replace a newer scan or re-enable its busy button,passed,0.002053
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::provider or URL replacement invalidates results and page close releases the preview,passed,0.001172
+Client Integrations,Chrome extension,video-sidepanel-state.test.mjs::unsupported non-video file is rejected with error banner and revokes any old video preview,passed,0.000772
+Client Integrations,Chrome extension,zerotrue-api.test.mjs::ZeroTrue URL analysis rejects invalid and private URLs before making a request,passed,0.000367
+Client Integrations,Chrome extension,zerotrue-api.test.mjs::ZeroTrue URL analysis uses multipart form fields on the documented API route,passed,0.013118
+Client Integrations,Chrome extension,zerotrue-normalizer.test.mjs::ZeroTrue image normalizer reads documented ai_probability response,passed,0.000441
+Client Integrations,Chrome extension,zerotrue-normalizer.test.mjs::ZeroTrue image normalizer reads human_created result without probability,passed,0.000374
+Client Integrations,Chrome extension,zerotrue-normalizer.test.mjs::ZeroTrue image normalizer supports percentage details_summary,passed,0.000062
+Client Integrations,Chrome extension,zerotrue-normalizer.test.mjs::ZeroTrue video normalizer supports documented human result envelope,passed,0.000121
+Client Integrations,Telegram bot,::test_analysis_lookup_checks_response_identity[[]],passed,0.000
+Client Integrations,Telegram bot,::test_analysis_lookup_checks_response_identity[invalid JSON],passed,0.000
+Client Integrations,Telegram bot,"::test_analysis_lookup_checks_response_identity[{""analysis_id"": ""a different result""}]",passed,0.000
+Client Integrations,Telegram bot,::test_api_error_message_is_passed_through_verbatim,passed,0.001
+Client Integrations,Telegram bot,::test_bot_handlers_regression_start_photo_document_and_error,passed,0.008
+Client Integrations,Telegram bot,::test_completed_scans_deliver_a_report_via_the_telegram_transport[audio],passed,0.008
+Client Integrations,Telegram bot,::test_completed_scans_deliver_a_report_via_the_telegram_transport[image],passed,0.035
+Client Integrations,Telegram bot,::test_completed_scans_deliver_a_report_via_the_telegram_transport[video],passed,2.014
+Client Integrations,Telegram bot,::test_faceswap_and_recompressed_ai_not_classified_likely_real,passed,0.008
+Client Integrations,Telegram bot,::test_failed_or_expired_report_keeps_the_scan_and_explains_recovery[200-Telegram could not send the report],passed,0.008
+Client Integrations,Telegram bot,::test_failed_or_expired_report_keeps_the_scan_and_explains_recovery[404-Send the media again],passed,0.011
+Client Integrations,Telegram bot,::test_failed_or_expired_report_keeps_the_scan_and_explains_recovery[429-Try again in 12 seconds],passed,0.009
+Client Integrations,Telegram bot,::test_failed_or_expired_report_keeps_the_scan_and_explains_recovery[503-temporarily unavailable],passed,0.011
+Client Integrations,Telegram bot,::test_format_progress_and_gauge,passed,0.000
+Client Integrations,Telegram bot,::test_format_result_escapes_and_reports_missing_audio,passed,0.000
+Client Integrations,Telegram bot,::test_group_results_keep_the_summary_and_other_senders_cannot_fetch_details,passed,0.022
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[audio-backend],passed,0.007
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[audio-real],passed,0.007
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[audio-stub],passed,0.007
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[image-backend],passed,0.009
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[image-real],passed,0.009
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[image-stub],passed,0.008
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[video-backend],passed,0.008
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[video-real],passed,0.007
+Client Integrations,Telegram bot,::test_initialized_execution_modes_offer_reports_only_for_backend_results[video-stub],passed,0.009
+Client Integrations,Telegram bot,::test_lightweight_scorer_produces_input_dependent_image_and_audio_scores,passed,0.181
+Client Integrations,Telegram bot,::test_limiter_window_and_one_video_per_user,passed,0.000
+Client Integrations,Telegram bot,::test_load_settings_supports_env_aliases_and_port,passed,0.005
+Client Integrations,Telegram bot,::test_old_report_button_is_refused_when_backend_client_is_unavailable[backend],passed,0.007
+Client Integrations,Telegram bot,::test_old_report_button_is_refused_when_backend_client_is_unavailable[real],passed,0.007
+Client Integrations,Telegram bot,::test_old_report_button_is_refused_when_backend_client_is_unavailable[stub],passed,0.007
+Client Integrations,Telegram bot,::test_pick_media_routes_by_attachment_type,passed,0.000
+Client Integrations,Telegram bot,::test_report_button_is_bound_to_sender_chat_result_and_token,passed,0.000
+Client Integrations,Telegram bot,::test_report_keeps_zero_and_valid_windows_when_optional_fields_are_missing_or_malformed,passed,0.000
+Client Integrations,Telegram bot,::test_report_preserves_video_evidence_and_uses_an_allowlist,passed,0.000
+Client Integrations,Telegram bot,::test_report_retains_the_bot_chat_allowlist,passed,0.013
+Client Integrations,Telegram bot,::test_unreachable_api_is_a_plain_message,passed,0.000
+Client Integrations,Telegram bot,::test_verdict_band_edges_and_error_fallback,passed,0.000
+Client Integrations,Telegram bot,::test_video_timeout_cancels_the_job,passed,0.001

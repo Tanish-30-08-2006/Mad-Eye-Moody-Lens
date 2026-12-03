@@ -9,8 +9,6 @@ Welcome to the documentation index for **Mad-Eye Moody Lens**, a multi-modal dee
 ```text
 docs/
 ├── README.md
-├── api-reference.md
-├── Mad-Eye-Moody-Lens-System-Design-Proposal.pdf
 ├── system-design/
 │   └── system-design-document.md
 ├── object-design/
@@ -32,6 +30,10 @@ docs/
 │   └── sha256-generator-comparator-eqa-test-guide.md
 ├── gui-testing/
 │   └── README.md
+├── 07-ui-ux/
+│   ├── wireframes/
+│   ├── interface-screenshots/
+│   └── user-workflows/
 ├── mutation-testing/
 │   ├── README.md
 │   ├── baseline-results.md
@@ -50,6 +52,13 @@ docs/
 ├── regression-testing/
 │   ├── main_regression_testing_report.md
 │   └── OAuth_RBAC/readme.md
+├── unit-subsystem-testing/
+│   ├── README.md
+│   └── results/
+├── integration-testing/
+│   ├── README.md
+│   ├── integration-tests/test_live_stack.py
+│   └── results/
 └── white-box-testing/
     ├── FINDINGS.md
     ├── README.md
@@ -62,8 +71,6 @@ docs/
 
 - **[System Design Document](system-design/system-design-document.md):** Architectural overview, software layers, subsystem responsibilities, workflows, and key design decisions.
 - **[Object Design Document](object-design/object-design-document.md):** Core domain objects (`User`, `Job`, `Analysis`), detector and service collaborations, and feature-wise object responsibilities.
-- **[API Reference](api-reference.md):** Backend REST endpoint specifications, authentication headers, error payloads, and response schemas.
-- **[System Design Proposal (PDF)](Mad-Eye-Moody-Lens-System-Design-Proposal.pdf):** Original course system design proposal document.
 
 ---
 
@@ -84,6 +91,9 @@ Equivalence Class Analysis (EQA) sheets define valid/invalid input classes per f
 ## Testing Documentation
 
 - **Mutation Testing:** [Overview & Scope](mutation-testing/README.md) · [Commands](mutation-testing/commands.md) · [Baseline Results](mutation-testing/baseline-results.md) · [Final Results](mutation-testing/final-results.md) · [Results Table](mutation-testing/results-table.md) · [Survivor Triage](mutation-testing/survivor-triage.md) · [Presentation](mutation-testing/presentation.md) — Evaluates test assertion strength across critical backend, extension, provenance, and forensic modules using `mutmut` and StrykerJS.
-- **GUI Testing:** [GUI Test Plan & Procedure](gui-testing/README.md) — Manual UI/UX, accessibility, responsive layout, and workflow verification cases for the React web application.
+- **GUI Testing:** [GUI Test Plan & Procedure](gui-testing/README.md) — Includes File Signature Analyzer and Hex Viewer cases, accessibility, responsive layout, and workflow verification.
+- **UI/UX Documentation:** [Wireframes, screenshots, workflows and reliability review](07-ui-ux/README.md) — Source-derived layouts, actual interface captures, traceability and SRE-oriented review guidance.
 - **White-box Testing:** [Audit Summary & Coverage](white-box-testing/README.md) · [Test Commands](white-box-testing/TESTING.md) · [Findings](white-box-testing/FINDINGS.md) — Code-level coverage measurements and defect findings across the backend, frontend, extension, and Telegram bot.
 - **Regression Testing:** [Main Regression Report](regression-testing/main_regression_testing_report.md) · [Regression Testing Guide](regression-testing/OAuth_RBAC/readme.md) — Full-stack automated suite results, parity/lint verification, and regression methodology.
+- **Unit & Sub-system Testing:** [Report](unit-subsystem-testing/README.md) — Unit tests grouped by the seven sub-systems of the System Design Document, with per-sub-system results, backend coverage, and per-test result files.
+- **Integration Testing:** [Report](integration-testing/README.md) · [Live-stack Suite](integration-testing/integration-tests/test_live_stack.py) — Contract, in-process and cross-process integration across the sub-system interfaces (stub and real-model stacks), client ↔ backend tests, and a system run with real media.

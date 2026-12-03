@@ -1,0 +1,2 @@
+Select from offset 7 to offset 21 (inclusive).
+Expected: 15 bytes, text 'Mad-Eye Moody L'.

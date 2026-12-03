@@ -17,6 +17,7 @@ import { ExifViewerPage } from "./features/forensic-utilities/exif-viewer/compon
 import { FileSignatureAnalyzerPage } from "./features/forensic-utilities/file-signature-analyzer/components/FileSignatureAnalyzerPage";
 import type { HexViewerNavigationRequest } from "./features/forensic-utilities/file-signature-analyzer/types/signature.types";
 import { HexViewerPage } from "./features/forensic-utilities/hex-viewer/components/HexViewerPage";
+import { type AudioReport, type AudioReview, externalAudioReport, siteAudioReport } from "./features/audio-workbench/evidence";
 import type { HexViewerLaunchContext } from "./features/forensic-utilities/hex-viewer/types/hex-viewer.types";
 import {
   type AppView,
@@ -46,9 +47,16 @@ import { useExternalProviderConfig } from "./hooks/useExternalProviderConfig";
 import { useHistory } from "./hooks/useHistory";
 import { useJobPolling } from "./hooks/useJobPolling";
 import { useModels } from "./hooks/useModels";
-import { callExternalProvider, ExternalAnalysisResult } from "./services/externalProvider";
+import {
+  callExternalModel,
+  ExternalAnalysisResult,
+  ExternalModality,
+  ExternalModelProfile,
+} from "./services/externalProvider";
 import { submitBitMindMedia } from "./services/bitmind";
 import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
+
+type AudioUpload = { id: number; controller: AbortController };
 
 export default function App() {
   const { models, state, byKey } = useModels();
@@ -65,6 +73,7 @@ export default function App() {
   const [externalResult, setExternalResult] = useState<ExternalAnalysisResult | null>(null);
   const [externalBusy, setExternalBusy] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalModality, setModalModality] = useState<ExternalModality>("image");
   const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
 
   const [fileName, setFileName] = useState("");
@@ -72,6 +81,9 @@ export default function App() {
   const [resultFile, setResultFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
+  const [audioReview, setAudioReview] = useState<AudioReview | null>(null);
+  const audioSequence = useRef(0);
+  const activeAudio = useRef<AudioUpload | null>(null);
 
   const [hexLaunchContext, setHexLaunchContext] = useState<HexViewerLaunchContext | null>(null);
 
@@ -188,6 +200,30 @@ export default function App() {
 
   const job = useJobPolling(jobId);
 
+  const discardAudioReview = () => {
+    setAudioReview(null);
+    const previous = activeAudio.current;
+    activeAudio.current = null;
+    if (previous) {
+      previous.controller.abort();
+      setPhase({ stage: "idle" });
+      setExternalBusy(false);
+    }
+  };
+  useEffect(() => () => activeAudio.current?.controller.abort(), []);
+
+  const startMediaUpload = (type: MediaType) => {
+    discardAudioReview();
+    if (type !== "audio") return null;
+    const upload = { id: ++audioSequence.current, controller: new AbortController() };
+    activeAudio.current = upload;
+    return upload;
+  };
+  const finishAudio = (upload: AudioUpload, file: File, report: AudioReport) => {
+    activeAudio.current = null;
+    setAudioReview({ id: upload.id, file, report });
+  };
+
   const finish = (r: AnalysisResult, name: string) => {
     setExternalResult(null);
     setResult(r);
@@ -213,6 +249,8 @@ export default function App() {
   }, [job, jobId]);
 
   const submit = async (type: MediaType, file: File) => {
+    const audio = startMediaUpload(type);
+    const signal = audio?.controller.signal;
     setError(null);
     setResult(null);
     setExternalResult(null);
@@ -221,6 +259,7 @@ export default function App() {
     setPhase({ stage: "uploading", fraction: 0 });
 
     const onUpload = (fraction: number) => {
+      if (signal?.aborted) return;
       // When the bytes are sent, image/audio switch to "analysing"; video waits for the 202.
       if (fraction >= 1 && type !== "video") setPhase({ stage: "analysing" });
       else setPhase({ stage: "uploading", fraction });
@@ -233,15 +272,21 @@ export default function App() {
         setJobId(j.job_id); // polling takes over
         return;
       }
-      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload);
+      const r = type === "image" ? await analyzeImage(file, onUpload) : await analyzeAudio(file, onUpload, { signal });
+      if (signal?.aborted) return;
+      if (audio) finishAudio(audio, file, siteAudioReport(r, "official"));
       finish(r, file.name);
     } catch (e) {
+      if (signal?.aborted) return;
+      if (audio) activeAudio.current = null;
       setError(e instanceof Error ? e.message : String(e));
       setPhase({ stage: "idle" });
     }
   };
 
-  const submitExternal = async (file: File) => {
+  const submitExternal = async (file: File, profile: ExternalModelProfile) => {
+    const audio = startMediaUpload(profile.modality);
+    const signal = audio?.controller.signal;
     setError(null);
     setResult(null);
     setExternalResult(null);
@@ -250,17 +295,27 @@ export default function App() {
     setExternalBusy(true);
 
     try {
-      const res = await callExternalProvider(file, externalProvider.config);
+      const res = await callExternalModel(file, profile);
+      if (signal?.aborted) return;
+      if (!profile.verified) {
+        externalProvider.markProfileVerified(profile.id);
+      }
       setExternalResult(res);
+      if (audio) finishAudio(audio, file, externalAudioReport(res));
+      history.addExternal(res, file.name);
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
+      if (signal?.aborted) return;
+      if (audio) activeAudio.current = null;
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setExternalBusy(false);
+      if (!signal?.aborted) setExternalBusy(false);
     }
   };
 
   const submitZeroTrueAudio = async (file: File, key: string) => {
+    const audio = startMediaUpload("audio")!;
+    const signal = audio.controller.signal;
     setError(null);
     setResult(null);
     setExternalResult(null);
@@ -270,10 +325,15 @@ export default function App() {
     const started = performance.now();
     try {
       const raw = await analyzeZeroTrueAudio(file, key, (fraction) => {
-        setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
-      });
-      finish(normalizeZeroTrueAudio(raw, Math.round(performance.now() - started)), file.name);
+        if (!signal.aborted) setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
+      }, { signal });
+      if (signal.aborted) return;
+      const result = normalizeZeroTrueAudio(raw, Math.round(performance.now() - started));
+      finishAudio(audio, file, siteAudioReport(result, "zerotrue"));
+      finish(result, file.name);
     } catch (e) {
+      if (signal.aborted) return;
+      activeAudio.current = null;
       setError(e instanceof Error ? e.message : String(e));
       setPhase({ stage: "idle" });
     }
@@ -281,6 +341,7 @@ export default function App() {
 
   const submitBitMind = async (mediaType: MediaType, file: File, rawKey: string) => {
     if (phase.stage !== "idle" || externalBusy) return;
+    discardAudioReview();
     setError(null);
     setResult(null);
     setExternalResult(null);
@@ -298,6 +359,7 @@ export default function App() {
         }
       );
       setExternalResult(normalized);
+      history.addExternal(normalized, file.name);
       setPhase({ stage: "idle" });
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
@@ -306,7 +368,8 @@ export default function App() {
     }
   };
 
-  const openSettings = (invitation?: string) => {
+  const openSettings = (modality: ExternalModality = "image", invitation?: string) => {
+    setModalModality(modality);
     setInvitationMessage(invitation || null);
     setModalOpen(true);
   };
@@ -396,22 +459,30 @@ export default function App() {
                 onZeroTrueSubmit={submitZeroTrueAudio}
                 onBitMindSubmit={submitBitMind}
                 onClearError={() => setError(null)}
-                externalConfig={externalProvider.config}
-                isExternalConfigured={externalProvider.isConfigured}
+                externalProfiles={externalProvider.profiles}
+                activeSelections={externalProvider.selections}
+                onSelectModel={externalProvider.setActiveSelection}
                 onExternalSubmit={submitExternal}
                 onOpenExternalSettings={openSettings}
                 isExternalBusy={externalBusy}
+                audioReview={audioReview}
+                onAudioSelectionChange={discardAudioReview}
               >
-                <div ref={resultRef} style={{ scrollMarginTop: 96 }}>
-                  {result && <ResultCard result={result} fileName={fileName} file={resultFile} />}
-                  {externalResult && (
-                    <ExternalResultCard
-                      result={externalResult}
-                      fileName={fileName}
-                      onAnalyseNative={() => resultFile && submit(externalResult.mediaType ?? "image", resultFile)}
-                    />
-                  )}
-                </div>
+                {workbench => (
+                  <div ref={resultRef} style={{ scrollMarginTop: 96 }}>
+                    {result && <ResultCard result={result} fileName={fileName} file={resultFile} showSegmentChart={!workbench} />}
+                    {externalResult && (
+                      <ExternalResultCard
+                        result={externalResult}
+                        fileName={fileName}
+                        onAnalyseNative={
+                          resultFile ? () => submit(externalResult.modality, resultFile) : undefined
+                        }
+                      />
+                    )}
+                    {workbench}
+                  </div>
+                )}
               </Analyser>
               <DetectorsAndTools onNavigate={navigateToView} />
               <ModelStats byKey={byKey} backendState={state} />
@@ -421,11 +492,17 @@ export default function App() {
                 entries={history.entries}
                 onClear={history.clear}
                 onOpen={(e) => {
+                  discardAudioReview();
                   setError(null);
                   setFileName(e.fileName);
                   setResultFile(null); // History keeps results only, never media
-                  setExternalResult(null);
-                  setResult(e.result);
+                  if (e.kind === "external" && e.externalResult) {
+                    setResult(null);
+                    setExternalResult(e.externalResult);
+                  } else if (e.result) {
+                    setExternalResult(null);
+                    setResult(e.result);
+                  }
                   requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
                 }}
               />
@@ -441,9 +518,11 @@ export default function App() {
       <ExternalProviderModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        config={externalProvider.config}
-        onSave={externalProvider.save}
-        onClear={externalProvider.clear}
+        profiles={externalProvider.profiles}
+        initialModality={modalModality}
+        onSaveProfile={externalProvider.addOrUpdateProfile}
+        onDeleteProfile={externalProvider.deleteProfile}
+        onToggleProfile={externalProvider.toggleProfileEnabled}
         invitationMessage={invitationMessage}
       />
 

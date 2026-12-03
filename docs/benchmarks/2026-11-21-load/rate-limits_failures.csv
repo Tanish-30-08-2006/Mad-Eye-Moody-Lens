@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences
+POST,/analyze/image,CatchResponseError('503 without Retry-After'),23
+POST,/analyze/audio,CatchResponseError('503 without Retry-After'),7

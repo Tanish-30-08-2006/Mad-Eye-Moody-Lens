@@ -1,0 +1,2 @@
+Hex search: FF D8 FF   (JPEG start)
+ASCII search: JFIF

@@ -1,0 +1,2 @@
+ASCII search: NOT-IN-THIS-FILE
+Hex search: DE AD BE EF

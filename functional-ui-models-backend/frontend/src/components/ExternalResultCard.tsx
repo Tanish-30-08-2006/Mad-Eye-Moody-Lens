@@ -1,4 +1,5 @@
-import { ExternalAnalysisResult } from "../services/externalProvider";
+import type { ExternalAnalysisResult } from "../services/externalProvider";
+import { MEDIA } from "../config/models";
 import { Disclosure, Tag, VerdictBadge, type VerdictBand } from "./ui";
 
 interface Props {
@@ -15,13 +16,13 @@ const VERDICT_DETAILS: Record<
     band: "likely_fake",
     short: "LIKELY AI",
     title: "Likely AI-generated or manipulated",
-    description: "The external AI model detected synthetic patterns, diffusion artifacts, or manipulation signatures.",
+    description: "The external AI model detected synthetic artifacts or manipulation signatures.",
   },
   likely_not_ai: {
     band: "likely_real",
     short: "LIKELY REAL",
     title: "Likely authentic media",
-    description: "The external AI model detected natural patterns consistent with authentic camera-captured media.",
+    description: "The external AI model evaluated this file as consistent with authentic human or camera recording.",
   },
   uncertain: {
     band: "uncertain",
@@ -38,7 +39,7 @@ const VERDICT_DETAILS: Record<
 };
 
 export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props) {
-  const v = VERDICT_DETAILS[result.verdict];
+  const v = VERDICT_DETAILS[result.verdict] || VERDICT_DETAILS.inconclusive;
   let endpointDomain = "External API";
   try {
     endpointDomain = new URL(result.endpoint).hostname;
@@ -46,12 +47,15 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
     // Keep fallback
   }
 
+  const modalityLabel = MEDIA[result.modality]?.label ?? "Media";
+  const shownFileName = fileName || result.fileName;
+
   return (
     <article className="result" aria-live="polite" aria-labelledby="external-result-title">
       <header className="result__head">
         <span className="label">
-          External Analysis · {result.providerName}
-          {fileName ? ` · ${fileName}` : ""}
+          External {modalityLabel} · {result.providerName}
+          {shownFileName ? ` · ${shownFileName}` : ""}
         </span>
         <span className="label mono">Processed in {(result.processingMs / 1000).toFixed(1)} s</span>
       </header>
@@ -61,6 +65,11 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <VerdictBadge band={v.band} label={v.short} />
             <Tag>{result.model}</Tag>
+            {result.videoAnalysisMode && (
+              <Tag>
+                {result.videoAnalysisMode === "extracted_frames" ? "Frame Extraction" : "Direct Video Upload"}
+              </Tag>
+            )}
           </div>
 
           <h3 id="external-result-title" className="result__title">
@@ -105,6 +114,30 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
         </div>
       </div>
 
+      {Array.isArray(result.frameBreakdown) && result.frameBreakdown.length > 0 && (
+        <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)", paddingBlock: 14 }}>
+          <Disclosure summary="Frame-level evidence" meta={`${result.frameBreakdown.length} frame(s)`}>
+            <ul className="checks" style={{ marginTop: 8 }}>
+              {result.frameBreakdown.map((f, idx) => (
+                <li key={`${f.timestamp}-${idx}`} className="check">
+                  <div>
+                    <div className="check__name mono">{f.timestamp.toFixed(2)}s</div>
+                    {f.explanation && <div className="check__model">{f.explanation}</div>}
+                  </div>
+                  <div className="check__pct">
+                    <VerdictBadge
+                      band={VERDICT_DETAILS[f.verdict]?.band || "neutral"}
+                      label={VERDICT_DETAILS[f.verdict]?.short || "NO VERDICT"}
+                    />
+                    <span>{f.confidence !== null ? `${Math.round(f.confidence * 100)}%` : "N/A"}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </div>
+      )}
+
       <div className="result__meta">
         <div className="external-disclaimer" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
           <p className="note">
@@ -117,6 +150,10 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
           <Disclosure summary="Endpoint & request metadata" meta={endpointDomain}>
             <div className="result__meta-grid">
               <div className="meta-item">
+                <span className="label">Modality</span>
+                <span className="meta-item__val">{modalityLabel}</span>
+              </div>
+              <div className="meta-item">
                 <span className="label">Provider</span>
                 <span className="meta-item__val">{result.providerName}</span>
               </div>
@@ -125,12 +162,16 @@ export function ExternalResultCard({ result, fileName, onAnalyseNative }: Props)
                 <span className="meta-item__val">{result.model}</span>
               </div>
               <div className="meta-item">
+                <span className="label">Profile ID</span>
+                <span className="meta-item__val mono">{result.profileId}</span>
+              </div>
+              <div className="meta-item">
                 <span className="label">Host Domain</span>
                 <span className="meta-item__val">{endpointDomain}</span>
               </div>
               <div className="meta-item">
                 <span className="label">Timestamp</span>
-                <span className="meta-item__val">{new Date(result.analyzedAt).toLocaleTimeString()}</span>
+                <span className="meta-item__val">{new Date(result.analyzedAt).toLocaleString()}</span>
               </div>
             </div>
           </Disclosure>

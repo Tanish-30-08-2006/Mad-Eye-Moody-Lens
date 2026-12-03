@@ -4,3 +4,6 @@ fakeredis>=2.23
 ruff>=0.6
 mypy>=1.10
 scikit-learn>=1.5   # benchmark metrics
+jinja2>=3.1          # C1 benchmark HTML report (bench/report.html.j2)
+hypothesis>=6.100  # property-based tests (H1): forensic grids, metrics
+pytest-cov>=5.0     # coverage reports; CI gate: --cov-fail-under=85

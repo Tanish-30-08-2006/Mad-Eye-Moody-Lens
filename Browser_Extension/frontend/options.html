@@ -81,18 +81,6 @@
             <div class="form-card">
               <div class="two-col">
                 <div>
-                  <label for="optAudioEngineSelect">Where audio is checked</label>
-                  <p class="help">Choose between your computer or cloud analysis.</p>
-                </div>
-                <select id="optAudioEngineSelect">
-                  <option value="auto">Automatic (this computer first, then cloud)</option>
-                  <option value="zerotrue">ZeroTrue cloud service</option>
-                  <option value="local">On this computer only (127.0.0.1:8765)</option>
-                </select>
-              </div>
-
-              <div class="two-col">
-                <div>
                   <label for="optZeroTrueKey">ZeroTrue API key</label>
                   <p class="help">
                     <a href="https://zerotrue.app" target="_blank" class="ext-link" rel="noopener noreferrer">Get a key at zerotrue.app &#x2197;</a>
@@ -166,7 +154,7 @@
               <span class="section-index mono">04</span>
               <div>
                 <h2 class="row-title">Custom connector</h2>
-                <p class="row-sub">Send images to your own HTTP POST service</p>
+                <p class="row-sub">Manage custom Image, Audio &amp; Video HTTP POST model profiles</p>
               </div>
             </div>
             <div class="row-right">
@@ -176,13 +164,52 @@
           </summary>
 
           <div class="row-panel">
+            <div class="form-card registry-card">
+              <div class="registry-head">
+                <div class="modality-tabs" role="tablist" aria-label="Filter saved model profiles by modality">
+                  <button type="button" class="tab-btn active" data-modality-tab="all">All</button>
+                  <button type="button" class="tab-btn" data-modality-tab="image">Image Models</button>
+                  <button type="button" class="tab-btn" data-modality-tab="audio">Audio Models</button>
+                  <button type="button" class="tab-btn" data-modality-tab="video">Video Models</button>
+                </div>
+                <button id="newProfileBtn" class="secondary" type="button">+ New Model Profile</button>
+              </div>
+              <div id="profileList" class="profile-list"></div>
+            </div>
+
             <form id="providerForm" class="form-card" novalidate>
+              <div class="registry-head">
+                <h3 id="profileFormTitle" class="form-section-title">Add Model Profile</h3>
+                <span id="editingProfilePill" class="pill muted" hidden>Editing</span>
+              </div>
+              <input id="editingProfileId" type="hidden" value="" />
+
+              <div class="two-col">
+                <div>
+                  <label for="profileModality">Media type</label>
+                  <p class="help">Modality</p>
+                </div>
+                <select id="profileModality">
+                  <option value="image">Image</option>
+                  <option value="audio">Audio</option>
+                  <option value="video">Video</option>
+                </select>
+              </div>
+
+              <div class="two-col">
+                <div>
+                  <label for="profileProviderName">Provider name</label>
+                  <p class="help">Vendor or backend label</p>
+                </div>
+                <input id="profileProviderName" maxlength="60" placeholder="e.g. Moody Lens, Hive, OpenRouter" />
+              </div>
+
               <div class="two-col">
                 <div>
                   <label for="providerName">Service name</label>
-                  <p class="help">Provider Display Name</p>
+                  <p class="help">Model Profile Display Name</p>
                 </div>
-                <input id="providerName" maxlength="60" value="Custom REST API" required />
+                <input id="providerName" maxlength="60" placeholder="e.g. Moody Image Detector" required />
               </div>
 
               <div class="two-col">
@@ -228,20 +255,28 @@
               </div>
 
               <details class="mml-disclosure">
-                <summary>Advanced: image request formatting</summary>
+                <summary id="requestSectionTitle">Advanced: request formatting</summary>
                 <div class="mml-disclosure-body">
                   <div class="two-col">
-                    <label for="imageTransport">Image payload format</label>
+                    <label for="imageTransport">Payload format</label>
                     <select id="imageTransport">
-                      <option value="url_json">JSON Image URL</option>
+                      <option value="url_json">JSON Media URL</option>
                       <option value="base64_json">JSON Base64 Data URI</option>
                       <option value="multipart">Multipart File Upload</option>
-                      <option value="binary">Raw Image Bytes</option>
+                      <option value="binary">Raw Media Bytes</option>
                     </select>
                   </div>
                   <div class="two-col">
-                    <label for="imageField">Image field name</label>
+                    <label for="imageField">Media field name</label>
                     <input id="imageField" value="image" required />
+                  </div>
+                  <div id="videoModeWrap" class="two-col" hidden>
+                    <label for="videoMode">Video execution mode</label>
+                    <select id="videoMode">
+                      <option value="auto">Auto (Whole video or frames)</option>
+                      <option value="direct_video">Direct Video Upload / URL Only</option>
+                      <option value="extracted_frames">Extracted Frames (Per-Frame Scoring)</option>
+                    </select>
                   </div>
                   <div class="two-col">
                     <label for="modelId">Model ID <span class="label-note">(optional)</span></label>
@@ -301,8 +336,9 @@
                 <div></div>
                 <div class="field-stack">
                   <div class="actions">
-                    <button id="saveConfig" class="primary" type="submit">Save</button>
+                    <button id="saveConfig" class="primary" type="submit">Save Model Profile</button>
                     <button id="testConfig" class="secondary" type="button">Test connection</button>
+                    <button id="cancelEditBtn" class="secondary" type="button" hidden>Cancel edit</button>
                   </div>
                   <p id="message" class="message" role="status">Credentials stay locally inside this browser profile.</p>
                 </div>

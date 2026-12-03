@@ -27,6 +27,8 @@ async function harness() {
     send: async message => { requests.push(message); return message.type === "SCAN_VIDEO" ? response(message.payload) : { ok: true }; },
     getActiveWebPageReferrer: async () => "https://example.test/", getImageMimeType: f => f.type,
     getDroppedFile: d => d.files[0], initSettingsPane: async () => {}, loadHistory: async () => {},
+    showErrorBanner: (id, pfx, msg) => { $(id).textContent = `${pfx}${msg}`; $(id).style.display = "block"; },
+    clearErrorBanner: id => { $(id).textContent = ""; $(id).style.display = "none"; },
   });
   vm.runInContext(pane, context); await tick();
   return { $, doc, window, revoked, requests, context, setResponse(fn) { response = fn; },
@@ -76,10 +78,13 @@ test("decode errors and denied host permissions make no detector request and all
   await h.$("spVideoUrlInput").fire("input"); await h.$("btnAnalyzeVideo").click();
   assert.match(h.$("videoExplanation").textContent, /site access/); assert.equal(h.$("btnAnalyzeVideo").disabled, false); await h.cleanup();
 });
-test("still-image preparation never leaves an old video preview or seekable video evidence", async () => {
-  const h = await harness(); h.file(); await h.run("selectedVideo.ready"); h.file("still.png", "image/png"); await h.run("selectedVideo.ready");
-  await h.$("btnAnalyzeVideo").click(); assert.equal(h.$("videoEvidenceInput").textContent, "Still image");
-  assert.deepEqual(h.revoked, ["blob:file-1"]); assert.equal(h.$("videoPreviewPlayer").src, ""); await h.cleanup();
+test("unsupported non-video file is rejected with error banner and revokes any old video preview", async () => {
+  const h = await harness(); h.file(); await h.run("selectedVideo.ready"); h.file("still.png", "image/png");
+  assert.equal(h.run("selectedVideo"), null);
+  assert.deepEqual(h.revoked, ["blob:file-1"]); assert.equal(h.$("videoPreviewPlayer").src, "");
+  assert.equal(h.$("videoStatusPill").textContent, "Unsupported file");
+  assert.match(h.$("videoErrorBanner").textContent, /not a video/);
+  await h.cleanup();
 });
 test("event timeout removes listeners and a subsequent wait can succeed", async () => {
   const h = await harness(); h.context.target = h.$("videoPreviewPlayer"); h.context.signal = new AbortController().signal;

@@ -1,9 +1,12 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import type { JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
+import type { ModalitySelections } from "../hooks/useExternalProviderConfig";
 import type { BackendState } from "../hooks/useModels";
 import { validateBitMindApiKey } from "../services/bitmind";
-import type { ExternalProviderConfig } from "../services/externalProvider";
+import type { ExternalModality, ExternalModelProfile } from "../services/externalProvider";
+import { AudioWorkbench } from "../features/audio-workbench/AudioWorkbench";
+import type { AudioReview } from "../features/audio-workbench/evidence";
 import { MEDIA_ICON, SendIcon } from "./Icons";
 import { ScanLine } from "./ScanLine";
 import { Disclosure, Dropzone, SectionHeader, Tag } from "./ui";
@@ -21,15 +24,18 @@ interface Props {
   backendState?: BackendState;
   onSubmit: (type: MediaType, file: File) => void;
   onZeroTrueSubmit: (file: File, apiKey: string) => void;
-  onBitMindSubmit: (type: MediaType, file: File, apiKey: string) => void;
+  onBitMindSubmit?: (type: MediaType, file: File, apiKey: string) => void;
   onClearError?: () => void;
-  externalConfig?: ExternalProviderConfig;
-  isExternalConfigured?: boolean;
-  onExternalSubmit?: (file: File) => void;
-  onOpenExternalSettings?: (invitation?: string) => void;
+  externalProfiles?: ExternalModelProfile[];
+  activeSelections?: ModalitySelections;
+  onSelectModel?: (modality: ExternalModality, selectionId: string) => void;
+  onExternalSubmit?: (file: File, profile: ExternalModelProfile) => void;
+  onOpenExternalSettings?: (modality?: ExternalModality, invitation?: string) => void;
   isExternalBusy?: boolean;
+  audioReview?: AudioReview | null;
+  onAudioSelectionChange?: () => void;
   /** Result card, rendered under the analyser. */
-  children?: ReactNode;
+  children?: ReactNode | ((audioWorkbench: ReactNode) => ReactNode);
 }
 
 const TYPES: MediaType[] = ["image", "audio", "video"];
@@ -84,32 +90,48 @@ export function Analyser({
   onZeroTrueSubmit,
   onBitMindSubmit,
   onClearError,
-  externalConfig,
-  isExternalConfigured = false,
+  externalProfiles = [],
+  activeSelections = { image: "native", audio: "local", video: "native" },
+  onSelectModel,
   onExternalSubmit,
   onOpenExternalSettings,
   isExternalBusy = false,
+  audioReview,
+  onAudioSelectionChange,
   children,
 }: Props) {
   const [type, setType] = useState<MediaType>("image");
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
-  const [imageProvider, setImageProvider] = useState<"local" | "bitmind" | "custom">("local");
-  const [videoProvider, setVideoProvider] = useState<"local" | "bitmind">("local");
-  const [audioProvider, setAudioProvider] = useState<"local" | "zerotrue">("local");
   const [bitMindKey, setBitMindKey] = useState("");
   const [showBitMindKey, setShowBitMindKey] = useState(false);
   const [zeroTrueKey, setZeroTrueKey] = useState("");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const audioPlayer = useRef<HTMLAudioElement>(null);
 
   const busy = phase.stage !== "idle" || isExternalBusy;
   const spec = MEDIA[type];
   const Icon = MEDIA_ICON[type];
-  const isBitMindSelected =
-    (type === "image" && imageProvider === "bitmind") ||
-    (type === "video" && videoProvider === "bitmind");
+
+  const enabledModalityProfiles = externalProfiles.filter((p) => p.modality === type && p.enabled);
+  const rawSelection = activeSelections[type] || (type === "audio" ? "local" : "native");
+  const selectedExternalProfile = rawSelection.startsWith("ext:")
+    ? enabledModalityProfiles.find((p) => p.id === rawSelection.slice(4)) ?? null
+    : null;
+  let effectiveSelection =
+    rawSelection.startsWith("ext:") && !selectedExternalProfile
+      ? type === "audio"
+        ? "local"
+        : "native"
+      : rawSelection;
+  if (effectiveSelection === "bitmind" && type === "audio") {
+    effectiveSelection = "local";
+  } else if (effectiveSelection === "zerotrue" && type !== "audio") {
+    effectiveSelection = "native";
+  }
+  const isBitMindSelected = (type === "image" || type === "video") && effectiveSelection === "bitmind";
 
   useEffect(() => {
     if (!file) {
@@ -123,6 +145,7 @@ export function Analyser({
 
   const switchType = (t: MediaType) => {
     if (busy) return;
+    if (type === "audio" && t !== type) onAudioSelectionChange?.();
     setType(t);
     setFile(null);
     setLocalError(null);
@@ -141,6 +164,7 @@ export function Analyser({
     setLocalError(null);
     onClearError?.();
     if (!f) return;
+    if (type === "audio" && f !== file) onAudioSelectionChange?.();
     const problem = validate(type, f);
     if (problem) {
       setFile(null);
@@ -150,43 +174,47 @@ export function Analyser({
     setFile(f);
   };
 
-  const handlePrimaryAnalyze = () => {
+  const handleAnalyse = () => {
     if (!file || busy) return;
     setLocalError(null);
     onClearError?.();
-
+    if (selectedExternalProfile) {
+      onExternalSubmit?.(file, selectedExternalProfile);
+      return;
+    }
     if (isBitMindSelected) {
       try {
         const validKey = validateBitMindApiKey(bitMindKey);
-        onBitMindSubmit(type, file, validKey);
+        onBitMindSubmit?.(type, file, validKey);
       } catch (err) {
         setLocalError(err instanceof Error ? err.message : String(err));
       }
       return;
     }
-
-    if (type === "image" && imageProvider === "custom") {
-      if (!isExternalConfigured) {
-        onOpenExternalSettings?.(
-          "Please configure your external API endpoint and credentials before analyzing."
-        );
-      } else {
-        onExternalSubmit?.(file);
-      }
-      return;
-    }
-
-    if (type === "audio" && audioProvider === "zerotrue") {
+    if (type === "audio" && effectiveSelection === "zerotrue") {
       onZeroTrueSubmit(file, zeroTrueKey.trim());
       return;
     }
-
     onSubmit(type, file);
   };
 
   const shownError = localError ?? error;
   const progressValue =
     phase.stage === "uploading" ? phase.fraction : phase.stage === "job" ? phase.job?.progress ?? 0 : undefined;
+
+  let externalHost = "";
+  if (selectedExternalProfile) {
+    try {
+      externalHost = new URL(selectedExternalProfile.endpoint).hostname;
+    } catch {
+      externalHost = selectedExternalProfile.endpoint;
+    }
+  }
+
+  const workbench = type === "audio" && file && url && audioReview?.file === file ? (
+    <AudioWorkbench key={audioReview.id} review={audioReview} player={audioPlayer}
+      serverAvailable={effectiveSelection === "local" && backendState !== "offline"} />
+  ) : null;
 
   return (
     <section className="home-section" id="analyse" aria-labelledby="analyse-h">
@@ -229,6 +257,142 @@ export function Analyser({
         <div id="analyser-panel" role="tabpanel" aria-labelledby={`tab-${type}`}>
           <div className="analyser-shell">
             <div className="analyser-card">
+              {/* Unified per-modality model selector */}
+              <div className="form-group">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <label className="label" htmlFor={`${type}-model-select`} style={{ marginBottom: 0 }}>
+                    {spec.label} detection model
+                  </label>
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    onClick={() => onOpenExternalSettings?.(type)}
+                  >
+                    Manage {spec.label} Models
+                  </button>
+                </div>
+
+                <select
+                  id={`${type}-model-select`}
+                  className="form-input"
+                  value={effectiveSelection}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    onSelectModel?.(type, next);
+                    if (next !== "bitmind") setShowBitMindKey(false);
+                    setLocalError(null);
+                    onClearError?.();
+                  }}
+                >
+                  {type === "image" && (
+                    <>
+                      <option value="native">Built-in pipeline (SDXL Detector + Face CNN)</option>
+                      <option value="bitmind">BitMind Oracle (API key)</option>
+                    </>
+                  )}
+                  {type === "audio" && (
+                    <>
+                      <option value="local">Local model (Wav2Vec2)</option>
+                      <option value="zerotrue">ZeroTrue cloud API</option>
+                    </>
+                  )}
+                  {type === "video" && (
+                    <>
+                      <option value="native">Built-in pipeline (24 frames + soundtrack)</option>
+                      <option value="bitmind">BitMind Video Oracle (API key)</option>
+                    </>
+                  )}
+                  {enabledModalityProfiles.length > 0 && (
+                    <optgroup label={`External ${spec.label} Models`}>
+                      {enabledModalityProfiles.map((p) => {
+                        const showVendor =
+                          p.providerName &&
+                          p.providerName !== p.name &&
+                          !/^External (Image|Audio|Video) Provider$/i.test(p.providerName);
+                        const suffixParts = [showVendor ? p.providerName : "", p.modelId ? p.modelId : ""].filter(Boolean);
+                        const optionLabel = suffixParts.length > 0 ? `${p.name} (${suffixParts.join(" · ")})` : p.name;
+                        return (
+                          <option key={p.id} value={`ext:${p.id}`}>
+                            {optionLabel}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                </select>
+
+                {isBitMindSelected && (
+                  <div style={{ marginTop: 10 }}>
+                    <label className="label" htmlFor="bitmind-api-key">
+                      BitMind API key
+                    </label>
+                    <div className="input-with-button">
+                      <input
+                        id="bitmind-api-key"
+                        className="form-input mono"
+                        type={showBitMindKey ? "text" : "password"}
+                        placeholder="Enter your BitMind API key"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={bitMindKey}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setBitMindKey(event.target.value);
+                          setLocalError(null);
+                          onClearError?.();
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="mml-btn mml-btn--ghost mml-btn--sm"
+                        disabled={busy}
+                        onClick={() => setShowBitMindKey((prev) => !prev)}
+                        aria-label={showBitMindKey ? "Hide BitMind API key" : "Show BitMind API key"}
+                      >
+                        {showBitMindKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                    <span className="form-help">
+                      Predefined BitMind Oracle configuration is applied automatically. The key stays in this page until
+                      it is closed or refreshed and is sent through this server to BitMind for this scan only.
+                    </span>
+                  </div>
+                )}
+
+                {type === "audio" && effectiveSelection === "zerotrue" && (
+                  <div style={{ marginTop: 10 }}>
+                    <label className="label" htmlFor="zerotrue-audio-key">
+                      ZeroTrue API key
+                    </label>
+                    <input
+                      id="zerotrue-audio-key"
+                      className="form-input mono"
+                      type="password"
+                      autoComplete="off"
+                      value={zeroTrueKey}
+                      disabled={busy}
+                      onChange={(event) => setZeroTrueKey(event.target.value)}
+                    />
+                    <span className="form-help">
+                      The key stays in this page until it is closed or refreshed. The audio and key are sent through
+                      this server to ZeroTrue for this scan.
+                    </span>
+                  </div>
+                )}
+
+                {selectedExternalProfile && (
+                  <p className="form-help" style={{ marginTop: 6 }}>
+                    Direct browser upload to <strong>{externalHost}</strong> ({selectedExternalProfile.requestConfig.transport}
+                    {type === "video"
+                      ? ` · ${selectedExternalProfile.requestConfig.videoMode === "extracted_frames" ? "browser keyframe extraction" : "direct video upload"}`
+                      : ""}
+                    {selectedExternalProfile.verified ? " · Verified" : " · Configured, not yet tested"}
+                    ). Credentials stay in your browser and never pass through Mad-Eye Moody Lens servers.
+                  </p>
+                )}
+              </div>
+
               <Dropzone
                 inputRef={fileInputRef}
                 accept={spec.accept}
@@ -245,7 +409,7 @@ export function Analyser({
                 {file && url && (
                   <figure className="analyser-preview" style={{ width: "100%" }}>
                     {type === "image" && <img src={url} alt="Preview of the selected image" />}
-                    {type === "audio" && <audio src={url} controls preload="metadata" />}
+                    {type === "audio" && <audio ref={audioPlayer} src={url} controls preload="metadata" aria-label="Play original audio" />}
                     {type === "video" && <video src={url} controls muted preload="metadata" />}
                     <figcaption className="analyser-preview__meta">
                       <span>{file.name}</span>
@@ -273,7 +437,7 @@ export function Analyser({
                 </div>
               )}
 
-              {!shownError && backendState === "offline" && (
+              {!shownError && backendState === "offline" && !selectedExternalProfile && effectiveSelection !== "zerotrue" && (
                 <div className="mml-alert mml-alert--warning" role="status">
                   <strong>Backend API offline.</strong> Start the FastAPI service on{" "}
                   <span className="mono">http://localhost:8000</span> to run local media detection. Client-side
@@ -285,11 +449,11 @@ export function Analyser({
                 <div className="analyser-status" aria-live="polite">
                   <div className="analyser-status__row">
                     <span>
-                      {isExternalBusy
-                        ? "Analysing with External API"
+                      {selectedExternalProfile
+                        ? `Analysing externally with ${selectedExternalProfile.name}`
                         : isBitMindSelected && phase.stage === "analysing"
                           ? "Analysing with BitMind"
-                          : type === "audio" && audioProvider === "zerotrue" && phase.stage === "analysing"
+                          : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
                             ? "Analysing with ZeroTrue"
                             : statusText(phase, type)}
                     </span>
@@ -301,152 +465,6 @@ export function Analyser({
                 </div>
               )}
 
-              {type === "image" && (
-                <div className="form-group">
-                  <label className="label" htmlFor="image-provider">
-                    Image detection
-                  </label>
-                  <select
-                    id="image-provider"
-                    className="form-input"
-                    value={imageProvider}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const next = event.target.value as "local" | "bitmind" | "custom";
-                      setImageProvider(next);
-                      if (next !== "bitmind") setShowBitMindKey(false);
-                      setLocalError(null);
-                      onClearError?.();
-                    }}
-                  >
-                    <option value="local">Local models (SDXL + Face)</option>
-                    <option value="bitmind">BitMind API Key</option>
-                    <option value="custom">Custom External API (manual config)</option>
-                  </select>
-                </div>
-              )}
-
-              {type === "video" && (
-                <div className="form-group">
-                  <label className="label" htmlFor="video-provider">
-                    Video detection
-                  </label>
-                  <select
-                    id="video-provider"
-                    className="form-input"
-                    value={videoProvider}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const next = event.target.value as "local" | "bitmind";
-                      setVideoProvider(next);
-                      if (next !== "bitmind") setShowBitMindKey(false);
-                      setLocalError(null);
-                      onClearError?.();
-                    }}
-                  >
-                    <option value="local">Local models (EfficientNet + Speech)</option>
-                    <option value="bitmind">BitMind API Key</option>
-                  </select>
-                </div>
-              )}
-
-              {isBitMindSelected && (
-                <div className="form-group">
-                  <label className="label" htmlFor="bitmind-api-key">
-                    BitMind API key
-                  </label>
-                  <div className="input-with-button">
-                    <input
-                      id="bitmind-api-key"
-                      className="form-input mono"
-                      type={showBitMindKey ? "text" : "password"}
-                      placeholder="Enter your BitMind API key"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={bitMindKey}
-                      disabled={busy}
-                      onChange={(event) => {
-                        setBitMindKey(event.target.value);
-                        setLocalError(null);
-                        onClearError?.();
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="mml-btn mml-btn--ghost mml-btn--sm"
-                      disabled={busy}
-                      onClick={() => setShowBitMindKey((prev) => !prev)}
-                      aria-label={showBitMindKey ? "Hide BitMind API key" : "Show BitMind API key"}
-                    >
-                      {showBitMindKey ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                  <span className="form-help">
-                    Predefined BitMind Oracle configuration is applied automatically. The key stays in this page until
-                    it is closed or refreshed and is sent through this server to BitMind for this scan only.
-                  </span>
-                </div>
-              )}
-
-              {type === "image" && imageProvider === "custom" && (
-                <div className="provider-bar">
-                  <span>
-                    External AI provider:{" "}
-                    <strong>{isExternalConfigured ? externalConfig?.name || "Configured" : "Not configured"}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="mml-btn mml-btn--ghost mml-btn--sm"
-                    disabled={busy}
-                    onClick={() => onOpenExternalSettings?.()}
-                  >
-                    {isExternalConfigured ? "Provider settings" : "Configure provider"}
-                  </button>
-                </div>
-              )}
-
-              {type === "audio" && (
-                <div className="form-group">
-                  <label className="label" htmlFor="audio-provider">
-                    Audio detection
-                  </label>
-                  <select
-                    id="audio-provider"
-                    className="form-input"
-                    value={audioProvider}
-                    disabled={busy}
-                    onChange={(event) => {
-                      setAudioProvider(event.target.value as "local" | "zerotrue");
-                      setLocalError(null);
-                      onClearError?.();
-                    }}
-                  >
-                    <option value="local">Local model</option>
-                    <option value="zerotrue">ZeroTrue cloud API</option>
-                  </select>
-                  {audioProvider === "zerotrue" && (
-                    <>
-                      <label className="label" htmlFor="zerotrue-audio-key" style={{ marginTop: 8 }}>
-                        ZeroTrue API key
-                      </label>
-                      <input
-                        id="zerotrue-audio-key"
-                        className="form-input mono"
-                        type="password"
-                        autoComplete="off"
-                        value={zeroTrueKey}
-                        disabled={busy}
-                        onChange={(event) => setZeroTrueKey(event.target.value)}
-                      />
-                      <span className="form-help">
-                        The key stays in this page until it is closed or refreshed. The audio and key are sent through
-                        this server to ZeroTrue for this scan.
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
               <div className="analyser-actions">
                 <button
                   type="button"
@@ -454,28 +472,62 @@ export function Analyser({
                   disabled={
                     !file ||
                     busy ||
-                    (type === "audio" && audioProvider === "zerotrue" && !zeroTrueKey.trim())
+                    (type === "audio" && effectiveSelection === "zerotrue" && !zeroTrueKey.trim())
                   }
-                  onClick={handlePrimaryAnalyze}
+                  onClick={handleAnalyse}
                 >
                   <SendIcon width={17} height={17} />
                   <span>
                     {busy
                       ? "Analysing"
-                      : isBitMindSelected
-                        ? "Analyse with BitMind"
-                        : type === "image" && imageProvider === "custom"
-                          ? "Analyse with External API"
-                          : type === "audio" && audioProvider === "zerotrue"
+                      : selectedExternalProfile
+                        ? `Analyse with ${selectedExternalProfile.name}`
+                        : isBitMindSelected
+                          ? "Analyse with BitMind"
+                          : type === "audio" && effectiveSelection === "zerotrue"
                             ? "Analyse with ZeroTrue"
                             : "Analyse"}
                   </span>
                 </button>
+                {file && !busy && (
+                  <button
+                    type="button"
+                    className="mml-btn mml-btn--ghost mml-btn--sm"
+                    onClick={() => {
+                      if (type === "audio") onAudioSelectionChange?.();
+                      setFile(null);
+                      setLocalError(null);
+                      onClearError?.();
+                    }}
+                  >
+                    Clear file
+                  </button>
+                )}
               </div>
             </div>
 
             <aside className="analyser-aside">
-              {isBitMindSelected ? (
+              {selectedExternalProfile ? (
+                <div className="mml-card">
+                  <span className="label">Selected external model</span>
+                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
+                    {selectedExternalProfile.name}
+                  </div>
+                  <p className="note" style={{ marginTop: 6 }}>
+                    Provider: <strong>{selectedExternalProfile.providerName}</strong>
+                    {selectedExternalProfile.modelId ? (
+                      <>
+                        {" "}
+                        · Model ID: <span className="mono">{selectedExternalProfile.modelId}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <p className="note" style={{ marginTop: 8 }}>
+                    Media is sent directly from this browser tab to <span className="mono">{externalHost}</span>. The
+                    local detector pipeline is not used for this scan.
+                  </p>
+                </div>
+              ) : isBitMindSelected ? (
                 <div className="mml-card">
                   <span className="label">Selected provider</span>
                   <div className="pipeline-list__name" style={{ marginTop: 10 }}>
@@ -487,17 +539,7 @@ export function Analyser({
                       : "Uses the predefined BitMind image detection endpoint with your API key. Local image models are not used for this scan."}
                   </p>
                 </div>
-              ) : type === "image" && imageProvider === "custom" ? (
-                <div className="mml-card">
-                  <span className="label">Selected provider</span>
-                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
-                    {isExternalConfigured ? externalConfig?.name || "Custom AI Provider" : "Custom REST API"}
-                  </div>
-                  <p className="note" style={{ marginTop: 8 }}>
-                    Sends your image directly from the browser using your configured custom REST endpoint and headers.
-                  </p>
-                </div>
-              ) : type === "audio" && audioProvider === "zerotrue" ? (
+              ) : type === "audio" && effectiveSelection === "zerotrue" ? (
                 <div className="mml-card">
                   <span className="label">Selected provider</span>
                   <div className="pipeline-list__name" style={{ marginTop: 10 }}>
@@ -564,9 +606,91 @@ export function Analyser({
               )}
             </aside>
           </div>
+
+          <div className="analyser-benefits">
+            <div className="analyser-benefit">
+              <span className="label">Checks</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? `${selectedExternalProfile.name} (${selectedExternalProfile.providerName})`
+                  : isBitMindSelected
+                    ? type === "video"
+                      ? "BitMind Video Oracle (Subnet 34)"
+                      : "BitMind Oracle (Subnet 34)"
+                    : type === "audio" && effectiveSelection === "zerotrue"
+                      ? "ZeroTrue Cloud Voice Detector"
+                      : spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? `Dispatches to ${externalHost}${selectedExternalProfile.modelId ? ` using model ${selectedExternalProfile.modelId}` : ""}.`
+                  : isBitMindSelected
+                    ? "Dispatches through this server using your ephemeral BitMind API key."
+                    : type === "image"
+                      ? "Face check runs only when a face is detected."
+                      : type === "video"
+                        ? "Audio check is skipped if the video has no sound."
+                        : effectiveSelection === "zerotrue"
+                          ? "Clips shorter than 0.5 s are rejected; evaluated via ZeroTrue API."
+                          : "Clips shorter than 0.5 s are rejected."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Output</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Timeline over extracted frames"
+                    : "External verdict & confidence"
+                  : isBitMindSelected
+                    ? "External verdict & confidence"
+                    : type === "image"
+                      ? "Score per check"
+                      : type === "audio"
+                        ? effectiveSelection === "zerotrue"
+                          ? "Overall cloud score"
+                          : "Timeline per 4 s window"
+                        : `Timeline over ${VIDEO_FRAMES} frames`}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Normalized from your profile's JSON response mapping paths."
+                  : isBitMindSelected
+                    ? "Normalized from BitMind Oracle's response verdict and confidence."
+                    : "Overall score is the highest individual check."}
+              </p>
+            </div>
+            <div className="analyser-benefit">
+              <span className="label">Speed</span>
+              <span className="analyser-benefit__value">
+                {selectedExternalProfile
+                  ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
+                    ? "Browser frame sampling"
+                    : "Direct API request"
+                  : isBitMindSelected
+                    ? type === "video"
+                      ? "Background job"
+                      : "Direct proxy request"
+                    : spec.mode === "job"
+                      ? "Background job"
+                      : "Seconds"}
+              </span>
+              <p className="note">
+                {selectedExternalProfile
+                  ? "Sent directly from this browser; credentials never hit our server."
+                  : isBitMindSelected && type === "video"
+                    ? "Video uploads and runs in the background while this page polls for completion."
+                    : isBitMindSelected
+                      ? "Returned in a single request; API key is discarded after the scan."
+                      : spec.mode === "job"
+                        ? "Video runs on the server while this page polls for progress."
+                        : "Returned in a single request."}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {children}
+        {typeof children === "function" ? children(workbench) : <>{children}{workbench}</>}
       </div>
     </section>
   );

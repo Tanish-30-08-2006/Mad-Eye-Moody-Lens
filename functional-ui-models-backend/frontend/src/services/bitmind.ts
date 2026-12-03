@@ -5,8 +5,10 @@ import {
   verdictForExternal,
 } from "./externalProvider.ts";
 
+export const BITMIND_PROFILE_ID = "bitmind";
+
 export const BITMIND_PREDEFINED_CONFIG = Object.freeze({
-  providerId: "bitmind",
+  providerId: BITMIND_PROFILE_ID,
   imageEndpoint: "https://api.bitmind.ai/oracle/v1/34/detect-image",
   videoEndpoint: "https://api.bitmind.ai/oracle/v1/34/detect-video",
   videoUploadUrlEndpoint: "https://api.bitmind.ai/oracle/v1/34/get-video-upload-url",
@@ -27,6 +29,44 @@ export interface BitMindUploaders {
   video: BitMindUploader;
 }
 
+const NEGATED_AI_RE = /\b(?:not|non|no)\s+ai\b/g;
+const AMBIGUOUS_TOKENS = new Set([
+  "uncertain",
+  "ambiguous",
+  "inconclusive",
+  "unknown",
+  "pending",
+  "processing",
+  "queued",
+  "error",
+  "indeterminate",
+]);
+const AI_TOKENS = new Set([
+  "ai",
+  "artificial",
+  "fake",
+  "synthetic",
+  "deepfake",
+  "manipulated",
+  "generated",
+  "spoof",
+]);
+const REAL_TOKENS = new Set([
+  "real",
+  "human",
+  "authentic",
+  "genuine",
+  "original",
+  "bonafide",
+]);
+
+function nextResultId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return `bitmind-${globalThis.crypto.randomUUID()}`;
+  }
+  return `bitmind-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function isBitMindSupportedMedia(mediaType: MediaType): boolean {
   return mediaType === "image" || mediaType === "video";
 }
@@ -42,10 +82,50 @@ export function validateBitMindApiKey(raw: string): string {
   return key;
 }
 
+/**
+ * Maps explicit BitMind verdict strings to isAI (true/false) while rejecting
+ * ambiguous, processing, or unsupported labels (e.g. "uncertain", "processing").
+ * Negated labels like "not_ai", "non-ai", and "human (no ai)" map to false.
+ */
+export function parseBitMindLabel(rawLabel: string): boolean {
+  const normalized = String(rawLabel || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (!normalized) {
+    throw new Error("BitMind returned an empty verdict label.");
+  }
+
+  const tokens = normalized.split(/\s+/);
+  if (tokens.some((token) => AMBIGUOUS_TOKENS.has(token))) {
+    throw new Error("BitMind returned an unsupported or ambiguous verdict label.");
+  }
+
+  let hasReal = NEGATED_AI_RE.test(normalized);
+  NEGATED_AI_RE.lastIndex = 0;
+  const remainingTokens = normalized
+    .replace(NEGATED_AI_RE, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const hasAi = remainingTokens.some((token) => AI_TOKENS.has(token));
+  hasReal = hasReal || remainingTokens.some((token) => REAL_TOKENS.has(token));
+
+  if (hasAi && hasReal) {
+    throw new Error("BitMind returned an unsupported or ambiguous verdict label.");
+  }
+  if (hasAi) return true;
+  if (hasReal) return false;
+  throw new Error("BitMind returned an unsupported or ambiguous verdict label.");
+}
+
 export function normalizeBitMindResult(
   raw: unknown,
   mediaType: MediaType,
-  processingMs: number
+  processingMs: number,
+  fileName?: string
 ): ExternalAnalysisResult {
   if (!isBitMindSupportedMedia(mediaType)) {
     throw new Error("BitMind supports image and video files only.");
@@ -55,19 +135,14 @@ export function normalizeBitMindResult(
   }
 
   const r = raw as Record<string, unknown>;
-  let isAI: boolean | null = typeof r.isAI === "boolean" ? r.isAI : null;
+  let isAI: boolean | null = null;
 
-  if (isAI === null && mediaType === "video") {
-    if (typeof r.prediction === "boolean") {
-      isAI = r.prediction;
-    } else if (typeof r.label === "string") {
-      const lower = r.label.toLowerCase();
-      if (lower.includes("ai") || lower.includes("fake") || lower.includes("synthetic")) {
-        isAI = true;
-      } else if (lower.includes("real") || lower.includes("human") || lower.includes("authentic")) {
-        isAI = false;
-      }
-    }
+  if (typeof r.isAI === "boolean") {
+    isAI = r.isAI;
+  } else if (typeof r.prediction === "boolean") {
+    isAI = r.prediction;
+  } else if (typeof r.label === "string") {
+    isAI = parseBitMindLabel(r.label);
   }
 
   if (isAI === null) {
@@ -77,6 +152,8 @@ export function normalizeBitMindResult(
   const confidence = normalizeConfidence(
     r.confidence ?? (mediaType === "video" ? (r.score ?? r.probability) : undefined)
   );
+  const aiProbability =
+    confidence === null ? null : isAI ? confidence : Number((1 - confidence).toFixed(4));
   const similarity =
     r.similarity !== undefined && r.similarity !== null ? (r.similarity as string | number) : null;
   const model =
@@ -95,21 +172,29 @@ export function normalizeBitMindResult(
       : `BitMind evaluated the video as likely authentic (${pct} confidence).`;
   }
 
+  const modality: "image" | "video" = mediaType === "video" ? "video" : "image";
+
   return {
-    providerName: mediaType === "video" ? "BitMind Video Oracle" : "BitMind Oracle",
+    id: nextResultId(),
+    modality,
+    profileId: BITMIND_PROFILE_ID,
+    providerName: modality === "video" ? "BitMind Video Oracle" : "BitMind Oracle",
     endpoint:
-      mediaType === "video"
+      modality === "video"
         ? BITMIND_PREDEFINED_CONFIG.videoEndpoint
         : BITMIND_PREDEFINED_CONFIG.imageEndpoint,
-    mediaType,
+    mediaType: modality,
     model,
     isAI,
     verdict: verdictForExternal(isAI, confidence),
     confidence,
+    aiProbability,
     similarity,
     explanation,
     processingMs,
     analyzedAt: new Date().toISOString(),
+    ...(fileName ? { fileName } : {}),
+    ...(modality === "video" ? { videoAnalysisMode: "direct_video" as const } : {}),
     rawResponse: r,
   };
 }
@@ -130,5 +215,5 @@ export async function submitBitMindMedia(
     mediaType === "video"
       ? await uploaders.video(file, key, onProgress)
       : await uploaders.image(file, key, onProgress);
-  return normalizeBitMindResult(raw, mediaType, Math.round(performance.now() - started));
+  return normalizeBitMindResult(raw, mediaType, Math.round(performance.now() - started), file.name);
 }
