@@ -184,7 +184,9 @@ export function ResultCard({
                 <div className="check__name">{spec?.checkName ?? s.task}</div>
                 <div className="check__model">
                   <span className="mono">{s.model}</span>
-                  {spec && result.details?.provider !== "ZeroTrue" && <Tag>{spec.architecture}</Tag>}
+                  {spec && result.details?.provider !== "ZeroTrue" && (
+                    <Tag>{s.model === "SSL Anti-Spoofing (XLS-R + AASIST)" ? "XLS-R + AASIST" : spec.architecture}</Tag>
+                  )}
                 </div>
               </div>
               <div className="mini-bar" aria-hidden="true">
@@ -202,7 +204,7 @@ export function ResultCard({
       {showSegmentChart && result.segments.length > 1 && (
         <div className="result__block" style={{ borderBottom: "1px solid var(--hairline)" }}>
           <span className="label">
-            Over time · {result.media_type === "audio" ? "4 s windows" : "sampled frames with a face"}
+            Over time · {result.media_type === "audio" ? "audio windows" : "sampled frames with a face"}
           </span>
           <SegmentChart segments={result.segments} mediaType={result.media_type} />
         </div>

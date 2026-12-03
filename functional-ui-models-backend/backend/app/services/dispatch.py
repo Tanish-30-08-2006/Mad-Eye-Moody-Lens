@@ -25,6 +25,7 @@ from app.core.metrics import QUEUE_DEPTH, WORKERS_READY
 from app.core.redis import get_redis
 from app.core.storage import get_storage, new_upload_key
 from app.core.uploads import SavedUpload, file_sha256
+from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
 from app.schemas import AnalysisResult, JobStatus
 from app.services import cache, heartbeat, jobs, webhooks
 
@@ -67,7 +68,17 @@ def ensure_capacity(queue: str, anonymous: bool = False) -> None:
     ``MML_ANON_VIDEO_SHED_FRACTION`` of the cap, so API-key clients keep working while
     the queue drains. In-process callers that don't pass ``anonymous`` are not shed.
     """
+    if queue == SSL_AUDIO_QUEUE:
+        if not settings.ssl_audio_enabled:
+            raise AnalysisError("SSL audio analysis is disabled.", 404)
+        workers = [w for w in heartbeat.live_workers() if queue in w.get("queues", [])]
+        if not workers:
+            raise AnalysisError("SSL audio worker is unavailable.", 503)
+        if not any(w.get("models", {}).get("audio_ssl", {}).get("loaded") for w in workers):
+            raise AnalysisError("SSL audio model is still loading.", 503)
     ready = refresh_gauges()
+    if queue == SSL_AUDIO_QUEUE:
+        ready.update(heartbeat.ready_queues(include_ssl_audio=True))
     if ready.get(queue, 0) == 0:
         raise NotReady()
     depth = queue_depth(queue)
@@ -89,12 +100,12 @@ def _discard(saved: SavedUpload) -> None:
         os.remove(saved.path)
 
 
-def run_fast(saved: SavedUpload) -> AnalysisResult:
+def run_fast(saved: SavedUpload, *, ssl_audio: bool = False) -> AnalysisResult:
     """Store, enqueue and wait for an image/audio analysis (or return the cached result)."""
     from app.worker.tasks import analyze_fast  # noqa: PLC0415 – avoid importing Celery at module load
 
-    with tracing.span("enqueue", **{"mml.media_type": saved.kind, "mml.queue": FAST}) as sp:
-        cache_key = _cache_key(saved)
+    with tracing.span("enqueue", **{"mml.media_type": saved.kind, "mml.queue": SSL_AUDIO_QUEUE if ssl_audio else FAST}) as sp:
+        cache_key = None if ssl_audio else _cache_key(saved)
         if cache_key and (hit := cache.lookup(saved.kind, cache_key)) is not None:
             sp.set(**{"mml.cache": "hit", "mml.analysis_id": hit.analysis_id})
             _discard(saved)
@@ -104,8 +115,8 @@ def run_fast(saved: SavedUpload) -> AnalysisResult:
         get_storage().put_file(key, saved.path)
         async_result = analyze_fast.apply_async(
             args=[saved.kind, key, analysis_id, request_id_var.get()],
-            kwargs={"cache_key": cache_key, "trace": tracing.inject()},
-            queue=FAST,
+            kwargs={"cache_key": cache_key, "trace": tracing.inject(), "ssl_audio": ssl_audio},
+            queue=SSL_AUDIO_QUEUE if ssl_audio else FAST,
         )
     try:
         payload = async_result.get(timeout=settings.sync_timeout_s, propagate=True, disable_sync_subtasks=False)
@@ -173,5 +184,3 @@ def cancel_job(job_id: str) -> None:
     if task_id:
         # Queued: never starts. Running: the task sees the cancel flag between frames.
         celery_app.control.revoke(task_id)
-
-

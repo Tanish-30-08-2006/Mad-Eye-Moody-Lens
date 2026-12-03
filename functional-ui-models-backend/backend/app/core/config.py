@@ -9,6 +9,7 @@ fails CI when they drift apart.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -40,6 +41,10 @@ class Settings(BaseSettings):
     face_model_normalize: bool = False  # ImageNet normalisation; chosen by the benchmark
     audio_model_id: str = "MelodyMachine/Deepfake-audio-detection-V2"
     audio_model_revision: str | None = None
+    ssl_audio_enabled: bool = False
+    ssl_audio_model_path: Path = Path("/ssl-model/ssl-aasist.pt")
+    ssl_audio_sha256: str | None = None
+    ssl_audio_max_seconds: float = Field(default=8.0, gt=0, le=600)
     # A6/A8: extra pinned weights fetched by scripts.download_models (--aasist, --syncnet) into
     # this folder (git-ignored). Docker: mounted read-only at /data/weights.
     weights_dir: str = "../data/weights"

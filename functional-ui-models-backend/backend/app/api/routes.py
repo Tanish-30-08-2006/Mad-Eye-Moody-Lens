@@ -31,6 +31,8 @@ from app.core.redis import get_redis
 from app.core.storage import get_storage
 from app.core.uploads import CHUNK, peek_kind, save_upload, save_upload_any, validate_saved
 from app.db.session import db_healthy
+from app.detectors.ssl_audio import SSL_AUDIO_QUEUE
+from app.preprocessing.media import probe
 from app.schemas import (
     API_VERSION,
     AnalysisResult,
@@ -141,11 +143,22 @@ def metrics() -> Response:
 
 
 # ----------------------------------------------------------------- analysis
-async def _analyse_sync(request: Request, file: UploadFile, kind: str) -> AnalysisResult:
+async def _analyse_sync(request: Request, file: UploadFile, kind: str, *, ssl_audio: bool = False) -> AnalysisResult:
     await run_in_threadpool(check_rate_limit, request, "fast")
-    await run_in_threadpool(dispatch.ensure_capacity, dispatch.FAST)
+    await run_in_threadpool(dispatch.ensure_capacity, SSL_AUDIO_QUEUE if ssl_audio else dispatch.FAST)
     saved = await save_upload(file, kind)
     bind_context(media_type=kind)
+    if ssl_audio:
+        try:
+            info = await run_in_threadpool(probe, saved.path)
+            if info is None or info.duration_s is None or not 0 < info.duration_s <= settings.ssl_audio_max_seconds:
+                raise AnalysisError(
+                    f"SSL audio requires a readable clip up to {settings.ssl_audio_max_seconds:g} seconds.", 422
+                )
+            return await run_in_threadpool(dispatch.run_fast, saved, ssl_audio=True)
+        finally:
+            if os.path.exists(saved.path):
+                os.remove(saved.path)
     return await run_in_threadpool(dispatch.run_fast, saved)
 
 
@@ -159,6 +172,12 @@ async def analyze_image(request: Request, file: UploadFile = File(...)) -> Analy
 async def analyze_audio(request: Request, file: UploadFile = File(...)) -> AnalysisResult:
     """Windowed synthetic-speech check (4 s windows)."""
     return await _analyse_sync(request, file, "audio")
+
+
+@router.post("/analyze/audio/ssl", response_model=AnalysisResult, tags=["analysis"], responses=ERRORS)
+async def analyze_audio_ssl(request: Request, file: UploadFile = File(...)) -> AnalysisResult:
+    """Run the optional local SSL-AASIST speech check."""
+    return await _analyse_sync(request, file, "audio", ssl_audio=True)
 
 
 @router.post("/analyze/audio/zerotrue", tags=["analysis"], responses=ERRORS)
