@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DemoAccountInfo,
   exchangeGoogleCode,
@@ -14,9 +14,11 @@ import {
 import {
   clearSessionTokens,
   computeRefreshDelayMs,
+  getSessionGeneration,
   getStoredAccessToken,
   getStoredRefreshToken,
-  refreshSessionSingleFlight,
+  isCredentialRejectionError,
+  refreshSessionSingleFlightWithStatus,
   storeSessionTokens,
 } from "../utils/sessionRefresh";
 
@@ -49,28 +51,58 @@ export function useAuth() {
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState<boolean>(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const transientRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelTransientRetryTimer = useCallback(() => {
+    if (transientRetryTimerRef.current !== null) {
+      globalThis.clearTimeout(transientRetryTimerRef.current);
+      transientRetryTimerRef.current = null;
+    }
+  }, []);
 
   const clearClientSession = useCallback(() => {
+    cancelTransientRetryTimer();
     clearSessionTokens(getLocalStorageSafe(), getSessionStorageSafe());
     setToken(null);
     setUser(DEFAULT_ANONYMOUS_USER);
-  }, []);
+  }, [cancelTransientRetryTimer]);
 
   const attemptRefresh = useCallback(async (): Promise<boolean> => {
-    const refreshed = await refreshSessionSingleFlight(
+    cancelTransientRetryTimer();
+    const attemptGen = getSessionGeneration();
+    const outcome = await refreshSessionSingleFlightWithStatus(
       refreshAuthSession,
       getLocalStorageSafe(),
       getSessionStorageSafe()
     );
-    if (!refreshed) {
-      clearClientSession();
+    if (outcome.status === "refreshed") {
+      // Only update React session state if logout/login did not supersede this attempt.
+      if (getStoredAccessToken(getLocalStorageSafe()) === outcome.data.access_token) {
+        setToken(outcome.data.access_token);
+        setUser(outcome.data.user);
+        setError(null);
+      }
+      return true;
+    }
+    if (outcome.status === "stale") {
       return false;
     }
-    setToken(refreshed.access_token);
-    setUser(refreshed.user);
-    setError(null);
-    return true;
-  }, [clearClientSession]);
+    if (outcome.status === "transient") {
+      if (!outcome.retriesExhausted && getSessionGeneration() === attemptGen) {
+        transientRetryTimerRef.current = globalThis.setTimeout(() => {
+          transientRetryTimerRef.current = null;
+          if (getSessionGeneration() === attemptGen && getStoredRefreshToken(getSessionStorageSafe())) {
+            void attemptRefresh();
+          }
+        }, outcome.retryAfterMs);
+      }
+      return false;
+    }
+    if (getSessionGeneration() === attemptGen) {
+      clearClientSession();
+    }
+    return false;
+  }, [cancelTransientRetryTimer, clearClientSession]);
 
   // Load demo accounts and OAuth provider metadata
   useEffect(() => {
@@ -100,22 +132,25 @@ export function useAuth() {
       return;
     }
 
+    const startedGen = getSessionGeneration();
     setLoading(true);
     fetchMe(token)
       .then((profile) => {
-        if (mounted) {
+        if (mounted && getSessionGeneration() === startedGen) {
           setUser(profile);
           setError(null);
         }
       })
       .catch(async (err: unknown) => {
-        if (!mounted) return;
-        const status = (err as { status?: number } | null)?.status;
-        if (status === 401 && getStoredRefreshToken(getSessionStorageSafe())) {
-          await attemptRefresh();
-        } else {
-          clearClientSession();
+        if (!mounted || getSessionGeneration() !== startedGen) return;
+        if (isCredentialRejectionError(err)) {
+          if (getStoredRefreshToken(getSessionStorageSafe())) {
+            await attemptRefresh();
+          } else {
+            clearClientSession();
+          }
         }
+        // Transient network / 5xx error during /me: preserve existing session tokens cleanly.
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -142,7 +177,10 @@ export function useAuth() {
     };
   }, [token, attemptRefresh]);
 
+  useEffect(() => () => cancelTransientRetryTimer(), [cancelTransientRetryTimer]);
+
   const login = async (email: string, password: string) => {
+    cancelTransientRetryTimer();
     setLoading(true);
     setError(null);
     try {
@@ -169,8 +207,9 @@ export function useAuth() {
     code: string,
     redirectUri: string,
     role: UserRoleType = "public",
-    codeVerifier?: string | null
+    codeVerifier: string
   ) => {
+    cancelTransientRetryTimer();
     setLoading(true);
     setError(null);
     try {

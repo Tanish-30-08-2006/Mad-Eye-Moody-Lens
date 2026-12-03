@@ -318,3 +318,37 @@ def upsert_role_provisioning(
         rec = _apply(s)
         s.expunge(rec)
         return rec
+
+
+def deactivate_role_provisioning(
+    email: str,
+    *,
+    approved_by: str,
+    approved_role: str | None = None,
+    session: Session | None = None,
+) -> bool:
+    """Deactivates any active server-side role provisioning record for an email."""
+    clean_email = email.strip().lower()
+    now = datetime.now(UTC)
+
+    def _apply(s: Session) -> bool:
+        stmt = select(RoleProvisioning).where(
+            RoleProvisioning.email == clean_email,
+            RoleProvisioning.is_active.is_(True),
+        )
+        if approved_role is not None:
+            stmt = stmt.where(RoleProvisioning.approved_role == approved_role)
+        rec = s.scalar(stmt)
+        if rec is None:
+            return False
+        rec.is_active = False
+        rec.approved_by = approved_by
+        rec.updated_at = now
+        s.flush()
+        return True
+
+    if session is not None:
+        return _apply(session)
+
+    with session_scope() as s:
+        return _apply(s)

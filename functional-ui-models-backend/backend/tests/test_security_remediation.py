@@ -142,6 +142,7 @@ def test_mock_oauth_rejected_when_disabled(client: TestClient, monkeypatch):
             "code": "mock-test-auth-code",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 400
@@ -159,6 +160,7 @@ def test_mock_oauth_rejected_in_production_environment(client: TestClient, monke
             "code": "mock-govt-officer-session",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 400
@@ -176,6 +178,7 @@ def test_mock_oauth_allowed_only_in_configured_test_env(client: TestClient, monk
             "code": "mock-general-user",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 200

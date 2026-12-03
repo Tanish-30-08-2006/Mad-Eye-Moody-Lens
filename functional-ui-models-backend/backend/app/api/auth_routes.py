@@ -24,6 +24,7 @@ from app.core.auth import (
     UserRecord,
     UserRole,
     bearer_scheme,
+    consume_refresh_token,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -37,7 +38,9 @@ from app.core.auth import (
 )
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.db.session import session_scope
 from app.schemas import (
+    PKCE_VERIFIER_PATTERN,
     AdminApproveJournalistRequest,
     AdminRoleAssignRequest,
     AdminUserStatusRequest,
@@ -57,6 +60,7 @@ from app.schemas import (
 )
 from app.services.users import (
     create_user,
+    deactivate_role_provisioning,
     get_role_provisioning,
     get_user_by_email,
     set_user_active_status,
@@ -77,13 +81,23 @@ _google_jwks_client: jwt.PyJWKClient | None = None
 
 
 def get_google_client_id() -> str:
-    """Reads GOOGLE_CLIENT_ID from backend environment without a hardcoded production fallback."""
-    return os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    """Reads GOOGLE_CLIENT_ID from process env or Pydantic Settings (.env) without hardcoded fallback."""
+    return (
+        os.environ.get("GOOGLE_CLIENT_ID")
+        or os.environ.get("MML_GOOGLE_CLIENT_ID")
+        or settings.google_client_id
+        or ""
+    ).strip()
 
 
 def get_google_client_secret() -> str:
-    """Reads GOOGLE_CLIENT_SECRET exclusively on the backend."""
-    return os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    """Reads GOOGLE_CLIENT_SECRET exclusively on the backend from env or Pydantic Settings (.env)."""
+    return (
+        os.environ.get("GOOGLE_CLIENT_SECRET")
+        or os.environ.get("MML_GOOGLE_CLIENT_SECRET")
+        or settings.google_client_secret
+        or ""
+    ).strip()
 
 
 def is_google_oauth_configured() -> bool:
@@ -423,7 +437,15 @@ def refresh_token_endpoint(req: RefreshTokenRequest) -> TokenResponse:
             detail="Session invalidated due to account security or role changes. Please sign in again.",
         )
 
-    revoke_token(req.refresh_token)
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not isinstance(jti, str) or not jti or not isinstance(exp, int):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token payload: missing revocation identifiers.",
+        )
+
+    consume_refresh_token(jti, exp)
     return _build_token_response(user_record)
 
 
@@ -638,14 +660,25 @@ def _google_http_client() -> httpx.Client:
     return httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0))
 
 
+def _validate_pkce_verifier(code_verifier: str | None) -> str:
+    clean = (code_verifier or "").strip()
+    if not clean or not PKCE_VERIFIER_PATTERN.fullmatch(clean):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing or invalid PKCE code_verifier for Google authorization code exchange.",
+        )
+    return clean
+
+
 def _exchange_google_code(
     code: str,
     redirect_uri: str,
     role: str = "public",
     jwks_client: jwt.PyJWKClient | None = None,
-    code_verifier: str | None = None,
+    code_verifier: str = "",
 ) -> dict[str, Any]:
-    """Exchanges Google authorization code for verified user claims via Google OAuth 2.0."""
+    """Exchanges Google authorization code + mandatory PKCE verifier for verified claims."""
+    validated_verifier = _validate_pkce_verifier(code_verifier)
     if code.startswith("mock-") or code.startswith("test-"):
         if settings.is_production or not getattr(settings, "allow_mock_oauth", False):
             log.warning("mock_oauth_code_rejected")
@@ -703,9 +736,8 @@ def _exchange_google_code(
         "client_secret": client_secret,
         "redirect_uri": validated_redirect,
         "grant_type": "authorization_code",
+        "code_verifier": validated_verifier,
     }
-    if code_verifier and code_verifier.strip():
-        token_form["code_verifier"] = code_verifier.strip()
 
     try:
         # Single bounded request: never retry an authorization_code exchange (codes are single-use).
@@ -1020,12 +1052,13 @@ def oauth_callback(payload: OAuthCallbackRequest) -> TokenResponse:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="redirect_uri is required for Google OAuth callbacks.",
             )
+        validated_verifier = _validate_pkce_verifier(payload.code_verifier)
         return google_oauth_callback(
             GoogleOAuthRequest(
                 code=payload.code,
                 redirect_uri=payload.redirect_uri,
                 role=payload.role or "public",
-                code_verifier=payload.code_verifier,
+                code_verifier=validated_verifier,
             )
         )
 
@@ -1110,39 +1143,49 @@ def admin_approve_journalist(
             detail="Cannot alter higher-privilege account via journalist approval.",
         )
 
-    if req.approved:
-        new_role = UserRole.JOURNALIST
-        new_tier = ROLE_TIER_MAPPING[new_role]
-        upsert_role_provisioning(
-            email=target_email,
-            approved_role=new_role.value,
-            approved_by=actor.email,
-            org_name=req.org_name or target.org_name,
-            is_active=True,
-        )
-        updated = update_user_role(
-            email=target_email,
-            role=new_role.value,
-            org_name=req.org_name,
-            subscription_tier=new_tier.value,
-            role_status="active",
-            clear_requested_role=True,
-            approved_by=actor.email,
-            bump_token_version=True,
-        )
-    else:
-        updated = update_user_role(
-            email=target_email,
-            role=UserRole.PUBLIC.value,
-            subscription_tier=SubscriptionTier.COMMUNITY.value,
-            role_status="rejected",
-            clear_requested_role=True,
-            approved_by=actor.email,
-            bump_token_version=True,
-        )
+    with session_scope() as s:
+        if req.approved:
+            new_role = UserRole.JOURNALIST
+            new_tier = ROLE_TIER_MAPPING[new_role]
+            upsert_role_provisioning(
+                email=target_email,
+                approved_role=new_role.value,
+                approved_by=actor.email,
+                org_name=req.org_name or target.org_name,
+                is_active=True,
+                session=s,
+            )
+            updated = update_user_role(
+                email=target_email,
+                role=new_role.value,
+                org_name=req.org_name,
+                subscription_tier=new_tier.value,
+                role_status="active",
+                clear_requested_role=True,
+                approved_by=actor.email,
+                bump_token_version=True,
+                session=s,
+            )
+        else:
+            deactivate_role_provisioning(
+                email=target_email,
+                approved_by=actor.email,
+                approved_role=UserRole.JOURNALIST.value,
+                session=s,
+            )
+            updated = update_user_role(
+                email=target_email,
+                role=UserRole.PUBLIC.value,
+                subscription_tier=SubscriptionTier.COMMUNITY.value,
+                role_status="rejected",
+                clear_requested_role=True,
+                approved_by=actor.email,
+                bump_token_version=True,
+                session=s,
+            )
 
-    if updated is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
+        if updated is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found.")
     refreshed = get_user_record_strict(target_email)
     assert refreshed is not None
     eff_role = effective_user_role(refreshed)
@@ -1194,53 +1237,57 @@ def admin_assign_role(
                 detail="Insufficient privilege to modify a Government Official account.",
             )
 
-    upsert_role_provisioning(
-        email=target_email,
-        approved_role=target_role.value,
-        approved_by=actor.email,
-        org_name=req.org_name,
-        is_active=(target_role != UserRole.PUBLIC),
-    )
-
-    if existing is None:
-        dummy_h, dummy_s = hash_password(secrets.token_hex(32))
-        tier = ROLE_TIER_MAPPING[target_role]
-        db_user = create_user(
+    with session_scope() as s:
+        upsert_role_provisioning(
             email=target_email,
-            password_hash=dummy_h,
-            password_salt=dummy_s,
+            approved_role=target_role.value,
+            approved_by=actor.email,
+            org_name=req.org_name,
+            is_active=(target_role != UserRole.PUBLIC),
+            session=s,
+        )
+
+        if existing is None:
+            dummy_h, dummy_s = hash_password(secrets.token_hex(32))
+            tier = ROLE_TIER_MAPPING[target_role]
+            db_user = create_user(
+                email=target_email,
+                password_hash=dummy_h,
+                password_salt=dummy_s,
+                role=target_role.value,
+                org_name=req.org_name,
+                subscription_tier=tier.value,
+                is_active=True,
+                role_status="active",
+                approved_by=actor.email,
+                approved_at=datetime.now(UTC),
+                session=s,
+            )
+            eff_role = target_role
+            return UserProfile(
+                user_id=str(db_user.id),
+                email=db_user.email,
+                role=eff_role.value,  # type: ignore[arg-type]
+                role_status="active",
+                requested_role=None,
+                org_name=db_user.org_name,
+                subscription_tier=tier.value,  # type: ignore[arg-type]
+                permissions=sorted(list(ROLE_PERMISSIONS[eff_role])),
+                is_anonymous=False,
+            )
+
+        tier = ROLE_TIER_MAPPING[target_role]
+        update_user_role(
+            email=target_email,
             role=target_role.value,
             org_name=req.org_name,
             subscription_tier=tier.value,
-            is_active=True,
             role_status="active",
+            clear_requested_role=True,
             approved_by=actor.email,
-            approved_at=datetime.now(UTC),
+            bump_token_version=True,
+            session=s,
         )
-        eff_role = target_role
-        return UserProfile(
-            user_id=str(db_user.id),
-            email=db_user.email,
-            role=eff_role.value,  # type: ignore[arg-type]
-            role_status="active",
-            requested_role=None,
-            org_name=db_user.org_name,
-            subscription_tier=tier.value,  # type: ignore[arg-type]
-            permissions=sorted(list(ROLE_PERMISSIONS[eff_role])),
-            is_anonymous=False,
-        )
-
-    tier = ROLE_TIER_MAPPING[target_role]
-    update_user_role(
-        email=target_email,
-        role=target_role.value,
-        org_name=req.org_name,
-        subscription_tier=tier.value,
-        role_status="active",
-        clear_requested_role=True,
-        approved_by=actor.email,
-        bump_token_version=True,
-    )
     refreshed = get_user_record_strict(target_email)
     assert refreshed is not None
     eff_role = effective_user_role(refreshed)

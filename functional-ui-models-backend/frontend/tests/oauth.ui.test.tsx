@@ -327,4 +327,63 @@ describe("Google OAuth UI security & callback validation", () => {
       expect(sessionStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBeNull();
     });
   });
+
+  it("retains client session tokens when refresh fails transiently (HTTP 503)", async () => {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, "expired-jwt");
+    sessionStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, "valid-refresh-during-outage");
+
+    let refreshAttempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/api/v1/models")) {
+        return new Response(JSON.stringify(MOCK_MODELS), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/auth/demo-accounts") || url.endsWith("/api/v1/auth/oauth/providers")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/auth/me")) {
+        return new Response(JSON.stringify({ error: "expired" }), { status: 401 });
+      }
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        refreshAttempts += 1;
+        return new Response(JSON.stringify({ error: "Service unavailable" }), { status: 503 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(refreshAttempts).toBe(1);
+    });
+    expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBe("expired-jwt");
+    expect(sessionStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe("valid-refresh-during-outage");
+  });
+
+  it("rejects OAuth callback missing stored PKCE verifier without calling backend", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/api/v1/models")) {
+        return new Response(JSON.stringify(MOCK_MODELS), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/auth/demo-accounts") || url.endsWith("/api/v1/auth/oauth/providers")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const attempt = await prepareOAuthAttempt("public", sessionStorage);
+    sessionStorage.removeItem(OAUTH_PKCE_VERIFIER_KEY);
+    window.history.replaceState({}, "", `/oauth/callback?code=4/valid-code&state=${encodeURIComponent(attempt.state)}`);
+
+    render(<App />);
+
+    await waitFor(() => {
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/api/v1/auth/oauth/google"))).toBe(false);
+  });
 });

@@ -7,9 +7,10 @@ inside ``/api/v1``; only optional fields may be added (and ``API_VERSION`` bumpe
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 API_VERSION = "1.9"  # 1.5 E2/D3; 1.7 E5; 1.8 F3 browser model; 1.9 A6 aasist model key
 
@@ -495,11 +496,22 @@ class OAuthCallbackRequest(BaseModel):
     code_verifier: str | None = None
 
 
+PKCE_VERIFIER_PATTERN = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
+
+
 class GoogleOAuthRequest(BaseModel):
     code: str
     redirect_uri: str
     role: str = "public"
-    code_verifier: str | None = None
+    code_verifier: str = Field(..., min_length=43, max_length=128)
+
+    @field_validator("code_verifier")
+    @classmethod
+    def _validate_code_verifier(cls, value: str) -> str:
+        clean = value.strip()
+        if not PKCE_VERIFIER_PATTERN.fullmatch(clean):
+            raise ValueError("Invalid PKCE code_verifier: must be 43-128 unreserved URL characters.")
+        return clean
 
 
 class AdminApproveJournalistRequest(BaseModel):

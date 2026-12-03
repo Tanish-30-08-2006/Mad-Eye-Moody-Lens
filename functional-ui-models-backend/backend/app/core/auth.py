@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import os
 import secrets
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -127,6 +128,7 @@ _DEV_FALLBACK_SECRET = secrets.token_hex(32)
 
 # In-memory revocation fallback for testing or Redis-less local dev
 _IN_MEMORY_REVOKED_JTIS: set[str] = set()
+_REVOCATION_LOCK = threading.Lock()
 
 
 def get_jwt_secret() -> str:
@@ -369,7 +371,8 @@ def revoke_token(token: str) -> None:
     if ttl <= 0:
         return
 
-    _IN_MEMORY_REVOKED_JTIS.add(jti)
+    with _REVOCATION_LOCK:
+        _IN_MEMORY_REVOKED_JTIS.add(jti)
     try:
         r = get_redis()
         r.setex(f"jwt:revoked:{jti}", ttl, "revoked")
@@ -382,13 +385,59 @@ def revoke_token(token: str) -> None:
             ) from exc
 
 
+def consume_refresh_token(jti: str, exp: int) -> None:
+    """Atomically consumes a single-use refresh token JTI via Redis SET NX EX.
+
+    Ensures strictly one concurrent /refresh request can claim a given JTI while
+    all duplicate/concurrent attempts fail immediately with HTTP 401.
+    """
+    now_ts = int(datetime.now(UTC).timestamp())
+    ttl = int(exp) - now_ts
+    if ttl <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired. Please refresh your session.",
+        )
+
+    redis_key = f"jwt:revoked:{jti}"
+    try:
+        r = get_redis()
+        acquired = r.set(redis_key, "revoked", nx=True, ex=ttl)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.error("Redis atomic refresh consumption failed: %s", exc)
+        if settings.is_production:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Security verification unavailable: cannot verify session revocation status.",
+            ) from exc
+        with _REVOCATION_LOCK:
+            if jti in _IN_MEMORY_REVOKED_JTIS:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Refresh token has already been used or revoked. Please sign in again.",
+                ) from None
+            _IN_MEMORY_REVOKED_JTIS.add(jti)
+        return
+
+    if not acquired:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has already been used or revoked. Please sign in again.",
+        )
+    with _REVOCATION_LOCK:
+        _IN_MEMORY_REVOKED_JTIS.add(jti)
+
+
 def is_token_revoked(jti: str | None) -> bool:
     """Checks whether a token's JTI has been revoked in Redis or in-memory fallback."""
     if not jti:
         return False
 
-    if jti in _IN_MEMORY_REVOKED_JTIS:
-        return True
+    with _REVOCATION_LOCK:
+        if jti in _IN_MEMORY_REVOKED_JTIS:
+            return True
 
     try:
         r = get_redis()

@@ -31,7 +31,14 @@ export interface ValidatedOAuthCallback {
   code: string;
   state: string;
   role: UserRoleType;
-  codeVerifier: string | null;
+  codeVerifier: string;
+}
+
+const PKCE_VERIFIER_RE = /^[A-Za-z0-9\-._~]{43,128}$/;
+
+export function isValidPkceCodeVerifier(verifier: string | null | undefined): verifier is string {
+  if (!verifier || typeof verifier !== "string") return false;
+  return PKCE_VERIFIER_RE.test(verifier.trim());
 }
 
 export class OAuthStateValidationError extends Error {
@@ -162,10 +169,15 @@ export function consumeOAuthCallback(
     throw new OAuthStateValidationError("This Google OAuth callback has already been processed. Please sign in again.");
   }
 
-  if (!storedState || !storedRole || !storedCreatedAtRaw) {
+  if (!storedState || !storedRole || !storedCreatedAtRaw || !storedVerifier || !storedVerifier.trim()) {
     throw new OAuthStateValidationError(
       "No active Google sign-in attempt was found for this browser session. Please retry sign-in.",
     );
+  }
+
+  const codeVerifier = storedVerifier.trim();
+  if (!isValidPkceCodeVerifier(codeVerifier)) {
+    throw new OAuthStateValidationError("Stored PKCE verifier for this OAuth session is invalid.");
   }
 
   const createdAt = Number(storedCreatedAtRaw);
@@ -189,6 +201,6 @@ export function consumeOAuthCallback(
     code: code.trim(),
     state: returnedState,
     role: storedRole as UserRoleType,
-    codeVerifier: storedVerifier && storedVerifier.trim() ? storedVerifier.trim() : null,
+    codeVerifier,
   };
 }

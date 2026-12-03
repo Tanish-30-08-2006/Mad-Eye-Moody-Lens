@@ -8,6 +8,7 @@ Welcome to the documentation index for **Mad-Eye Moody Lens**, a multi-modal dee
 
 ```text
 docs/
+<<<<<<< Updated upstream
 ├── README.md
 ├── system-design/
 │   └── system-design-document.md
@@ -63,10 +64,17 @@ docs/
     ├── FINDINGS.md
     ├── README.md
     └── TESTING.md
+=======
+├── README.md                                 # Documentation index and overview (this file)
+├── api-reference.md                          # Backend REST API specification & schemas
+└── system-design/
+    └── system-design-document.md             # System Design Document
+>>>>>>> Stashed changes
 ```
 
 ---
 
+<<<<<<< Updated upstream
 ## Design & Architecture
 
 - **[System Design Document](system-design/system-design-document.md):** Architectural overview, software layers, subsystem responsibilities, workflows, and key design decisions.
@@ -97,3 +105,34 @@ Equivalence Class Analysis (EQA) sheets define valid/invalid input classes per f
 - **Regression Testing:** [Main Regression Report](regression-testing/main_regression_testing_report.md) · [Regression Testing Guide](regression-testing/OAuth_RBAC/readme.md) — Full-stack automated suite results, parity/lint verification, and regression methodology.
 - **Unit & Sub-system Testing:** [Report](unit-subsystem-testing/README.md) — Unit tests grouped by the seven sub-systems of the System Design Document, with per-sub-system results, backend coverage, and per-test result files.
 - **Integration Testing:** [Report](integration-testing/README.md) · [Live-stack Suite](integration-testing/integration-tests/test_live_stack.py) — Contract, in-process and cross-process integration across the sub-system interfaces (stub and real-model stacks), client ↔ backend tests, and a system run with real media.
+=======
+## Document Summary
+
+### [API Reference](api-reference.md)
+* **File:** [`docs/api-reference.md`](api-reference.md)
+* **Scope:** Backend REST API specifications, routes, request models, response schemas, and representative cURL examples.
+
+### [System Design Document](system-design/system-design-document.md)
+* **File:** [`docs/system-design/system-design-document.md`](system-design/system-design-document.md)
+* **Scope:** Concise architectural and design documentation reflecting the actual implementation of Mad-Eye Moody Lens.
+* **Sections:**
+  1. **Introduction and Project Purpose:** Project context, problem statement, and engineering constraints.
+  2. **System Overview and Main Features:** Multi-modal analysis pipelines, Grad-CAM explainability, forensic utilities, and client integrations.
+  3. **Architecture and Design Approach:** Client-server REST, modular monolith, Celery/Redis asynchronous processing, and client-side utilities.
+  4. **Subsystem Responsibilities:** Primary subsystems and their main responsibilities.
+  5. **Main Software Layers:** Five logical layers and the asynchronous video request workflow.
+  6. **Cohesion, Coupling, and Information Hiding:** Module cohesion, API process decoupling, and normalized interfaces.
+  7. **Basic Data and Object Design:** High-level relational data model, transient operational state, and data retention.
+  8. **Important Design Decisions:** Core engineering choices regarding models, background tasks, and client-side processing.
+  9. **Current Limitations:** Realistic constraints, CPU processing latency, and open public access.
+
+---
+
+## Key Engineering Highlights
+
+* **Pretrained Models Only:** Uses validated open-source models (Swin Transformer, EfficientNet-B0, and Wav2Vec2) without custom neural network training.
+* **CPU-Constrained Execution:** Operates within standard CPU hosting environments without requiring GPU infrastructure.
+* **Separation of API and Inference:** The web API process delegates computationally heavy model inference to background worker processes.
+* **Client-Side Forensics:** Privacy-sensitive utilities (SHA-256 fingerprinting and EXIF metadata extraction) execute locally in the user's browser, avoiding unnecessary file uploads.
+* **Zero User Accounts:** The active deployed system operates on the main branch in an open, public mode without user accounts or password stores.
+>>>>>>> Stashed changes

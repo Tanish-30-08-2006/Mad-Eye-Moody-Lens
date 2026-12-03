@@ -139,4 +139,23 @@ test("consumeOAuthCallback ignores untrusted URL role overrides and handles prov
     (err) => err instanceof OAuthStateValidationError && /access_denied/i.test(err.message)
   );
   assert.deepEqual(s3.dump(), {});
+
+  // Missing or malformed PKCE verifier is rejected even when state matches
+  const s4 = createMemoryStorage();
+  const a4 = await prepareOAuthAttempt("public", s4, 24_000);
+  s4.removeItem(OAUTH_PKCE_VERIFIER_KEY);
+  assert.throws(
+    () => consumeOAuthCallback(new URLSearchParams({ code: "4/abc", state: a4.state }), s4, 24_100),
+    (err) => err instanceof OAuthStateValidationError && /No active Google sign-in attempt/i.test(err.message)
+  );
+  assert.deepEqual(s4.dump(), {});
+
+  const s5 = createMemoryStorage();
+  const a5 = await prepareOAuthAttempt("public", s5, 25_000);
+  s5.setItem(OAUTH_PKCE_VERIFIER_KEY, "too-short");
+  assert.throws(
+    () => consumeOAuthCallback(new URLSearchParams({ code: "4/abc", state: a5.state }), s5, 25_100),
+    (err) => err instanceof OAuthStateValidationError && /PKCE verifier/i.test(err.message)
+  );
+  assert.deepEqual(s5.dump(), {});
 });

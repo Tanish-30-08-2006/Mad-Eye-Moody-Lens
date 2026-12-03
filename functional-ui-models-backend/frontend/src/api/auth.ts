@@ -92,16 +92,14 @@ export async function exchangeGoogleCode(
   code: string,
   redirectUri: string,
   role: UserRoleType = "public",
-  codeVerifier?: string | null
+  codeVerifier: string
 ): Promise<TokenResponse> {
   const payload: Record<string, string> = {
     code,
     redirect_uri: redirectUri,
     role,
+    code_verifier: codeVerifier,
   };
-  if (codeVerifier) {
-    payload.code_verifier = codeVerifier;
-  }
   const res = await fetch(`${API_BASE}/api/v1/auth/oauth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

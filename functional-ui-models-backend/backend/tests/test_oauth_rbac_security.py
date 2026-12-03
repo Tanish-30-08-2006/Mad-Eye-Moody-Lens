@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import socket
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta, timezone
 from unittest.mock import Mock, patch
 
@@ -22,10 +23,11 @@ from app.core.auth import (
     create_refresh_token,
     hash_password,
 )
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.services.users import (
     create_user,
     delete_user_by_email,
+    get_role_provisioning,
     set_user_active_status,
     update_user_role,
     upsert_role_provisioning,
@@ -33,6 +35,7 @@ from app.services.users import (
 from scripts import provision_user
 
 UTC = timezone.utc
+VALID_PKCE_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 
 
 class _FakeJWKKey:
@@ -137,7 +140,7 @@ def test_google_oauth_normal_public_login(client: TestClient, monkeypatch, googl
             "code": "4/real-google-auth-code-001",
             "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
             "role": "public",
-            "code_verifier": "pkce-verifier-value-001",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert res.status_code == 200, res.text
@@ -147,7 +150,7 @@ def test_google_oauth_normal_public_login(client: TestClient, monkeypatch, googl
     assert data["user"]["role_status"] == "active"
     assert data["user"]["subscription_tier"] == "community"
     assert captured["data"]["redirect_uri"] == "https://mad-eye-moody-lens.vercel.app/oauth/callback"
-    assert captured["data"]["code_verifier"] == "pkce-verifier-value-001"
+    assert captured["data"]["code_verifier"] == VALID_PKCE_VERIFIER
 
 
 def test_google_oauth_journalist_without_approval_stays_pending_public(client: TestClient, monkeypatch, google_rsa_keys):
@@ -160,6 +163,7 @@ def test_google_oauth_journalist_without_approval_stays_pending_public(client: T
             "code": "4/google-code-journo-1",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "journalist",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert res.status_code == 200
@@ -196,6 +200,7 @@ def test_google_oauth_journalist_without_approval_stays_pending_public(client: T
             "code": "4/google-code-journo-2",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",  # Must NOT downgrade existing verified journalist
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert relogin.status_code == 200
@@ -222,6 +227,7 @@ def test_google_oauth_unapproved_gov_suffix_rejected_403_without_rule_leak(clien
             "code": "4/google-unprovisioned-gov",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert res.status_code == 403
@@ -247,6 +253,7 @@ def test_google_oauth_provisioned_gov_allowed_and_domain_still_checked(client: T
             "code": "4/google-misprovisioned-gov",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert denied.status_code == 403
@@ -260,6 +267,7 @@ def test_google_oauth_provisioned_gov_allowed_and_domain_still_checked(client: T
             "code": "4/google-approved-gov",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert ok.status_code == 200
@@ -278,6 +286,7 @@ def test_google_oauth_unprovisioned_enterprise_denied_and_existing_admin_not_dow
             "code": "4/google-unprovisioned-ent",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "enterprise_admin",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert denied.status_code == 403
@@ -296,6 +305,7 @@ def test_google_oauth_unprovisioned_enterprise_denied_and_existing_admin_not_dow
             "code": "4/google-admin-1",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "enterprise_admin",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert admin_login.status_code == 200
@@ -309,6 +319,7 @@ def test_google_oauth_unprovisioned_enterprise_denied_and_existing_admin_not_dow
             "code": "4/google-admin-2",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert relogin.status_code == 200
@@ -447,6 +458,10 @@ def test_google_oauth_config_missing_and_invalid_redirect_uri(client: TestClient
     """Missing GOOGLE_CLIENT_SECRET or disallowed redirect_uri fails closed without hardcoded fallback."""
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("MML_GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("MML_GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.setattr(settings, "google_client_id", "")
+    monkeypatch.setattr(settings, "google_client_secret", "")
     assert auth_routes.is_google_oauth_configured() is False
 
     unconfigured = client.post(
@@ -455,6 +470,7 @@ def test_google_oauth_config_missing_and_invalid_redirect_uri(client: TestClient
             "code": "4/real-code-without-config",
             "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
             "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert unconfigured.status_code == 503
@@ -468,6 +484,7 @@ def test_google_oauth_config_missing_and_invalid_redirect_uri(client: TestClient
             "code": "4/real-code-bad-redirect",
             "redirect_uri": "https://evil.example.com/oauth/callback",
             "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert bad_redir.status_code == 400
@@ -493,6 +510,7 @@ def test_google_oauth_dns_and_http_errors_fail_safely_no_retries_or_secret_logs(
                 "code": auth_code,
                 "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
                 "role": "public",
+                "code_verifier": VALID_PKCE_VERIFIER,
             },
         )
     assert dns_res.status_code == 503
@@ -511,6 +529,7 @@ def test_google_oauth_dns_and_http_errors_fail_safely_no_retries_or_secret_logs(
             "code": auth_code,
             "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
             "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert bad_uri_resp.status_code == 400
@@ -526,6 +545,7 @@ def test_google_oauth_dns_and_http_errors_fail_safely_no_retries_or_secret_logs(
             "code": auth_code,
             "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
             "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
         },
     )
     assert inv_client_resp.status_code == 502
@@ -542,3 +562,230 @@ def test_google_jwks_dns_failure_returns_503(monkeypatch, google_rsa_keys):
     with pytest.raises(auth_routes.HTTPException) as exc:
         auth_routes.verify_google_id_token(tok, expected_client_id="cid", jwks_client=failing_jwks)
     assert exc.value.status_code == 503
+
+
+def test_rejected_journalist_deactivates_provisioning_and_cannot_regain_via_google_login(
+    client: TestClient, monkeypatch, google_rsa_keys
+):
+    """Rejecting an approved journalist must deactivate role_provisionings atomically and prevent privilege restoration."""
+    email = "approved.then.rejected@press.org"
+    ent_tok = client.post(
+        "/api/v1/auth/login",
+        json={"email": "moderator@meta-safety.internal", "password": "Enterprise123!"},
+    ).json()["access_token"]
+    admin_headers = {"Authorization": f"Bearer {ent_tok}"}
+
+    # 1. User signs up as journalist via Google -> initially pending public
+    _mock_google_exchange(monkeypatch, google_rsa_keys, email=email, hd="press.org")
+    first_login = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/journo-reject-step1",
+            "redirect_uri": "http://localhost:5173/oauth/callback",
+            "role": "journalist",
+            "code_verifier": VALID_PKCE_VERIFIER,
+        },
+    )
+    assert first_login.status_code == 200
+    assert first_login.json()["user"]["role"] == "public"
+
+    # 2. Admin approves journalist -> creates active RoleProvisioning row and grants journalist role
+    approved = client.post(
+        "/api/v1/auth/admin/users/approve-journalist",
+        json={"email": email, "approved": True, "org_name": "Press Desk"},
+        headers=admin_headers,
+    )
+    assert approved.status_code == 200
+    assert approved.json()["role"] == "journalist"
+    prov = get_role_provisioning(email)
+    assert prov is not None and prov.approved_role == "journalist" and prov.is_active is True
+
+    # 3. Admin later rejects journalist -> must deactivate RoleProvisioning atomically
+    rejected = client.post(
+        "/api/v1/auth/admin/users/approve-journalist",
+        json={"email": email, "approved": False},
+        headers=admin_headers,
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["role"] == "public"
+    assert rejected.json()["role_status"] == "rejected"
+    assert get_role_provisioning(email) is None
+
+    # 4. Subsequent Google logins (both role="public" and role="journalist") must NEVER restore active journalist role
+    _mock_google_exchange(monkeypatch, google_rsa_keys, email=email, hd="press.org")
+    relogin_public = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/journo-reject-step4a",
+            "redirect_uri": "http://localhost:5173/oauth/callback",
+            "role": "public",
+            "code_verifier": VALID_PKCE_VERIFIER,
+        },
+    )
+    assert relogin_public.status_code == 200
+    assert relogin_public.json()["user"]["role"] == "public"
+    assert relogin_public.json()["user"]["role_status"] == "rejected"
+    assert (
+        client.get(
+            "/api/v1/auth/protected/journalist",
+            headers={"Authorization": f"Bearer {relogin_public.json()['access_token']}"},
+        ).status_code
+        == 403
+    )
+
+    _mock_google_exchange(monkeypatch, google_rsa_keys, email=email, hd="press.org")
+    relogin_journo = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/journo-reject-step4b",
+            "redirect_uri": "http://localhost:5173/oauth/callback",
+            "role": "journalist",
+            "code_verifier": VALID_PKCE_VERIFIER,
+        },
+    )
+    assert relogin_journo.status_code == 200
+    assert relogin_journo.json()["user"]["role"] == "public"
+    assert relogin_journo.json()["user"]["role_status"] == "pending_approval"
+    assert (
+        client.get(
+            "/api/v1/auth/protected/journalist",
+            headers={"Authorization": f"Bearer {relogin_journo.json()['access_token']}"},
+        ).status_code
+        == 403
+    )
+
+
+def test_admin_approve_journalist_rejection_rolls_back_atomically_on_failure(client: TestClient):
+    """If role update fails during journalist rejection, RoleProvisioning must remain untouched."""
+    email = "atomic.rollback@press.org"
+    ent_tok = client.post(
+        "/api/v1/auth/login",
+        json={"email": "moderator@meta-safety.internal", "password": "Enterprise123!"},
+    ).json()["access_token"]
+    h, s = hash_password("Pass123!")
+    create_user(email=email, password_hash=h, password_salt=s, role="journalist", subscription_tier="journalist_pro")
+    upsert_role_provisioning(email=email, approved_role="journalist", approved_by="admin", is_active=True)
+
+    with patch("app.api.auth_routes.update_user_role", side_effect=RuntimeError("db write error")):
+        with pytest.raises(RuntimeError):
+            client.post(
+                "/api/v1/auth/admin/users/approve-journalist",
+                json={"email": email, "approved": False},
+                headers={"Authorization": f"Bearer {ent_tok}"},
+            )
+
+    # Because deactivate_role_provisioning & update_user_role share one session_scope transaction,
+    # active provisioning was rolled back and not left half-committed.
+    prov = get_role_provisioning(email)
+    assert prov is not None and prov.is_active is True
+
+
+def test_concurrent_refresh_single_use_atomic_consumption(client: TestClient):
+    """Concurrent /refresh requests using the same refresh token allow strictly ONE winner and reject all others with 401."""
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "journalist@reuters-factcheck.org", "password": "Journalist123!"},
+    )
+    assert login_res.status_code == 200
+    refresh_token = login_res.json()["refresh_token"]
+
+    def _call_refresh(_idx: int) -> int:
+        res = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
+        return res.status_code
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        statuses = list(pool.map(_call_refresh, range(8)))
+
+    assert statuses.count(200) == 1, f"Expected strictly 1 winner, got {statuses}"
+    assert statuses.count(401) == 7, f"Expected all competing requests to return 401, got {statuses}"
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token}).status_code == 401
+
+
+def test_google_oauth_enforces_mandatory_valid_pkce_verifier(client: TestClient, monkeypatch):
+    """Missing, short, overlong, or malformed PKCE code_verifier is rejected before calling Google."""
+    _configure_google_env(monkeypatch)
+    post_mock = Mock()
+    monkeypatch.setattr(auth_routes, "_google_http_client", lambda: _FakeHttpClient(post_mock))
+
+    # 1. Missing code_verifier
+    missing = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/code-no-pkce",
+            "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
+            "role": "public",
+        },
+    )
+    assert missing.status_code == 422
+
+    # 2. Too short (<43 chars)
+    too_short = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/code-short-pkce",
+            "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
+            "role": "public",
+            "code_verifier": "short-verifier",
+        },
+    )
+    assert too_short.status_code == 422
+
+    # 3. Invalid characters
+    bad_chars = client.post(
+        "/api/v1/auth/oauth/google",
+        json={
+            "code": "4/code-badchar-pkce",
+            "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
+            "role": "public",
+            "code_verifier": ("a" * 42) + "$",
+        },
+    )
+    assert bad_chars.status_code == 422
+
+    # 4. /oauth/callback with provider=google also rejects missing code_verifier
+    cb_missing = client.post(
+        "/api/v1/auth/oauth/callback",
+        json={
+            "provider": "google",
+            "code": "4/code-cb-no-pkce",
+            "redirect_uri": "https://mad-eye-moody-lens.vercel.app/oauth/callback",
+            "role": "public",
+        },
+    )
+    assert cb_missing.status_code == 400
+    assert post_mock.call_count == 0
+
+
+def test_google_oauth_reads_credentials_from_dotenv_via_settings(client: TestClient, monkeypatch, tmp_path):
+    """Pydantic Settings loads unprefixed GOOGLE_* variables from .env without requiring manual os.environ exports."""
+    for var in (
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_ALLOWED_REDIRECT_URIS",
+        "MML_GOOGLE_CLIENT_ID",
+        "MML_GOOGLE_CLIENT_SECRET",
+        "MML_GOOGLE_ALLOWED_REDIRECT_URIS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "GOOGLE_CLIENT_ID=dotenv-client-id-789\n"
+        "GOOGLE_CLIENT_SECRET=dotenv-client-secret-abc\n"
+        "GOOGLE_ALLOWED_REDIRECT_URIS=https://dotenv.example.org/oauth/callback,https://second.example.org/oauth/callback\n",
+        encoding="utf-8",
+    )
+    loaded_settings = Settings(_env_file=env_file)
+    monkeypatch.setattr(auth_routes, "settings", loaded_settings)
+
+    assert auth_routes.is_google_oauth_configured() is True
+    assert auth_routes.get_google_client_id() == "dotenv-client-id-789"
+    assert auth_routes.get_google_client_secret() == "dotenv-client-secret-abc"
+    allowed = auth_routes.get_allowed_google_redirect_uris()
+    assert "https://dotenv.example.org/oauth/callback" in allowed
+    assert "https://second.example.org/oauth/callback" in allowed
+
+    providers = client.get("/api/v1/auth/oauth/providers").json()
+    google = next(p for p in providers if p["provider_id"] == "google")
+    assert google["enabled"] is True
+    assert google["client_id"] == "dotenv-client-id-789"

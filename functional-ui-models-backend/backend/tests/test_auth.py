@@ -250,6 +250,8 @@ def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
     3. Enterprise role (pre-seeded/provisioned) -> 200 OK + enterprise_suite tier.
     4. Default fallback (no role or 'general') -> 200 OK + public role (community tier).
     """
+    pkce_verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
     # 1. Negative clearance test
     neg_res = client.post(
         "/api/v1/auth/oauth/google",
@@ -257,6 +259,7 @@ def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
             "code": "mock-unauthorized-session-001",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": pkce_verifier,
         },
     )
     assert neg_res.status_code == 403
@@ -271,6 +274,7 @@ def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
             "code": "mock-govt-authorized-certin",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": pkce_verifier,
         },
     )
     assert pos_res.status_code == 200
@@ -286,6 +290,7 @@ def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
             "code": "mock-enterprise-moderator-session",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "enterprise_admin",
+            "code_verifier": pkce_verifier,
         },
     )
     assert ent_res.status_code == 200
@@ -301,6 +306,7 @@ def test_mock_google_oauth_sovereign_clearance_enforcement(client: TestClient):
             "code": "mock-general-citizen-session",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "general",
+            "code_verifier": pkce_verifier,
         },
     )
     assert pub_res.status_code == 200
