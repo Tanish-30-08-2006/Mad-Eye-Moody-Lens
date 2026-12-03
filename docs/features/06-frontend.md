@@ -1,12 +1,9 @@
 # Area F: Web frontend and UX
 
-The React app keeps the editorial design system (CLAUDE.md):
-- background `#f7f6f2`, accent `#3d7068`, 1 px `#e5e4de` borders, radius ≤ 2 px;
-- no gradients;
-- Space Mono for numbers;
-- verdicts shown with colour + shape + text.
-
-Every feature below must follow it.
+The React app uses the current shared design system in `frontend/src/design/` and
+`components/ui/`. The proposed scope below is followed by implementation status. The
+client adaptation preserves the provider registry, stakeholder sign-in, audio workbench
+and all five forensic utilities already on main.
 
 ---
 
@@ -27,9 +24,14 @@ Every feature below must follow it.
 
 **Privacy.** Nothing leaves the browser. This keeps the server's 7-day retention honest while giving users a history. A "private mode" toggle disables it.
 
-**Status: not built (design only).** The web app keeps the earlier history: up to 20 recent results in `localStorage` (`components/History.tsx`), with no thumbnails, filters or comparison.
-- **Backend support that is built:** `GET /models` reports each model's pinned `revision` (API 1.4, additive), so a later history view can flag results made with older models.
-- **Still to do:** the IndexedDB store, filters, compare view, private mode, and their tests.
+**Status: built.** Up to 100 results live in IndexedDB with local thumbnails and SHA-256,
+verdict/type/date filters, two-result comparison, per-entry deletion, export and private mode.
+Both the older native history and the current native/external-provider localStorage format
+migrate without changing scores, modality or video-frame evidence. Failed durable writes
+leave the legacy copy intact. A blocked IndexedDB falls back to memory and says so.
+Only selected provider metadata is saved; raw payloads, credentials and URL paths/queries
+are excluded. Changed model revisions are flagged; users choose the original file again
+for re-analysis because history does not retain media.
 
 ---
 
@@ -65,13 +67,14 @@ Every feature below must follow it.
 - Keyboard-accessible controls (F4).
 - Component tests with Vitest + Testing Library; visual regression with Playwright screenshots (H1).
 
-**Status: partly built.** The result card (`components/ResultCard.tsx`) now shows:
-- the **"Why this verdict"** list (B3 `summary[]`) and the **independent evidence** list (area A `evidence[]`) with direction as colour + shape + text (`components/EvidencePanel.tsx`);
-- **heatmap pickers**: face model or whole-image model, and Grad-CAM / Grad-CAM++ / Eigen-CAM, listing only the variants the server stored, plus the **low-faithfulness** warning (B1, `components/HeatmapPanel.tsx`);
-- the **audio saliency grid** for audio results (B2, `components/AudioSaliencyPanel.tsx`), instead of the face heatmap panel;
-- how the overall score was formed (`details.aggregation`, A5) and a note when the checks disagree (`models_agree`).
-
-**Not built:** forensic layer overlays (ELA, noise, spectrum from `GET /analyses/{id}/forensics`), opacity slider and magnifier, the video frame scrubber, face-track and lip-sync lanes, and the audio waveform view. Those API responses exist; no screen uses them yet.
+**Status: built on the current evidence UI.** The existing summary, evidence list,
+heatmap method/target pickers and audio saliency remain. Image results add forensic-layer
+overlays, opacity and strongest-cell controls, plus pointer/keyboard magnification.
+Video results add seekable frame markers and face-track lanes. The current audio workbench
+continues to own local waveform, spectrogram, selection and fine-scan workflows; saved or
+linked audio results use the additional evidence viewer when that workbench is unavailable.
+Optional panels fail independently. Canvas rendering remains on the main thread; moving
+large image operations to a worker and dedicated lip-sync markers remain future work.
 
 ---
 
@@ -96,14 +99,14 @@ Every feature below must follow it.
 
 **Licence.** The model weights' licence (CC BY-NC for the image model) still applies when they're served to browsers. Keep it non-commercial and attribute it.
 
-**Status: backend built; web app panel not built.**
-- **Built (backend):**
-  - `python -m scripts.export_onnx --only image --web <dir>` writes a browser-compatible int8 copy in Transformers.js' layout, versioned by the model's SHA-256 prefix, plus `web.json`;
-  - the API serves the files at `/api/v1/web-models/` (`MML_WEB_MODELS_DIR`) with `Cache-Control: public, max-age=86400`;
-  - `GET /features` reports `browser_model` (API 1.8), only when the export matches the served model;
-  - tests: the F3 cases in `tests/test_onnx_runtime.py` (export layout, no `ConvInteger`, serving).
-- **Not built:** the "check on this device" panel in the web app, the Transformers.js dependency, and the browser parity check. The frontend has the `BrowserModel` type only.
-- **When the panel is built:** the Vercel and nginx CSP must add `'wasm-unsafe-eval'` and serve the ONNX Runtime WASM files from the same origin, never a CDN.
+**Status: built, capability-gated.** `GET /features` must advertise a compatible
+`browser_model`. The opt-in image panel then lazy-loads Transformers.js 4.3.2 and runs the
+versioned q8 export with one WASM thread. Model files come from `/api/v1/web-models/` and
+runtime assets from same-origin `/ort/`; the file stays in the browser. The 95.4 MB model is
+cached by URL. nginx and Vercel permit WASM compilation without permitting JavaScript eval.
+Unit tests cover invalid scores, label mapping, stale results and errors. A real-model
+browser smoke check is run locally; CI uses synthetic detector fixtures and mocked browser
+inference. The result is explicitly provisional, not a full forensic analysis.
 
 ---
 
@@ -123,8 +126,11 @@ Every feature below must follow it.
 - Contrast check against the palette.
 - **i18n:** English, Hindi and Gujarati (DA-IICT's context), via `react-i18next` or a small homegrown catalogue. Server messages (`{"error": ...}`) gain stable codes, so the UI can translate them. Additive: `{"error": "...", "code": "file_too_large"}`.
 
-**Status: not built as a feature.** i18n was dropped by team decision (English only). What exists comes from the team's redesign: verdict badges pair colour, shape and text; the result card is `aria-live`; heatmaps have descriptive `alt` text. The new panels in this pull request follow the same rules (labelled grids, text alternatives, no colour-only signals).
-- **Still to do:** an axe-core check in CI, focus management on new results, a table alternative for every chart, and an automated contrast test.
+**Status: accessibility checks and focus handling built.** The new verdict receives
+keyboard focus with a readable score description. Charts have text alternatives, reduced
+motion is respected, and Vitest checks the current design-token contrast. Playwright runs
+axe against the home page and analysis/history views on the local API stack. English-only
+copy is retained; internationalisation is outside this adaptation.
 
 ---
 
@@ -140,7 +146,11 @@ Every feature below must follow it.
 - An installable app shell and offline page.
 - The **Web Share Target API**: on Android, "Share → Mad-Eye Moody Lens" from the gallery or WhatsApp opens the app with the file preselected. That's the realistic way users meet suspicious media.
 
-**Status: not built (design only).** The app ships a basic `site.webmanifest` from the team's redesign; there is no service worker, offline page or share target.
+**Status: built.** The existing branded manifest adds a file share target. The production
+service worker caches only hashed assets and the offline page, never API responses or media.
+Shared files stay in memory behind a one-use ticket for up to 60 seconds and are preselected,
+never automatically submitted. Browser tests cover multipart share handoff and offline reload;
+Android's operating-system share sheet still needs device validation.
 
 ---
 
