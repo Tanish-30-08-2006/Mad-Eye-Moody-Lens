@@ -271,6 +271,26 @@ async def _press_report(app, data, message, sender=SENDER):
     }, app.bot))
 
 
+def test_private_explanation_uses_the_original_sender_and_signed_action(telegram_transport):
+    result = {**RESULT, "analysis_id": ANALYSIS_ID, "summary": [{"text": "Two model checks agree."}]}
+    def host(request):
+        return httpx.Response(200, json=result)
+
+    async def run():
+        async with _bot_application(host) as app:
+            await _send_media(app, "image")
+            summary = telegram_transport.last_message
+            buttons = telegram_transport.calls[-1][1]["reply_markup"]["inline_keyboard"][0]
+            data = next(b["callback_data"] for b in buttons if b["text"] == "Explain")
+            await _press_report(app, data, summary)
+            assert "Two model checks agree." in telegram_transport.calls[-1][1]["text"]
+            await _press_report(app, data, summary, sender={**SENDER, "id": 987})
+            assert telegram_transport.calls[-1][1]["show_alert"]
+            await _press_report(app, data.replace("reason:", "report:"), summary)
+            assert telegram_transport.calls[-1][1]["show_alert"]
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("kind", ["image", "audio", "video"])
 def test_completed_scans_deliver_a_report_via_the_telegram_transport(kind, telegram_transport):
     result = {**RESULT, "analysis_id": ANALYSIS_ID, "media_type": kind}
@@ -655,7 +675,7 @@ def test_bot_handlers_regression_start_photo_document_and_error():
         }
     )
     bot = SimpleNamespace(send_chat_action=AsyncMock())
-    ctx = SimpleNamespace(application=app, bot=bot)
+    ctx = SimpleNamespace(application=app, bot=bot, chat_data={})
 
     def make_update(media_kwargs: dict):
         replies: list[str] = []
@@ -666,6 +686,11 @@ def test_bot_handlers_regression_start_photo_document_and_error():
 
         base_msg = dict(
             chat_id=100,
+            chat=SimpleNamespace(type="private", id=100),
+            media_group_id=None,
+            caption=None,
+            forward_origin=None,
+            from_user=SimpleNamespace(id=1),
             photo=(),
             voice=None,
             audio=None,

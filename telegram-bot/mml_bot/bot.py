@@ -18,7 +18,7 @@ from html import escape
 from typing import Any
 
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputFile, Message, Update
-from telegram.constants import ChatAction, ChatType, ParseMode
+from telegram.constants import ChatAction, ChatMemberStatus, ChatType, ParseMode
 from telegram.error import BadRequest, TelegramError
 from telegram.ext import (
     Application,
@@ -33,8 +33,27 @@ from telegram.ext import (
 from mml_bot.client import ApiError, MoodyLensClient
 from mml_bot.config import BotSettings, load_settings
 from mml_bot.format import format_progress, format_result, format_status
+from mml_bot.groups import (
+    PRIVATE,
+    AlbumCollector,
+    album_should_speak,
+    explain_text,
+    format_album,
+    format_short,
+    forward_note,
+    prefs,
+    should_analyse,
+    should_speak,
+)
 from mml_bot.limits import UserLimiter
-from mml_bot.reports import REPORT_FILENAME, REPORT_PREFIX, report_analysis_id, report_button_data, scan_report_json
+from mml_bot.reports import (
+    EXPLAIN_PREFIX,
+    REPORT_FILENAME,
+    REPORT_PREFIX,
+    report_analysis_id,
+    report_button_data,
+    scan_report_json,
+)
 from mml_bot.scorer import LightweightForensicScorer, StubScorer
 
 log = logging.getLogger("mml.telegram")
@@ -51,7 +70,9 @@ HELP = (
     "Telegram lets bots download files up to {max_mb} MB.\n\n"
     "In shared-backend mode, tap <b>Download scan report</b> in a direct chat to save the evidence as JSON.\n\n"
     "/status: is the detection service ready?\n"
-    "/privacy: what happens to your files\n\n"
+    "/privacy: what happens to your files\n"
+    "/verbose on|off: show all checks or a short summary. In groups, reply to media with /check.\n"
+    "Group admins can enable automatic checks with /groupmode on.\n\n"
     "<i>Results are probabilistic estimates from pretrained models, not forensic proof.</i>"
 )
 
@@ -62,8 +83,16 @@ PRIVACY = (
     "• The bot does not retain your files or scan results. The shared server deletes uploads "
     "after analysis and normally keeps results for 7 days.\n"
     "• Download buttons are offered only for results saved on the shared backend. "
-    "Your name and original file names are not sent to that server."
+    "Your name and original file names are not sent to that server. Groups receive normal summaries until an admin selects quiet mode "
+    "or disables automatic checks. Group and verbosity settings are kept in memory until restart."
 )
+
+
+GROUP_ON = (
+    "🛡️ <b>Group mode is on.</b> I'll check every photo, voice note and video posted here and only "
+    "reply about likely fakes or known fakes. Files are deleted after analysis. See /privacy."
+)
+GROUP_OFF = "Group mode is off. Reply to a file with /check to have it analysed."
 
 
 # --------------------------------------------------------------------- helpers
@@ -131,8 +160,13 @@ def _report_markup(
     # out of Telegram group markup, where it would be visible to other members.
     if settings.model_mode != "backend" or message.chat.type != ChatType.PRIVATE:
         return None
-    data = report_button_data(result.get("analysis_id"), token=settings.token, chat_id=message.chat_id, user_id=user_id)
-    return InlineKeyboardMarkup([[InlineKeyboardButton("Download scan report", callback_data=data)]]) if data else None
+    buttons = []
+    for label, prefix in (("Download scan report", REPORT_PREFIX), ("Explain", EXPLAIN_PREFIX)):
+        data = report_button_data(result.get("analysis_id"), token=settings.token, chat_id=message.chat_id,
+                                  user_id=user_id, prefix=prefix)
+        if data:
+            buttons.append(InlineKeyboardButton(label, callback_data=data))
+    return InlineKeyboardMarkup([buttons]) if buttons else None
 
 
 async def on_report_download(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -145,8 +179,10 @@ async def on_report_download(update: Update, context: ContextTypes.DEFAULT_TYPE)
         if not isinstance(message, Message) or message.chat.type != ChatType.PRIVATE or not _allowed(update, settings):
             await query.answer("Open the scan in its original direct chat to download the report.", show_alert=True)
             return
+        explain = isinstance(query.data, str) and query.data.startswith(EXPLAIN_PREFIX)
         analysis_id = report_analysis_id(
-            query.data, token=settings.token, chat_id=message.chat_id, user_id=query.from_user.id
+            query.data, token=settings.token, chat_id=message.chat_id, user_id=query.from_user.id,
+            prefix=EXPLAIN_PREFIX if explain else REPORT_PREFIX,
         )
         if analysis_id is None:
             await query.answer("This report button belongs to the original scan and sender.", show_alert=True)
@@ -161,7 +197,10 @@ async def on_report_download(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     try:
         result = await client.get_analysis(analysis_id)
-        await message.reply_document(InputFile(scan_report_json(result), filename=REPORT_FILENAME), do_quote=True)
+        if explain:
+            await message.reply_text(explain_text(result), parse_mode=None, do_quote=True)
+        else:
+            await message.reply_document(InputFile(scan_report_json(result), filename=REPORT_FILENAME), do_quote=True)
     except ApiError as exc:
         if exc.status == 404:
             text = "This scan report is unavailable. Send the media again to create a new report."
@@ -219,88 +258,147 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 
 # ----------------------------------------------------------------------- media
+def _quiet(message: Message, context: ContextTypes.DEFAULT_TYPE, explicit: bool) -> bool:
+    """Group mode, unasked: no progress messages and no error replies, only the rare warning."""
+    return message.chat.type != PRIVATE and not explicit and prefs(context.chat_data).group_mode is True
+
+
 async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    message, user = update.effective_message, update.effective_user
-    if message is None or user is None:
+    message = update.effective_message
+    if message is None or update.effective_user is None:
         return
-    settings, limiter = _settings(context), _limiter(context)
-    if not _allowed(update, settings):
+    if not should_analyse(message.chat.type, prefs(context.chat_data).group_mode, explicit=False):
+        return  # an admin disabled automatic checks
+    if not _allowed(update, _settings(context)):
+        if message.chat.type == PRIVATE:
+            await _reply(message, "This bot is private.")
+        return
+    if message.media_group_id and _settings(context).model_mode == "backend":
+        _albums(context).add((message.chat_id, str(message.media_group_id)), (message, context))
+        return
+    await _analyse(message, message, context, explicit=False)
+
+
+async def cmd_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/check in reply to a media message: analyse it on request (any chat, group mode or not)."""
+    message = update.effective_message
+    if message is None or update.effective_user is None:
+        return
+    target = message.reply_to_message
+    if target is None or pick_media(target) is None:
+        await _reply(message, "Reply to a photo, voice note, audio file or video with /check.")
+        return
+    if not _allowed(update, _settings(context)):
         await _reply(message, "This bot is private.")
         return
+    await _analyse(target, message, context, explicit=True)
 
-    picked = pick_media(message)
-    if picked is None:
-        await _reply(message, "Please send a photo, an image, a voice note, an audio file or a video.")
+
+async def _analyse(target: Message, reply_to: Message, context: ContextTypes.DEFAULT_TYPE, explicit: bool) -> None:
+    """Analyse ``target``'s media; answer under ``reply_to`` (unless group mode keeps quiet)."""
+    settings, limiter = _settings(context), _limiter(context)
+    quiet = _quiet(reply_to, context, explicit)
+    picked = pick_media(target)
+    user = reply_to.from_user
+    if picked is None or user is None:
+        if not quiet:
+            await _reply(reply_to, "Please send a photo, an image, a voice note, an audio file or a video.")
         return
     kind, media = picked
 
     size = getattr(media, "file_size", None)
     if size and size > settings.max_download_mb * 1024 * 1024:
-        await _reply(message, f"⚠️ Telegram only lets bots download files up to {settings.max_download_mb} MB.")
+        if not quiet:
+            await _reply(reply_to, f"⚠️ Telegram only lets bots download files up to {settings.max_download_mb} MB.")
         return
     if not limiter.allow(user.id):
-        await _reply(message, "⏳ You are sending files quickly. Please wait a minute and try again.")
+        if not quiet:
+            await _reply(reply_to, "⏳ You are sending files quickly. Please wait a minute and try again.")
         return
     if kind == "video" and not limiter.begin_video(user.id):
-        await _reply(message, "⏳ Your previous video is still being analysed. Please wait for its result.")
+        if not quiet:
+            await _reply(reply_to, "⏳ Your previous video is still being analysed. Please wait for its result.")
         return
 
-    log.info("analysis_requested kind=%s mode=%s", kind, settings.model_mode)
+    log.info("analysis_requested kind=%s", kind)
     try:
-        await context.bot.send_chat_action(message.chat_id, ChatAction.TYPING)
+        if not quiet:
+            await context.bot.send_chat_action(reply_to.chat_id, ChatAction.TYPING)
         tg_file = await media.get_file()
         data = bytes(await tg_file.download_as_bytearray())
-        scorer = _scorer(context)
         if kind == "video":
-            await _run_video(message, context, data, user.id)
-        elif scorer is not None:
-            fn = scorer.analyze_image_sync if kind == "image" else scorer.analyze_audio_sync
-            result = await asyncio.to_thread(fn, data)
-            await _reply(message, format_result(result))
+            await _run_video(target, reply_to, context, data, quiet, explicit)
         else:
-            client = _client(context)
-            assert client is not None
-            result = await client.analyze(kind, data)
-            _warn_if_backend_stub(result)
-            await _reply(message, format_result(result), reply_markup=_report_markup(result, message, settings, user.id))
-        log.info("analysis_done kind=%s mode=%s", kind, settings.model_mode)
+            scorer = _scorer(context)
+            if scorer is None:
+                client = _client(context)
+                assert client is not None
+                result = await client.analyze(kind, data)
+                _warn_if_backend_stub(result)
+            else:
+                analyze = scorer.analyze_image_sync if kind == "image" else scorer.analyze_audio_sync
+                result = await asyncio.to_thread(analyze, data)
+            await _send_result(target, reply_to, context, result, explicit)
+        log.info("analysis_done kind=%s", kind)
     except ApiError as exc:
         log.info("analysis_refused kind=%s status=%s", kind, exc.status)
-        await _reply(message, _api_error_text(exc))
+        if not quiet:
+            await _reply(reply_to, _api_error_text(exc))
     except BadRequest as exc:
-        if "too big" in str(exc).lower():
-            await _reply(message, f"⚠️ Telegram only lets bots download files up to {settings.max_download_mb} MB.")
-        else:
+        if "too big" not in str(exc).lower():
             raise
+        if not quiet:
+            await _reply(reply_to, f"⚠️ Telegram only lets bots download files up to {settings.max_download_mb} MB.")
     finally:
         if kind == "video":
             limiter.end_video(user.id)
         limiter.prune()
 
 
-def _warn_if_backend_stub(result: dict[str, Any]) -> None:
-    versions = result.get("model_versions") or {}
-    if any(str(v).lower() == "stub" for v in versions.values()):
-        log.warning("backend_returned_stub_scores note='Remote backend is running in stub mode'")
+def _result_text(target: Message, context: ContextTypes.DEFAULT_TYPE, result: dict[str, Any]) -> str:
+    body = format_result(result) if prefs(context.chat_data).verbose else format_short(result)
+    note = forward_note(target)  # shown, never stored or logged
+    return f"{note}\n\n{body}" if note else body
 
 
-async def _run_video(message: Message, context: ContextTypes.DEFAULT_TYPE, data: bytes, user_id: int) -> None:
-    settings = _settings(context)
+async def _send_result(
+    target: Message, reply_to: Message, context: ContextTypes.DEFAULT_TYPE, result: dict[str, Any], explicit: bool
+) -> None:
+    if not should_speak(result, reply_to.chat.type, prefs(context.chat_data).group_mode, explicit):
+        return  # group mode: "looks real" stays quiet
+    await reply_to.reply_text(
+        _result_text(target, context, result),
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
+        reply_markup=_report_markup(result, reply_to, _settings(context), reply_to.from_user.id) if reply_to.from_user else None,
+    )
+
+
+async def _run_video(
+    target: Message, reply_to: Message, context: ContextTypes.DEFAULT_TYPE, data: bytes, quiet: bool, explicit: bool
+) -> None:
+    client, settings = _client(context), _settings(context)
     scorer = _scorer(context)
     if scorer is not None:
-        status = await _reply(message, "🎞️ Analysing the video…")
+        status = None if quiet else await _reply(reply_to, "🎞️ Analysing the video…")
         try:
             result = await asyncio.to_thread(scorer.analyze_video_sync, data)
         except ApiError as exc:
-            await status.edit_text(_api_error_text(exc), parse_mode=ParseMode.HTML)
+            if status:
+                await status.edit_text(_api_error_text(exc), parse_mode=ParseMode.HTML)
             return
-        await status.edit_text(format_result(result), parse_mode=ParseMode.HTML)
+        if status:
+            await status.edit_text(_result_text(target, context, result), parse_mode=ParseMode.HTML)
+        else:
+            await _send_result(target, reply_to, context, result, explicit)
         return
-
-    client = _client(context)
     assert client is not None
-    status = await _reply(message, "🎞️ Uploading the video…")
     job = await client.start_video(data)
+    if quiet:  # group mode: no progress chatter, one reply at the end (only if it matters)
+        result = await client.wait_for_video(job["job_id"], timeout_s=settings.video_timeout_s)
+        await _send_result(target, reply_to, context, result, explicit)
+        return
+    status = await _reply(reply_to, "🎞️ Uploading the video…")
     shown_text, shown_at = "", 0.0
 
     async def on_progress(job: dict[str, Any]) -> None:
@@ -321,8 +419,128 @@ async def _run_video(message: Message, context: ContextTypes.DEFAULT_TYPE, data:
         return
     _warn_if_backend_stub(result)
     await status.edit_text(
-        format_result(result), parse_mode=ParseMode.HTML, reply_markup=_report_markup(result, message, settings, user_id)
+        _result_text(target, context, result),
+        parse_mode=ParseMode.HTML,
+        reply_markup=_report_markup(result, reply_to, settings, reply_to.from_user.id) if reply_to.from_user else None,
     )
+
+
+# ---------------------------------------------------------------------- albums
+def _warn_if_backend_stub(result: dict[str, Any]) -> None:
+    versions = result.get("model_versions") or {}
+    if any(str(v).lower() == "stub" for v in versions.values()):
+        log.warning("backend_returned_stub_scores note='Remote backend is running in stub mode'")
+
+
+def _albums(context: ContextTypes.DEFAULT_TYPE) -> AlbumCollector:
+    return context.application.bot_data["albums"]
+
+
+async def _flush_album(_key: tuple[int, str], parts: list[tuple[Message, Any]]) -> None:
+    """Every part of one album, as one batch request (E4) and one reply."""
+    first, context = parts[0]
+    settings, limiter, client = _settings(context), _limiter(context), _client(context)
+    assert client is not None
+    quiet = _quiet(first, context, explicit=False)
+    user = first.from_user
+    if user is None or not limiter.allow(user.id):
+        if not quiet:
+            await _reply(first, "⏳ You are sending files quickly. Please wait a minute and try again.")
+        return
+    items: list[tuple[str, bytes]] = []
+    skipped = 0
+    for message, _ in sorted(parts, key=lambda p: p[0].message_id):
+        picked = pick_media(message)
+        if picked is None:
+            skipped += 1
+            continue
+        kind, media = picked
+        limit = settings.max_download_mb * 1024 * 1024
+        if (getattr(media, "file_size", None) or 0) > limit:
+            skipped += 1
+            continue
+        try:
+            tg_file = await media.get_file()
+            data = await tg_file.download_as_bytearray()
+        except TelegramError:
+            skipped += 1
+            continue
+        if len(data) > limit:
+            skipped += 1
+            continue
+        items.append((kind, bytes(data)))
+    if not items:
+        if not quiet:
+            await _reply(first, "No album files could be downloaded within the size limit.")
+        return
+    log.info("album_requested items=%d", len(items))
+    try:
+        started = await client.start_batch(items)
+        final = await client.wait_for_batch(started["batch_id"], timeout_s=settings.video_timeout_s)
+    except ApiError as exc:
+        if not quiet:
+            await _reply(first, _api_error_text(exc))
+        return
+    if album_should_speak(final, first.chat.type, prefs(context.chat_data).group_mode, explicit=False):
+        note = forward_note(first)
+        text = format_album(final)
+        if skipped:
+            text += f"\nSkipped attachments: {skipped}."
+        await _reply(first, f"{note}\n\n{text}" if note else text)
+
+
+async def _is_chat_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
+    chat, user = update.effective_chat, update.effective_user
+    if chat is None or user is None:
+        return False
+    member = await context.bot.get_chat_member(chat.id, user.id)
+    return member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER)
+
+
+def _on_off(args: list[str] | None) -> bool | None:
+    value = (args or [""])[0].lower()
+    return True if value == "on" else False if value == "off" else None
+
+
+async def cmd_groupmode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if message is None:
+        return
+    if message.chat.type == PRIVATE:
+        await _reply(message, "Group mode is for groups. Here every file you send is checked anyway.")
+        return
+    wanted = _on_off(context.args)
+    if not _allowed(update, _settings(context)):
+        return
+    current = prefs(context.chat_data)
+    if wanted is None:
+        state = "standard" if current.group_mode is None else "on" if current.group_mode else "off"
+        await _reply(
+            message, f"Group mode is <b>{state}</b>. An admin can use <code>/groupmode on</code> or <code>off</code>."
+        )
+        return
+    if not await _is_chat_admin(update, context):
+        await _reply(message, "Only a group admin can change group mode.")
+        return
+    current.group_mode = wanted
+    await _reply(message, GROUP_ON if wanted else GROUP_OFF)
+
+
+async def cmd_verbose(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if message is None:
+        return
+    wanted = _on_off(context.args)
+    if wanted is None:
+        await _reply(message, "Use <code>/verbose on</code> (every check) or <code>/verbose off</code> (one line).")
+        return
+    if message.chat.type != PRIVATE and not await _is_chat_admin(update, context):
+        await _reply(message, "Only a group admin can change this for the group.")
+        return
+    if not _allowed(update, _settings(context)):
+        return
+    prefs(context.chat_data).verbose = wanted
+    await _reply(message, "Full results from now on." if wanted else "One-line results from now on.")
 
 
 async def on_unsupported(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -376,6 +594,7 @@ async def _post_init(app: Application) -> None:
     else:
         app.bot_data["scorer"] = None
         app.bot_data["client"] = MoodyLensClient(settings.api_base_url, settings.api_key)
+    app.bot_data["albums"] = AlbumCollector(1.5, _flush_album)
     app.bot_data["limiter"] = UserLimiter(settings.requests_per_min)
     if settings.port is not None:
         app.bot_data["health_server"] = await asyncio.start_server(_handle_health, "0.0.0.0", settings.port)
@@ -385,12 +604,18 @@ async def _post_init(app: Application) -> None:
             BotCommand("start", "What this bot does"),
             BotCommand("help", "How to use it"),
             BotCommand("status", "Is the detection service ready?"),
+            BotCommand("check", "Check the media in the message you reply to"),
+            BotCommand("verbose", "Choose a short or detailed reply"),
+            BotCommand("groupmode", "Manage automatic group checks"),
             BotCommand("privacy", "What happens to your files"),
         ]
     )
 
 
 async def _post_shutdown(app: Application) -> None:
+    albums: AlbumCollector | None = app.bot_data.get("albums")
+    if albums is not None:
+        await albums.close()
     server: asyncio.Server | None = app.bot_data.get("health_server")
     if server is not None:
         server.close()
@@ -417,7 +642,10 @@ def build_application(settings: BotSettings) -> Application:
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("status", cmd_status))
     app.add_handler(CommandHandler("privacy", cmd_privacy))
-    app.add_handler(CallbackQueryHandler(on_report_download, pattern=f"^{REPORT_PREFIX}"))
+    app.add_handler(CommandHandler("check", cmd_check))
+    app.add_handler(CommandHandler("groupmode", cmd_groupmode))
+    app.add_handler(CommandHandler("verbose", cmd_verbose))
+    app.add_handler(CallbackQueryHandler(on_report_download, pattern=f"^({REPORT_PREFIX}|{EXPLAIN_PREFIX})"))
     media = (
         filters.PHOTO
         | filters.VOICE
