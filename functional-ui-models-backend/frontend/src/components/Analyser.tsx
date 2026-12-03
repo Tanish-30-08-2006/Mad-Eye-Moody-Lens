@@ -3,6 +3,7 @@ import type { JobStatus, MediaType, ModelInfo } from "../api/client";
 import { MEDIA, MODELS, VIDEO_FRAMES } from "../config/models";
 import type { ModalitySelections } from "../hooks/useExternalProviderConfig";
 import type { BackendState } from "../hooks/useModels";
+import { validateBitMindApiKey } from "../services/bitmind";
 import type { ExternalModality, ExternalModelProfile } from "../services/externalProvider";
 import { AudioWorkbench } from "../features/audio-workbench/AudioWorkbench";
 import type { AudioReview } from "../features/audio-workbench/evidence";
@@ -23,6 +24,8 @@ interface Props {
   backendState?: BackendState;
   onSubmit: (type: MediaType, file: File, useSsl?: boolean) => void;
   onZeroTrueSubmit: (file: File, apiKey: string) => void;
+  onBitMindSubmit?: (type: MediaType, file: File, apiKey: string) => void;
+  onClearError?: () => void;
   externalProfiles?: ExternalModelProfile[];
   activeSelections?: ModalitySelections;
   onSelectModel?: (modality: ExternalModality, selectionId: string) => void;
@@ -85,6 +88,8 @@ export function Analyser({
   backendState,
   onSubmit,
   onZeroTrueSubmit,
+  onBitMindSubmit,
+  onClearError,
   externalProfiles = [],
   activeSelections = { image: "native", audio: "local", video: "native" },
   onSelectModel,
@@ -99,6 +104,8 @@ export function Analyser({
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const [bitMindKey, setBitMindKey] = useState("");
+  const [showBitMindKey, setShowBitMindKey] = useState(false);
   const [zeroTrueKey, setZeroTrueKey] = useState("");
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -115,12 +122,18 @@ export function Analyser({
   const selectedExternalProfile = rawSelection.startsWith("ext:")
     ? enabledModalityProfiles.find((p) => p.id === rawSelection.slice(4)) ?? null
     : null;
-  const effectiveSelection =
+  let effectiveSelection =
     rawSelection.startsWith("ext:") && !selectedExternalProfile
       ? type === "audio"
         ? "local"
         : "native"
       : rawSelection;
+  if (effectiveSelection === "bitmind" && type === "audio") {
+    effectiveSelection = "local";
+  } else if ((effectiveSelection === "zerotrue" || effectiveSelection === "ssl") && type !== "audio") {
+    effectiveSelection = "native";
+  }
+  const isBitMindSelected = (type === "image" || type === "video") && effectiveSelection === "bitmind";
 
   useEffect(() => {
     if (!file) {
@@ -148,6 +161,7 @@ export function Analyser({
     setType(t);
     setFile(null);
     setLocalError(null);
+    onClearError?.();
   };
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
@@ -160,6 +174,7 @@ export function Analyser({
 
   const choose = (f: File | undefined) => {
     setLocalError(null);
+    onClearError?.();
     if (!f) return;
     if (type === "audio" && f !== file) onAudioSelectionChange?.();
     const problem = validate(type, f);
@@ -172,9 +187,20 @@ export function Analyser({
   };
 
   const handleAnalyse = () => {
-    if (!file) return;
+    if (!file || busy) return;
+    setLocalError(null);
+    onClearError?.();
     if (selectedExternalProfile) {
       onExternalSubmit?.(file, selectedExternalProfile);
+      return;
+    }
+    if (isBitMindSelected) {
+      try {
+        const validKey = validateBitMindApiKey(bitMindKey);
+        onBitMindSubmit?.(type, file, validKey);
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : String(err));
+      }
       return;
     }
     if (type === "audio" && effectiveSelection === "zerotrue") {
@@ -268,10 +294,19 @@ export function Analyser({
                   className="form-input"
                   value={effectiveSelection}
                   disabled={busy}
-                  onChange={(event) => onSelectModel?.(type, event.target.value)}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    onSelectModel?.(type, next);
+                    if (next !== "bitmind") setShowBitMindKey(false);
+                    setLocalError(null);
+                    onClearError?.();
+                  }}
                 >
                   {type === "image" && (
-                    <option value="native">Built-in pipeline (SDXL Detector + Face CNN)</option>
+                    <>
+                      <option value="native">Built-in pipeline (SDXL Detector + Face CNN)</option>
+                      <option value="bitmind">BitMind Oracle (API key)</option>
+                    </>
                   )}
                   {type === "audio" && (
                     <>
@@ -285,7 +320,10 @@ export function Analyser({
                     </>
                   )}
                   {type === "video" && (
-                    <option value="native">Built-in pipeline (24 frames + soundtrack)</option>
+                    <>
+                      <option value="native">Built-in pipeline (24 frames + soundtrack)</option>
+                      <option value="bitmind">BitMind Video Oracle (API key)</option>
+                    </>
                   )}
                   {enabledModalityProfiles.length > 0 && (
                     <optgroup label={`External ${spec.label} Models`}>
@@ -305,6 +343,44 @@ export function Analyser({
                     </optgroup>
                   )}
                 </select>
+
+                {isBitMindSelected && (
+                  <div style={{ marginTop: 10 }}>
+                    <label className="label" htmlFor="bitmind-api-key">
+                      BitMind API key
+                    </label>
+                    <div className="input-with-button">
+                      <input
+                        id="bitmind-api-key"
+                        className="form-input mono"
+                        type={showBitMindKey ? "text" : "password"}
+                        placeholder="Enter your BitMind API key"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={bitMindKey}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setBitMindKey(event.target.value);
+                          setLocalError(null);
+                          onClearError?.();
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="mml-btn mml-btn--ghost mml-btn--sm"
+                        disabled={busy}
+                        onClick={() => setShowBitMindKey((prev) => !prev)}
+                        aria-label={showBitMindKey ? "Hide BitMind API key" : "Show BitMind API key"}
+                      >
+                        {showBitMindKey ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                    <span className="form-help">
+                      Predefined BitMind Oracle configuration is applied automatically. The key stays in this page until
+                      it is closed or refreshed and is sent through this server to BitMind for this scan only.
+                    </span>
+                  </div>
+                )}
 
                 {type === "audio" && effectiveSelection === "zerotrue" && (
                   <div style={{ marginTop: 10 }}>
@@ -397,11 +473,13 @@ export function Analyser({
                     <span>
                       {selectedExternalProfile
                         ? `Analysing externally with ${selectedExternalProfile.name}`
-                        : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
-                          ? "Analysing with ZeroTrue"
-                          : type === "audio" && effectiveSelection === "ssl" && phase.stage === "analysing"
-                            ? "Analysing with SSL Anti-Spoofing"
-                            : statusText(phase, type)}
+                        : isBitMindSelected && phase.stage === "analysing"
+                          ? "Analysing with BitMind"
+                          : type === "audio" && effectiveSelection === "zerotrue" && phase.stage === "analysing"
+                            ? "Analysing with ZeroTrue"
+                            : type === "audio" && effectiveSelection === "ssl" && phase.stage === "analysing"
+                              ? "Analysing with SSL Anti-Spoofing"
+                              : statusText(phase, type)}
                     </span>
                     {typeof progressValue === "number" && (
                       <span className="mono">{Math.round(progressValue * 100)}%</span>
@@ -429,9 +507,11 @@ export function Analyser({
                       ? "Analysing"
                       : selectedExternalProfile
                         ? `Analyse with ${selectedExternalProfile.name}`
-                        : type === "audio" && effectiveSelection === "zerotrue"
-                          ? "Analyse with ZeroTrue"
-                          : "Analyse"}
+                        : isBitMindSelected
+                          ? "Analyse with BitMind"
+                          : type === "audio" && effectiveSelection === "zerotrue"
+                            ? "Analyse with ZeroTrue"
+                            : "Analyse"}
                   </span>
                 </button>
                 {file && !busy && (
@@ -442,6 +522,7 @@ export function Analyser({
                       if (type === "audio") onAudioSelectionChange?.();
                       setFile(null);
                       setLocalError(null);
+                      onClearError?.();
                     }}
                   >
                     Clear file
@@ -469,6 +550,18 @@ export function Analyser({
                   <p className="note" style={{ marginTop: 8 }}>
                     Media is sent directly from this browser tab to <span className="mono">{externalHost}</span>. The
                     local detector pipeline is not used for this scan.
+                  </p>
+                </div>
+              ) : isBitMindSelected ? (
+                <div className="mml-card">
+                  <span className="label">Selected provider</span>
+                  <div className="pipeline-list__name" style={{ marginTop: 10 }}>
+                    {type === "video" ? "BitMind Video Oracle (Subnet 34)" : "BitMind Oracle (Subnet 34)"}
+                  </div>
+                  <p className="note" style={{ marginTop: 8 }}>
+                    {type === "video"
+                      ? "Uses the predefined BitMind video detection endpoint with your API key. Local video models are not used for this scan."
+                      : "Uses the predefined BitMind image detection endpoint with your API key. Local image models are not used for this scan."}
                   </p>
                 </div>
               ) : type === "audio" && effectiveSelection === "zerotrue" ? (
@@ -556,20 +649,26 @@ export function Analyser({
               <span className="analyser-benefit__value">
                 {selectedExternalProfile
                   ? `${selectedExternalProfile.name} (${selectedExternalProfile.providerName})`
-                  : type === "audio" && effectiveSelection === "zerotrue"
-                    ? "ZeroTrue Cloud Voice Detector"
-                    : spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
+                  : isBitMindSelected
+                    ? type === "video"
+                      ? "BitMind Video Oracle (Subnet 34)"
+                      : "BitMind Oracle (Subnet 34)"
+                    : type === "audio" && effectiveSelection === "zerotrue"
+                      ? "ZeroTrue Cloud Voice Detector"
+                      : spec.pipeline.map((k) => MODELS[k].checkName.replace(" check", "")).join(" + ")}
               </span>
               <p className="note">
                 {selectedExternalProfile
                   ? `Dispatches to ${externalHost}${selectedExternalProfile.modelId ? ` using model ${selectedExternalProfile.modelId}` : ""}.`
-                  : type === "image"
-                    ? "Face check runs only when a face is detected."
-                    : type === "video"
-                      ? "Audio check is skipped if the video has no sound."
-                      : effectiveSelection === "zerotrue"
-                        ? "Clips shorter than 0.5 s are rejected; evaluated via ZeroTrue API."
-                        : "Clips shorter than 0.5 s are rejected."}
+                  : isBitMindSelected
+                    ? "Dispatches through this server using your ephemeral BitMind API key."
+                    : type === "image"
+                      ? "Face check runs only when a face is detected."
+                      : type === "video"
+                        ? "Audio check is skipped if the video has no sound."
+                        : effectiveSelection === "zerotrue"
+                          ? "Clips shorter than 0.5 s are rejected; evaluated via ZeroTrue API."
+                          : "Clips shorter than 0.5 s are rejected."}
               </p>
             </div>
             <div className="analyser-benefit">
@@ -579,18 +678,22 @@ export function Analyser({
                   ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
                     ? "Timeline over extracted frames"
                     : "External verdict & confidence"
-                  : type === "image"
-                    ? "Score per check"
-                    : type === "audio"
-                      ? effectiveSelection === "zerotrue"
-                        ? "Overall cloud score"
-                        : "Timeline per 4 s window"
-                      : `Timeline over ${VIDEO_FRAMES} frames`}
+                  : isBitMindSelected
+                    ? "External verdict & confidence"
+                    : type === "image"
+                      ? "Score per check"
+                      : type === "audio"
+                        ? effectiveSelection === "zerotrue"
+                          ? "Overall cloud score"
+                          : "Timeline per 4 s window"
+                        : `Timeline over ${VIDEO_FRAMES} frames`}
               </span>
               <p className="note">
                 {selectedExternalProfile
                   ? "Normalized from your profile's JSON response mapping paths."
-                  : "Overall score is the highest individual check."}
+                  : isBitMindSelected
+                    ? "Normalized from BitMind Oracle's response verdict and confidence."
+                    : "Overall score is the highest individual check."}
               </p>
             </div>
             <div className="analyser-benefit">
@@ -600,16 +703,24 @@ export function Analyser({
                   ? type === "video" && selectedExternalProfile.requestConfig.videoMode === "extracted_frames"
                     ? "Browser frame sampling"
                     : "Direct API request"
-                  : spec.mode === "job"
-                    ? "Background job"
-                    : "Seconds"}
+                  : isBitMindSelected
+                    ? type === "video"
+                      ? "Background job"
+                      : "Direct proxy request"
+                    : spec.mode === "job"
+                      ? "Background job"
+                      : "Seconds"}
               </span>
               <p className="note">
                 {selectedExternalProfile
                   ? "Sent directly from this browser; credentials never hit our server."
-                  : spec.mode === "job"
-                    ? "Video runs on the server while this page polls for progress."
-                    : "Returned in a single request."}
+                  : isBitMindSelected && type === "video"
+                    ? "Video uploads and runs in the background while this page polls for completion."
+                    : isBitMindSelected
+                      ? "Returned in a single request; API key is discarded after the scan."
+                      : spec.mode === "job"
+                        ? "Video runs on the server while this page polls for progress."
+                        : "Returned in a single request."}
               </p>
             </div>
           </div>

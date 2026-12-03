@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeAudio, analyzeImage, analyzeZeroTrueAudio, AnalysisResult, MediaType, startVideoJob } from "./api/client";
+import {
+  analyzeAudio,
+  analyzeBitMindImage,
+  analyzeBitMindVideo,
+  analyzeImage,
+  analyzeZeroTrueAudio,
+  AnalysisResult,
+  MediaType,
+  startVideoJob,
+} from "./api/client";
 import { Analyser, Phase } from "./components/Analyser";
 import { Footer, Nav } from "./components/Chrome";
 import { DuplicateDetector } from "./components/DuplicateDetector/DuplicateDetector";
@@ -44,6 +53,7 @@ import {
   ExternalModality,
   ExternalModelProfile,
 } from "./services/externalProvider";
+import { submitBitMindMedia } from "./services/bitmind";
 import { normalizeZeroTrueAudio } from "./services/zerotrueAudio";
 
 type AudioUpload = { id: number; controller: AbortController };
@@ -329,6 +339,35 @@ export default function App() {
     }
   };
 
+  const submitBitMind = async (mediaType: MediaType, file: File, rawKey: string) => {
+    if (phase.stage !== "idle" || externalBusy) return;
+    discardAudioReview();
+    setError(null);
+    setResult(null);
+    setExternalResult(null);
+    setFileName(file.name);
+    setResultFile(file);
+    setPhase({ stage: "uploading", fraction: 0 });
+    try {
+      const normalized = await submitBitMindMedia(
+        mediaType,
+        file,
+        rawKey,
+        { image: analyzeBitMindImage, video: analyzeBitMindVideo },
+        (fraction) => {
+          setPhase(fraction >= 1 ? { stage: "analysing" } : { stage: "uploading", fraction });
+        }
+      );
+      setExternalResult(normalized);
+      history.addExternal(normalized, file.name);
+      setPhase({ stage: "idle" });
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase({ stage: "idle" });
+    }
+  };
+
   const openSettings = (modality: ExternalModality = "image", invitation?: string) => {
     setModalModality(modality);
     setInvitationMessage(invitation || null);
@@ -418,6 +457,8 @@ export default function App() {
                 backendState={state}
                 onSubmit={submit}
                 onZeroTrueSubmit={submitZeroTrueAudio}
+                onBitMindSubmit={submitBitMind}
+                onClearError={() => setError(null)}
                 externalProfiles={externalProvider.profiles}
                 activeSelections={externalProvider.selections}
                 onSelectModel={externalProvider.setActiveSelection}

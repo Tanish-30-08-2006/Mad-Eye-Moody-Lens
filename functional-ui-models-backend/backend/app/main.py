@@ -55,6 +55,9 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     validate_jwt_secret_on_startup()
     log.info("api_start", version=__version__, env=settings.env, storage=settings.storage_backend)
     yield
+    from app.services.bitmind import clear_process_lease
+
+    clear_process_lease()
     log.info("api_stop")
 
 
@@ -80,7 +83,15 @@ def create_app() -> FastAPI:
             allow_origins=settings.cors_origins,
             allow_origin_regex=settings.cors_origin_regex or None,
             allow_methods=["GET", "POST", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-API-Key", "X-Client", "X-ZeroTrue-Key"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Request-ID",
+                "X-API-Key",
+                "X-Client",
+                "X-ZeroTrue-Key",
+                "X-BitMind-Key",
+            ],
             expose_headers=["X-Request-ID", "Retry-After"],
         )
 
