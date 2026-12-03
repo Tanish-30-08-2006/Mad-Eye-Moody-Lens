@@ -8,12 +8,13 @@ fails CI when they drift apart.
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AliasChoices, Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.schemas import Aggregation
 
@@ -297,6 +298,19 @@ class Settings(BaseSettings):
     jwt_secret: str | None = None
     jwt_algorithm: str = "HS256"
     allow_mock_oauth: bool = False
+    google_client_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("GOOGLE_CLIENT_ID", "MML_GOOGLE_CLIENT_ID"),
+    )
+    google_client_secret: str = Field(
+        default="",
+        validation_alias=AliasChoices("GOOGLE_CLIENT_SECRET", "MML_GOOGLE_CLIENT_SECRET"),
+    )
+    google_allowed_redirect_uris: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("GOOGLE_ALLOWED_REDIRECT_URIS", "MML_GOOGLE_ALLOWED_REDIRECT_URIS"),
+    )
+    govt_allowed_domains: list[str] = Field(default_factory=list)
 
     # ---------------------------------------------------------- infrastructure
     database_url: str = "postgresql+psycopg://mml:mml@postgres:5432/mml"
@@ -382,6 +396,23 @@ class Settings(BaseSettings):
         if "gradcam" not in v:
             raise ValueError("explain_methods must include gradcam (the default the API serves)")
         return list(dict.fromkeys(v))
+
+    @field_validator("google_allowed_redirect_uris", mode="before")
+    @classmethod
+    def _parse_google_redirect_uris(cls, v: Any) -> list[str]:
+        if not v:
+            return []
+        if isinstance(v, list):
+            return [str(item).strip() for item in v if str(item).strip()]
+        if isinstance(v, str):
+            raw = v.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                return [str(item).strip() for item in parsed if str(item).strip()]
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return []
 
     @field_validator("database_url")
     @classmethod

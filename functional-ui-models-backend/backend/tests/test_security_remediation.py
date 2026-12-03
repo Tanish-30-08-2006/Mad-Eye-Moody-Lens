@@ -65,8 +65,8 @@ def test_registration_public_success(client: TestClient):
     assert data["user"]["subscription_tier"] == "community"
 
 
-def test_registration_journalist_success(client: TestClient):
-    """Journalist self-registration must succeed with HTTP 201."""
+def test_registration_journalist_requires_approval(client: TestClient):
+    """Journalist self-registration creates a pending request at public community tier until approved."""
     res = client.post(
         "/api/v1/auth/register",
         json={
@@ -79,8 +79,10 @@ def test_registration_journalist_success(client: TestClient):
     assert res.status_code == 201
     data = res.json()
     assert data["user"]["email"] == "investigative.reporter@news.org"
-    assert data["user"]["role"] == "journalist"
-    assert data["user"]["subscription_tier"] == "journalist_pro"
+    assert data["user"]["role"] == "public"
+    assert data["user"]["role_status"] == "pending_approval"
+    assert data["user"]["requested_role"] == "journalist"
+    assert data["user"]["subscription_tier"] == "community"
 
 
 def test_registration_government_officer_rejected(client: TestClient):
@@ -94,7 +96,7 @@ def test_registration_government_officer_rejected(client: TestClient):
         },
     )
     assert res.status_code == 403
-    assert "Self-registration is restricted to Public and Journalist accounts" in res.json()["error"]
+    assert "cannot be self-registered" in res.json()["error"]
 
 
 def test_registration_enterprise_admin_rejected(client: TestClient):
@@ -108,7 +110,7 @@ def test_registration_enterprise_admin_rejected(client: TestClient):
         },
     )
     assert res.status_code == 403
-    assert "Self-registration is restricted to Public and Journalist accounts" in res.json()["error"]
+    assert "cannot be self-registered" in res.json()["error"]
 
 
 @pytest.mark.parametrize("bypass_role", ["ADMIN", "Administrator", "GOVT_OFFICER", "enterprise_admin"])
@@ -140,6 +142,7 @@ def test_mock_oauth_rejected_when_disabled(client: TestClient, monkeypatch):
             "code": "mock-test-auth-code",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 400
@@ -157,6 +160,7 @@ def test_mock_oauth_rejected_in_production_environment(client: TestClient, monke
             "code": "mock-govt-officer-session",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "govt_officer",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 400
@@ -174,6 +178,7 @@ def test_mock_oauth_allowed_only_in_configured_test_env(client: TestClient, monk
             "code": "mock-general-user",
             "redirect_uri": "http://localhost:5173/oauth/callback",
             "role": "public",
+            "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
         },
     )
     assert res.status_code == 200
@@ -316,10 +321,23 @@ def test_duplicate_registration_database_constraint(client: TestClient):
 
 def test_logout_revokes_token_and_blocks_reuse(client: TestClient):
     """Logging out must invalidate the JWT so subsequent requests return 401."""
-    # 1. Register & login
+    # 1. Register as pending journalist & verify public permissions until admin approval
     email = "logout.test@moodylens.local"
     reg = client.post("/api/v1/auth/register", json={"email": email, "password": "Pass!", "role": "journalist"})
-    token = reg.json()["access_token"]
+    assert client.get("/api/v1/auth/protected/journalist", headers={"Authorization": f"Bearer {reg.json()['access_token']}"}).status_code == 403
+
+    # Approve journalist via admin workflow, then log in as verified journalist
+    ent_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "moderator@meta-safety.internal", "password": "Enterprise123!"},
+    ).json()["access_token"]
+    approve_res = client.post(
+        "/api/v1/auth/admin/users/approve-journalist",
+        json={"email": email, "approved": True, "org_name": "Verified Desk"},
+        headers={"Authorization": f"Bearer {ent_token}"},
+    )
+    assert approve_res.status_code == 200
+    token = client.post("/api/v1/auth/login", json={"email": email, "password": "Pass!"}).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # 2. Access protected endpoint before logout

@@ -53,6 +53,13 @@ SECURITY_HEADERS = {
 async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     configure_logging(settings.log_level, json_logs=settings.is_production)
     validate_jwt_secret_on_startup()
+    from app.api.auth_routes import is_google_oauth_configured
+
+    if settings.is_production and not is_google_oauth_configured():
+        log.warning(
+            "google_oauth_unconfigured",
+            reason="GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET missing in production environment",
+        )
     log.info("api_start", version=__version__, env=settings.env, storage=settings.storage_backend)
     yield
     from app.services.bitmind import clear_process_lease

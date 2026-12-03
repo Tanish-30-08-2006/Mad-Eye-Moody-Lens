@@ -2,11 +2,14 @@ import { API_BASE, ApiError } from "./client";
 
 export type UserRoleType = "public" | "journalist" | "enterprise_admin" | "govt_officer";
 export type SubscriptionTierType = "community" | "journalist_pro" | "enterprise_suite" | "sovereign_govtech";
+export type RoleStatusType = "active" | "pending_approval" | "rejected";
 
 export interface UserProfile {
   user_id?: string | null;
   email: string;
   role: UserRoleType;
+  role_status?: RoleStatusType;
+  requested_role?: UserRoleType | null;
   org_name?: string | null;
   subscription_tier: SubscriptionTierType;
   permissions: string[];
@@ -36,6 +39,13 @@ export interface OAuthProviderInfo {
   name: string;
   auth_url: string;
   enabled: boolean;
+  client_id?: string | null;
+}
+
+export async function fetchOAuthProviders(): Promise<OAuthProviderInfo[]> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/oauth/providers`);
+  if (!res.ok) throw new ApiError("Failed to fetch OAuth providers", res.status);
+  return res.json();
 }
 
 export async function fetchDemoAccounts(): Promise<DemoAccountInfo[]> {
@@ -81,12 +91,19 @@ export async function oauthLogin(provider: string, code: string, role?: UserRole
 export async function exchangeGoogleCode(
   code: string,
   redirectUri: string,
-  role: UserRoleType = "public"
+  role: UserRoleType = "public",
+  codeVerifier: string
 ): Promise<TokenResponse> {
+  const payload: Record<string, string> = {
+    code,
+    redirect_uri: redirectUri,
+    role,
+    code_verifier: codeVerifier,
+  };
   const res = await fetch(`${API_BASE}/api/v1/auth/oauth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, redirect_uri: redirectUri, role }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -95,12 +112,35 @@ export async function exchangeGoogleCode(
   return res.json();
 }
 
-export async function logoutUser(token: string): Promise<{ status: string; message: string }> {
+export async function refreshAuthSession(refreshToken: string): Promise<TokenResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || data.detail || "Session refresh failed", res.status);
+  }
+  return res.json();
+}
+
+export async function logoutUser(
+  token: string,
+  refreshToken?: string | null
+): Promise<{ status: string; message: string }> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  let body: string | undefined;
+  if (refreshToken) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify({ refresh_token: refreshToken });
+  }
   const res = await fetch(`${API_BASE}/api/v1/auth/logout`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    body,
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

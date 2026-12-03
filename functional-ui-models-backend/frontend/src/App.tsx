@@ -33,6 +33,7 @@ import {
   resolveViewFromLocation,
 } from "./utils/app-navigation";
 import { ExternalProviderModal } from "./components/ExternalProviderModal";
+import { consumeOAuthCallback } from "./utils/oauthState";
 import { ExternalResultCard } from "./components/ExternalResultCard";
 import { Hero } from "./components/Hero";
 import { History } from "./components/History";
@@ -163,58 +164,56 @@ export default function App() {
     };
   }, []);
 
-  // Google OAuth callback listener: handles code returned from Google Account chooser
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const state = params.get("state");
-    const isGoogleCallback =
-      window.location.pathname.includes("/oauth/callback") ||
-      window.location.pathname.includes("/auth/google/callback") ||
-      (code !== null && code.length > 0);
+  const oauthHandledRef = useRef(false);
 
-    if (code && isGoogleCallback) {
-      const redirectUri = `${window.location.origin}/oauth/callback`;
-      const cleanPath = window.location.pathname
+  // Google OAuth callback listener: validates cryptographic state + PKCE before token exchange
+  useEffect(() => {
+    if (oauthHandledRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const hasCallbackPath =
+      window.location.pathname.includes("/oauth/callback") ||
+      window.location.pathname.includes("/auth/google/callback");
+    const hasOAuthParams = params.has("code") || params.has("error") || params.has("state");
+
+    if (!hasCallbackPath && !(params.get("code") && params.get("state"))) {
+      return;
+    }
+    if (!hasOAuthParams) {
+      return;
+    }
+
+    oauthHandledRef.current = true;
+    const redirectUri = `${window.location.origin}/oauth/callback`;
+    const cleanPath =
+      window.location.pathname
         .replace(/\/oauth\/callback/, "")
         .replace(/\/auth\/google\/callback/, "") || "/";
-      window.history.replaceState({}, document.title, cleanPath);
+    window.history.replaceState({}, document.title, cleanPath);
 
-      // Retrieve authority chosen before Google redirection
-      let targetRole: "public" | "journalist" | "enterprise_admin" | "govt_officer" = "public";
-      const sessionRole = sessionStorage.getItem("mml_selected_authority");
-      if (
-        sessionRole === "govt_officer" ||
-        sessionRole === "enterprise_admin" ||
-        sessionRole === "journalist"
-      ) {
-        targetRole = sessionRole;
-      } else if (state && state.includes(":::")) {
-        const stateRole = state.split(":::")[1];
-        if (
-          stateRole === "govt_officer" ||
-          stateRole === "enterprise_admin" ||
-          stateRole === "journalist"
-        ) {
-          targetRole = stateRole;
-        }
-      }
-      sessionStorage.removeItem("mml_selected_authority");
-
+    try {
+      const verified = consumeOAuthCallback(params, sessionStorage);
       auth
-        .loginWithGoogle(code, redirectUri, targetRole)
-        .then((userProfile) => {
-          console.info("Google OAuth login successful:", userProfile.email, "as", userProfile.role);
+        .loginWithGoogle(verified.code, redirectUri, verified.role, verified.codeVerifier)
+        .then(() => {
           setStakeholderModalOpen(false);
         })
         .catch((err: unknown) => {
-          console.error("Google OAuth error:", err);
-          setError(
+          const msg =
             err instanceof Error
               ? err.message
-              : "Google OAuth authentication failed. Please retry."
-          );
+              : "Google OAuth authentication failed. Please retry.";
+          auth.setError(msg);
+          setError(msg);
+          setStakeholderModalOpen(true);
         });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Google OAuth callback validation failed. Please try signing in again.";
+      auth.setError(msg);
+      setError(msg);
+      setStakeholderModalOpen(true);
     }
   }, []);
 
@@ -592,6 +591,10 @@ export default function App() {
         onClose={() => setStakeholderModalOpen(false)}
         currentUser={auth.user}
         demoAccounts={auth.demoAccounts}
+        googleClientId={auth.googleClientId}
+        googleOAuthEnabled={auth.googleOAuthEnabled}
+        authError={auth.error}
+        onClearAuthError={() => auth.setError(null)}
         onSwitchDemoRole={auth.switchDemoRole}
         onLogin={auth.login}
         onLogout={auth.logout}

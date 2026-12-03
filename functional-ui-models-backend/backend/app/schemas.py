@@ -7,9 +7,10 @@ inside ``/api/v1``; only optional fields may be added (and ``API_VERSION`` bumpe
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 API_VERSION = "1.9"  # 1.5 E2/D3; 1.7 E5; 1.8 F3 browser model; 1.9 A6 aasist model key
 
@@ -426,12 +427,15 @@ class DuplicateCompareResponse(BaseModel):
 # ------------------------------------------------ multi-stakeholder auth & RBAC
 UserRoleType = Literal["public", "journalist", "enterprise_admin", "govt_officer"]
 SubscriptionTierType = Literal["community", "journalist_pro", "enterprise_suite", "sovereign_govtech"]
+RoleStatusType = Literal["active", "pending_approval", "rejected"]
 
 
 class UserProfile(BaseModel):
     user_id: str | None = None
     email: str
     role: UserRoleType
+    role_status: RoleStatusType = "active"
+    requested_role: UserRoleType | None = None
     org_name: str | None = None
     subscription_tier: SubscriptionTierType
     permissions: list[str] = []
@@ -462,6 +466,10 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+
 class DemoAccountInfo(BaseModel):
     stakeholder_name: str
     role: UserRoleType
@@ -477,6 +485,7 @@ class OAuthProviderInfo(BaseModel):
     name: str
     auth_url: str
     enabled: bool = True
+    client_id: str | None = None
 
 
 class OAuthCallbackRequest(BaseModel):
@@ -484,9 +493,39 @@ class OAuthCallbackRequest(BaseModel):
     code: str
     role: UserRoleType | None = None
     redirect_uri: str | None = None
+    code_verifier: str | None = None
+
+
+PKCE_VERIFIER_PATTERN = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
 
 
 class GoogleOAuthRequest(BaseModel):
     code: str
     redirect_uri: str
     role: str = "public"
+    code_verifier: str = Field(..., min_length=43, max_length=128)
+
+    @field_validator("code_verifier")
+    @classmethod
+    def _validate_code_verifier(cls, value: str) -> str:
+        clean = value.strip()
+        if not PKCE_VERIFIER_PATTERN.fullmatch(clean):
+            raise ValueError("Invalid PKCE code_verifier: must be 43-128 unreserved URL characters.")
+        return clean
+
+
+class AdminApproveJournalistRequest(BaseModel):
+    email: str
+    approved: bool = True
+    org_name: str | None = None
+
+
+class AdminRoleAssignRequest(BaseModel):
+    email: str
+    role: UserRoleType
+    org_name: str | None = None
+
+
+class AdminUserStatusRequest(BaseModel):
+    email: str
+    is_active: bool

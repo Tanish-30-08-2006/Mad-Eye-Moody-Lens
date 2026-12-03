@@ -74,10 +74,30 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     password_salt: Mapped[str] = mapped_column(String(64), nullable=False)
     role: Mapped[str] = mapped_column(String(32), default="public", nullable=False)
+    role_status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)
+    requested_role: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # noqa: UP007
+    approved_by: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # noqa: UP007
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)  # noqa: UP007
+    token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     org_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # noqa: UP007
     subscription_tier: Mapped[str] = mapped_column(String(32), default="community", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RoleProvisioning(Base):
+    """Explicit server-side role allowlist/approval records for privileged accounts."""
+
+    __tablename__ = "role_provisionings"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    approved_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    org_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # noqa: UP007
+    approved_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 

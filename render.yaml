@@ -32,6 +32,14 @@ services:
         value: true-client-ip
       - key: MML_METRICS_ENABLED
         value: "false"
+      - key: MML_ALLOW_MOCK_OAUTH
+        value: "false"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_ALLOWED_REDIRECT_URIS
+        value: https://mad-eye-moody-lens.vercel.app/oauth/callback
       # JSON list. Not needed when the Vercel frontend uses its /api rewrite (same origin).
       # Cross-origin frontend only: e.g. ["https://mad-eye-moody-lens.vercel.app"]
       - key: MML_CORS_ORIGINS
