@@ -1,0 +1,47 @@
+---
+title: Activity - safe upload handling before any analysis (app/core/uploads.py, routes.py)
+---
+flowchart TD
+    start((Start)) --> rl{Rate limit window<br/>exceeded for HMAC of client?}
+    rl -- yes --> e429[/429 Too many requests + Retry-After/]
+    rl -- no --> cap{A ready worker for the queue<br/>and queue depth below 50?}
+    cap -- no --> e503[/503 still loading or busy/]
+    cap -- yes --> open[Create temp file with random name<br/>in MML_TMP_DIR]
+    open --> read[Read next 1 MB chunk]
+    read --> more{Chunk received?}
+    more -- yes --> size{Total size over the<br/>per-type limit?<br/>image 10 / audio 25 / video 100 MB}
+    size -- yes --> e413[/413 File is larger than N MB/]
+    size -- no --> write[Append chunk to temp file] --> read
+    more -- no --> empty{Size = 0?}
+    empty -- yes --> e422a[/422 The file is empty/]
+    empty -- no --> sniff[Sniff magic bytes with filetype<br/>ignore file name and browser MIME]
+    sniff --> allowed{MIME in the allow-list<br/>for this kind?}
+    allowed -- no --> e415[/415 Unsupported format/]
+    allowed -- yes --> kind{Kind?}
+    kind -- image --> pix{width x height<br/>above 40 MP?}
+    pix -- yes --> e422b[/422 Image resolution is too large/]
+    pix -- no --> verify{Pillow verify passes?}
+    verify -- no --> e422c[/422 Could not decode the image/]
+    kind -- audio or video --> probe{ffprobe can read it<br/>within 15 s?}
+    probe -- no --> e422d[/422 Could not decode the file/]
+    probe -- yes --> streams{Required stream present?<br/>audio stream / video stream}
+    streams -- no --> e422e[/422 The file has no audio or video stream/]
+    streams -- yes --> dur{Duration over 10 min<br/>or video above 4K?}
+    dur -- yes --> e422f[/422 too long or too large/]
+    verify -- yes --> ok[SavedUpload path, kind, mime, size]
+    dur -- no --> ok
+    ok --> store[Move to storage as uploads/uuid<br/>and enqueue the task]
+    store --> stop((End))
+
+    e413 --> cleanup[Delete the temp file]
+    e422a --> cleanup
+    e415 --> cleanup
+    e422b --> cleanup
+    e422c --> cleanup
+    e422d --> cleanup
+    e422e --> cleanup
+    e422f --> cleanup
+    cleanup --> reply[/Return error JSON with one plain-language message/]
+    e429 --> reply
+    e503 --> reply
+    reply --> stop

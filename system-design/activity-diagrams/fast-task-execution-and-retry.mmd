@@ -1,0 +1,37 @@
+---
+title: Activity - worker task analyze_fast with retries and the privacy clean-up (app/worker/tasks.py)
+---
+flowchart TD
+    start((Task delivered<br/>media_type, upload_key, analysis_id)) --> bind[Bind request_id, analysis_id to log context]
+    bind --> copy[Copy upload from storage to a local work file]
+    copy --> run[Run pipeline RUNNERS media_type]
+    run --> outcome{Outcome?}
+
+    outcome -- success --> save[results.save_output:<br/>heatmap PNGs + meta.json first, then analyses row]
+    save --> metric[VERDICTS metric + log analysis_done]
+    metric --> okret[/Return ok true, result/]
+
+    outcome -- AnalysisError --> usererr[FAILURES user_error]
+    usererr --> errret[/Return ok false, message, status code/]
+
+    outcome -- SoftTimeLimitExceeded --> timeout[FAILURES timeout]
+    timeout --> toret[/Return ok false, 504 took too long/]
+
+    outcome -- Redis / DB / connection error --> final{Retries already used<br/>= 2?}
+    final -- no --> keep[Keep the stored upload<br/>delete only the local work file]
+    keep --> retry[Celery retry after 5 s, then 20 s]
+    retry --> copy
+    final -- yes --> infra[FAILURES infrastructure + log]
+    infra --> internal[/Return ok false, 500 Internal error during analysis/]
+
+    outcome -- any other exception --> unexpected[FAILURES internal + log exception]
+    unexpected --> internal
+
+    okret --> cleanup
+    errret --> cleanup
+    toret --> cleanup
+    internal --> cleanup
+    cleanup[Finally: delete upload from storage<br/>delete local work file and .wav] --> clear[Clear log context]
+    clear --> stop((End))
+
+    note1>Errors travel as data, not pickled exceptions,<br/>so the API returns the exact status and message] -.- errret

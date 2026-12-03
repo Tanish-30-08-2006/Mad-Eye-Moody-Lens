@@ -1,0 +1,84 @@
+---
+title: Video analysis job - POST /api/v1/analyze/video (202 Accepted, polled, cancellable)
+---
+sequenceDiagram
+    autonumber
+    actor User
+    participant Web as React frontend<br/>(useJobPolling, 1.5 s)
+    participant API as FastAPI routes.py
+    participant Disp as dispatch
+    participant Jobs as jobs service
+    participant DB as PostgreSQL (jobs, analyses)
+    participant Redis as Redis<br/>(job:{id} hash, broker)
+    participant Store as Storage
+    participant Worker as Celery worker-video<br/>(tasks.analyze_video)
+    participant Rep as ProgressReporter
+    participant Pipe as pipelines.run_video
+    participant VD as VideoDetector
+    participant AD as HFAudioDetector
+
+    User->>Web: choose video file
+    Web->>API: POST /analyze/video
+    Note over API,Jobs: rate limit "video" (5 / 10 min), ensure_capacity("inference.video"),<br/>save_upload: 100 MB, ffprobe streams, 10 min, 4K caps
+    API->>Disp: start_video(saved)
+    Disp->>Store: put_file(uploads/{uuid})
+    Disp->>Jobs: create_job()
+    Jobs->>DB: INSERT jobs(status=queued, analysis_id pre-allocated, expires 24 h)
+    Jobs->>Redis: HSET job:{id} status=queued progress=0 stage=queued
+    Disp->>Jobs: attach_task(job_id, "video-{job_id}")
+    Disp->>Redis: apply_async(analyze_video, task_id=video-{job_id})
+    API-->>Web: 202 JobStatus(queued)
+
+    loop every 1.5 s while queued / running
+        Web->>API: GET /jobs/{id}
+        API->>Jobs: get_job(id)
+        Jobs->>DB: SELECT jobs row
+        Jobs->>Redis: HGETALL job:{id} (live progress overlay)
+        API-->>Web: JobStatus(status, progress, stage)
+    end
+
+    Redis-->>Worker: deliver task
+    Worker->>Rep: cancelled()?
+    Worker->>Jobs: mark_running(job_id)
+    Jobs->>DB: status=running, stage=frames
+    Worker->>Pipe: run_video(path, analysis_id, progress, stage, cancelled)
+    Pipe->>Rep: stage("frames")
+    Pipe->>VD: analyse(path)
+    loop 24 evenly sampled frames
+        VD->>Rep: cancelled()?
+        VD->>VD: face.detect(frame) (crops + EfficientNet-B0)
+        VD->>Rep: progress(k / 24) (throttled 250 ms)
+        Rep->>Redis: HSET job:{id} progress
+    end
+    VD-->>Pipe: VideoAnalysis (mean of per-frame max)
+    Pipe->>Rep: stage("audio") (progress held at 1.0)
+    Pipe->>Pipe: extract_audio(ffmpeg) + silence check (-60 dBFS)
+    opt usable soundtrack
+        Pipe->>AD: predict(wav) (4 s windows)
+        AD-->>Pipe: synthetic_speech score
+    end
+    Pipe->>Rep: stage("finalising")
+    Pipe->>Pipe: Grad-CAM on the 3 most suspicious frames
+    Pipe-->>Worker: PipelineOutput
+    Worker->>DB: results.save_output (analyses row + heatmaps)
+    Worker->>Jobs: mark_done(job_id)
+    Jobs->>DB: status=done
+    Jobs->>Redis: HSET status=done progress=1.0
+    Worker->>Store: delete upload + temp files
+
+    Web->>API: GET /jobs/{id}
+    API-->>Web: JobStatus(done, result=AnalysisResult)
+    Web-->>User: verdict, frame timeline, audio check, heatmaps
+
+    opt user cancels
+        Web->>API: DELETE /jobs/{id}
+        API->>Disp: cancel_video(job_id)
+        Disp->>Jobs: request_cancel(job_id)
+        Jobs->>Redis: HSET job:{id} cancel=1
+        alt job still queued
+            Jobs->>DB: status=failed, error="Cancelled."
+        end
+        Disp->>Redis: control.revoke(task_id)
+        Note over Worker,VD: a running task sees cancel=1 between frames,<br/>raises Cancelled and the job ends as failed "Cancelled."
+        API-->>Web: 204
+    end

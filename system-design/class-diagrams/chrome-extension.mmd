@@ -1,0 +1,187 @@
+---
+title: Chrome extension (Browser_Extension) - modules, classes and provider adapters
+---
+classDiagram
+    direction LR
+
+    class content_js {
+        <<content script: frontend/content.js>>
+        -queue: candidate[]
+        -MAX_CONCURRENT = 2
+        -MAX_CONCURRENT_VIDEOS = 1
+        -intersectionObserver
+        -mutationObserver
+        +scanRoot(root)
+        sends ANALYZE_IMAGE
+        sends SCAN_VIDEO
+        handles DS_SCAN_NOW
+    }
+
+    class popup_js {
+        <<extension page: frontend/popup.js>>
+        Check this page = SCAN_CURRENT_TAB
+        ENABLE_SCANNING / DISABLE_SCANNING
+        SET_ACTIVE_PROVIDER / SET_SCAN_THRESHOLD
+    }
+    class sidepanel_js {
+        <<extension page: frontend/sidepanel.js>>
+        ANALYZE_IMAGE upload
+        SCAN_VIDEO upload
+        AUDIO_TRIGGER_DEEP_ANALYSIS
+        GET_MOODYLENS_EXPLANATION
+        GET_HISTORY / VIDEO_GET_HISTORY
+    }
+    class options_js {
+        <<extension page: frontend/options.js>>
+        SAVE_MOODYLENS_SERVER_CONFIG
+        TEST_MOODYLENS_SERVER
+        SAVE_API_KEY / TEST_API_KEY
+        SAVE_EXTERNAL_PROFILE / TEST_EXTERNAL_PROFILE
+    }
+
+    class background_js {
+        <<MV3 service worker: backend/background.js>>
+        -cache: Map  (max 250, TTL 24 h)
+        -inFlight: Map
+        -activeApiRequests: int  (limit 3)
+        +onMessage router(message, sender)
+        +analyzeImage(image, source, provider)
+        +scanVideo(payload, sender)
+        +getProviderVerificationState(settings, provider)
+        +markRuntimeVerification(modality, provider)
+        +saveVideoHistory(record)
+        +sanitizeSourceUrl(url) str
+        +makeCacheKey(image, settings, provider)
+        -callBitMind(image, apiKey)
+        -callZeroTrueImage(image, apiKey)
+        -callCustomProvider(image, profile)
+        -callMoodyLensImage(image, settings)
+        -callMoodyLensVideo(payload, settings)
+        -isExtensionPage(sender) bool
+    }
+
+    class moodylens_client {
+        <<ES module: providers/moodylens-client.js>>
+        +DEFAULT_SERVER_URL = http://127.0.0.1:8080
+        +PROVIDER_ID = moodylens
+        +MAX_BYTES  image 10 MB, audio 25 MB, video 100 MB
+        +validateServerUrl(raw) str
+        +serverIsUsable(cfg) bool
+        +analyzeBlob(kind, blob, cfg) AnalysisResult
+        +analyzeVideoBlob(blob, cfg, onProgress) AnalysisResult
+        +checkServer(cfg) ready, models
+        +fetchExplanation(analysisId, cfg) Explanation
+        +toImageResponse(result)
+        +toVideoResponse(result)
+        +framesToVideoResponse(frames)
+        +toAudioReport(result, durationSec)
+        -request(cfg, path, options)
+    }
+
+    class ProviderEngine {
+        <<UMD global: providers/provider-engine.js>>
+        +DEFAULT_CUSTOM_CONFIG
+        +validateCustomConfig(config)
+        +normalizeCustomResponse(raw, config)
+        +normalizeBitMindResponse(raw)
+        +verdictFor(isAI, confidence)
+    }
+    class VideoProviderEngine {
+        <<UMD global: providers/video-provider-engine.js>>
+        +validateCustomConfig(config)
+        +normalizeCustomResponse(raw, config)
+        +normalizeBitMindResponse(raw)
+    }
+    class AudioProviderEngine {
+        <<UMD global: providers/audio-provider-engine.js>>
+        +validateCustomConfig(config)
+        +normalizeCustomResponse(raw, config)
+        +toAudioReport(normalized, durationSec)
+    }
+    class profile_registry {
+        <<ES module: providers/profile-registry.js>>
+        +MODALITIES = image, audio, video
+        +validateProfileForModality(input, modality)
+        +sanitizePublicProfile(profile, modality)
+        +resolveCustomProfile(settings, modality, selection)
+        +migrateLegacyProfilesInStore(existing)
+    }
+
+    class audio_manager {
+        <<ES module: audio/audio-manager.js>>
+        +AUDIO_ENGINE_MODES = auto, local, zerotrue, moodylens, custom
+        +startMonitoring(tabId)
+        +stopMonitoring()
+        +startTabPlaybackCapture(tabId, maxDurationSec)
+        +triggerDeepAnalysis(params)
+        +getLastForensicReport()
+        +forwardAudioChunk(payload)
+    }
+    class AudioSession {
+        +id: str
+        +tabId: int
+        +platform: str
+        +windowsAnalyzed: int
+        +suspiciousWindows: int
+        +forensicTimeline: window[]  (max 500)
+        +forensicIncidents: incident[]
+        +recordWindow(result)
+        +recordAlert(result)
+        +recordError(msg)
+        +end()
+        +toSummary()
+    }
+    class AudioRiskEngine {
+        +evaluate(result) outcome
+        +reset()
+    }
+    class AudioStorage {
+        <<object: audio/audio-storage.js>>
+        +addDetection(report, source)
+        +getDetections()
+        +saveSession(summary)
+        +finaliseSession(summary)
+        +getSessions()  (max 50)
+    }
+    class zerotrue_client {
+        <<ES module: audio/zerotrue-client.js>>
+        +pcmToWavBlob(float32, sampleRate)
+        +callZeroTrueFileApi(blob, apiKey, filename)
+        +parseZeroTrueResponse(data)
+        +normalizeZeroTrueImageResponse(data)
+    }
+
+    class chrome_storage_local {
+        <<browser storage, TRUSTED_CONTEXTS>>
+        settings, API keys, verification states
+        recentDetections (30)
+        videoDetectionHistory (250)
+        persistent result cache
+    }
+
+    class MML_API {
+        <<external: functional-ui-models-backend /api/v1>>
+    }
+
+    content_js ..> background_js : chrome.runtime.sendMessage
+    popup_js ..> background_js : chrome.runtime.sendMessage
+    sidepanel_js ..> background_js : chrome.runtime.sendMessage
+    options_js ..> background_js : chrome.runtime.sendMessage
+    background_js ..> content_js : chrome.tabs.sendMessage
+
+    background_js ..> moodylens_client : provider moodylens
+    background_js ..> ProviderEngine : bitmind / custom image
+    background_js ..> VideoProviderEngine : bitmind / custom video
+    background_js ..> profile_registry : custom model profiles
+    background_js ..> zerotrue_client : provider zerotrue
+    background_js ..> audio_manager : AUDIO_* messages
+    background_js --> chrome_storage_local : reads / writes
+
+    audio_manager *-- "0..1" AudioSession : current monitoring session
+    audio_manager *-- "0..1" AudioRiskEngine : created per monitoring session
+    audio_manager ..> AudioStorage
+    audio_manager ..> moodylens_client : engine mode moodylens
+    audio_manager ..> AudioProviderEngine : engine mode custom
+    audio_manager ..> zerotrue_client : engine mode zerotrue
+
+    moodylens_client ..> MML_API : fetch, credentials omit, redirect error

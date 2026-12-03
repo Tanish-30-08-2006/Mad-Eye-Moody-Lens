@@ -1,0 +1,48 @@
+---
+title: Worker start-up, model loading and heartbeats -> GET /models and GET /ready
+---
+sequenceDiagram
+    autonumber
+    participant Celery as Celery worker process
+    participant Init as celery_app._init_worker_process<br/>(worker_process_init signal)
+    participant Reg as detectors.registry
+    participant HB as heartbeat thread
+    participant Redis as Redis
+    participant Det as Detector instances
+    participant API as FastAPI (/models, /ready)
+    actor Client as Web app / extension / ops
+
+    Celery->>Init: child process starts
+    Init->>Init: configure_logging, torch.set_num_threads(2)
+    Init->>Reg: get_registry()
+    Note over Reg,Redis: built ONCE under a lock (no lru_cache:<br/>a start-up race once built two registries)
+    Reg-->>Init: {image, face, audio, video} (not loaded)
+    Init->>HB: start_heartbeat_thread(wid, queues, snapshot)
+    loop every 10 s
+        HB->>Redis: SET worker:{wid} {queues, models{name, revision, loaded}} EX 30
+    end
+    Init->>Reg: load_for_queues(queues)
+    Note over Reg,Det: inference.fast -> image, face, audio<br/>inference.video -> face, audio, video (no Swin)
+    Reg->>Det: ensure_loaded() (double-checked lock)
+    Det->>Det: load(): pinned revision, trust_remote_code=False,<br/>SHA-256 of face weights, check_label_map
+    alt label map or checksum invalid
+        Det--xInit: exception (logged "model_load_failed")
+        Note over Reg,Det: loaded stays false, so the worker never serves this queue
+    else loaded
+        Det-->>Reg: loaded = true
+    end
+
+    Client->>API: GET /api/v1/models
+    API->>Redis: SCAN worker:*  then GET each
+    API-->>Client: [{key, name, media_type, loaded}] (loaded if ANY worker has it)
+
+    Client->>API: GET /api/v1/ready
+    API->>API: db_healthy(), storage.healthy(), redis.ping()
+    API->>Redis: ready_queues(): workers per queue with ALL its models loaded
+    alt every check true and every queue has >= 1 worker
+        API-->>Client: 200 {"status": "ready", "checks": ...}
+    else
+        API-->>Client: 503 {"error": "The service is not ready yet.", "checks": ...}
+    end
+
+    Note over HB,Redis: worker dies -> key expires after 30 s -> /ready 503, /analyze/* 503 "still loading"

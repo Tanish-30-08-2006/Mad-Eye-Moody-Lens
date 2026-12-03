@@ -1,0 +1,35 @@
+---
+title: State - detector load state, worker heartbeat and service readiness (/models, /ready)
+---
+stateDiagram-v2
+    direction LR
+
+    state "Detector (per worker process)" as Det {
+        [*] --> NotLoaded : registry built once
+        NotLoaded --> Loading : ensure_loaded()
+        Loading --> Loaded : weights pinned, SHA-256 ok,, label map self-check ok
+        Loading --> NotLoaded : load failed, (logged model_load_failed)
+        Loaded --> [*] : process exits
+    }
+
+    state "Worker heartbeat (Redis key worker:{id}, TTL 30 s)" as HB {
+        [*] --> WarmingUp : first heartbeat, loaded = false
+        WarmingUp --> Serving : every model of its queues loaded
+        WarmingUp --> WarmingUp : refreshed every 10 s
+        Serving --> Serving : refreshed every 10 s
+        Serving --> Gone : no refresh for 30 s, (crash, stop, Redis outage)
+        WarmingUp --> Gone : no refresh for 30 s
+        Gone --> [*]
+    }
+
+    state "Service readiness (GET /ready)" as Ready {
+        [*] --> NotReady
+        NotReady --> IsReady : database, storage and Redis healthy, AND every queue has >= 1 Serving worker
+        IsReady --> NotReady : any check false or a queue has 0 workers
+    }
+
+    note right of Ready
+        NotReady: /ready 503, /analyze/* 503
+        "The detectors are still loading."
+        IsReady: /ready 200
+    end note
